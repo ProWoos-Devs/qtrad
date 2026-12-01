@@ -748,6 +748,15 @@ function qtrad_front_ajax_language() {
 		return;
 	}
 	$referer = wp_get_raw_referer();
+	/**
+	 * Visitor AJAX actions that wp-admin sends as well; they count as visitor
+	 * requests only when a front-end page sent them.
+	 *
+	 * @param string[] $actions AJAX action names.
+	 */
+	if ( ! $referer && in_array( $action, (array) apply_filters( 'qtrad_front_ajax_shared_actions', array() ), true ) ) {
+		return;
+	}
 	$parts   = $referer ? qtrad_parse_local_url( $referer ) : false;
 	if ( $parts && in_array( $parts['path'], array( '', '/' ), true ) ) {
 		// A strict referrer policy sends only the origin; on a subdirectory install that is the site's address too.

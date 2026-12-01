@@ -61,6 +61,10 @@ function qtrad_ld_builder_data( $data ) {
 	if ( isset( $data['rest']['root'] ) && is_string( $data['rest']['root'] ) ) {
 		$data['rest']['root'] = home_url( '/index.php' ) . '?qtrad_language=' . rawurlencode( $lang ) . '&rest_route=/';
 	}
+	// Renames go through admin-ajax.php; they carry the language too.
+	if ( isset( $data['ajaxurl'] ) && is_string( $data['ajaxurl'] ) ) {
+		$data['ajaxurl'] = add_query_arg( 'qtrad_language', rawurlencode( $lang ), $data['ajaxurl'] );
+	}
 	if ( isset( $data['outline']['questions'] ) && is_array( $data['outline']['questions'] ) ) {
 		foreach ( $data['outline']['questions'] as $index => $question ) {
 			foreach ( array( 'post_title', 'post_content', 'correctMsg', 'incorrectMsg', 'tipMsg' ) as $key ) {
@@ -297,28 +301,43 @@ function qtrad_ld_question_post_fields( $post_id, $post ) {
 /**
  * A step renamed in a builder keeps its other languages. LearnDash saves the
  * posted title to the post and, for a question, to its question table, so
- * the posted title becomes the merged one before LearnDash reads it. A title
- * without languages yet, such as the label a new step starts with, is
- * replaced as before.
+ * the posted title becomes the merged one before LearnDash reads it, in the
+ * language the builder was loaded in. Only the label a new step starts with
+ * is replaced as it is.
  */
 function qtrad_ld_builder_title_language() {
-	// phpcs:ignore WordPress.Security.NonceVerification.Missing -- LearnDash checks its own request; this only completes the posted title for the user who may edit the post.
-	$action = isset( $_POST['action'] ) && is_string( $_POST['action'] ) ? sanitize_key( wp_unslash( $_POST['action'] ) ) : '';
+	// phpcs:disable WordPress.Security.NonceVerification -- LearnDash checks its own request; this only completes the posted title for a user who may edit the post.
+	$action  = isset( $_POST['action'] ) && is_string( $_POST['action'] ) ? sanitize_key( wp_unslash( $_POST['action'] ) ) : '';
+	$post_id = isset( $_POST['builder_query_args']['post_id'] ) && is_scalar( $_POST['builder_query_args']['post_id'] ) ? absint( wp_unslash( $_POST['builder_query_args']['post_id'] ) ) : 0;
+	$type    = isset( $_POST['builder_query_args']['post_type'] ) && is_string( $_POST['builder_query_args']['post_type'] ) ? sanitize_key( wp_unslash( $_POST['builder_query_args']['post_type'] ) ) : '';
+	$title   = isset( $_POST['builder_query_args']['new_title'] ) && is_string( $_POST['builder_query_args']['new_title'] ) ? sanitize_text_field( wp_unslash( $_POST['builder_query_args']['new_title'] ) ) : '';
+	$lang    = isset( $_GET['qtrad_language'] ) && is_string( $_GET['qtrad_language'] ) ? sanitize_key( wp_unslash( $_GET['qtrad_language'] ) ) : '';
+	// phpcs:enable
 	if ( ! wp_doing_ajax() || 'learndash_builder_selector_step_title' !== $action || qtrad_setting( 'editor_mode', 'lsb' ) === 'raw' ) {
 		return;
 	}
-	// phpcs:disable WordPress.Security.NonceVerification.Missing -- As above.
-	$post_id = isset( $_POST['builder_query_args']['post_id'] ) && is_scalar( $_POST['builder_query_args']['post_id'] ) ? absint( wp_unslash( $_POST['builder_query_args']['post_id'] ) ) : 0;
-	$title   = isset( $_POST['builder_query_args']['new_title'] ) && is_string( $_POST['builder_query_args']['new_title'] ) ? sanitize_text_field( wp_unslash( $_POST['builder_query_args']['new_title'] ) ) : '';
-	// phpcs:enable
 	if ( ! $post_id || '' === $title || qtrad_has_lang_tags( $title ) || ! current_user_can( 'edit_post', $post_id ) ) {
 		return;
 	}
 	$stored = (string) get_post_field( 'post_title', $post_id, 'raw' );
-	if ( ! qtrad_has_lang_tags( $stored ) ) {
+	if ( '' === $stored || ( ! qtrad_has_lang_tags( $stored ) && qtrad_ld_is_step_placeholder( $stored, $type ) ) ) {
 		return;
 	}
-	$_POST['builder_query_args']['new_title'] = wp_slash( qtrad_merge_field( $title, $stored, qtrad_admin_language() ) );
+	$_POST['builder_query_args']['new_title'] = wp_slash( qtrad_merge_field( $title, $stored, qtrad_is_enabled( $lang ) ? $lang : qtrad_admin_language() ) );
+}
+
+/** Whether a title is the label LearnDash gives a step it has just added, in any language. */
+function qtrad_ld_is_step_placeholder( $title, $post_type ) {
+	$keys = array( 'sfwd-lessons' => 'lesson', 'sfwd-topic' => 'topic', 'sfwd-quiz' => 'quiz', 'sfwd-question' => 'question' );
+	if ( ! isset( $keys[ $post_type ] ) || ! class_exists( 'LearnDash_Custom_Label' ) ) {
+		return false;
+	}
+	$labels = array( LearnDash_Custom_Label::get_label( $keys[ $post_type ] ) );
+	$stored = qtrad_raw_option( 'learndash_settings_custom_labels' );
+	if ( is_array( $stored ) && ! empty( $stored[ $keys[ $post_type ] ] ) && is_string( $stored[ $keys[ $post_type ] ] ) ) {
+		$labels = array_merge( $labels, array_values( qtrad_split( $stored[ $keys[ $post_type ] ], null, true ) ) );
+	}
+	return in_array( trim( $title ), array_map( 'trim', array_filter( $labels, 'is_string' ) ), true );
 }
 
 /** One input per language for LearnDash's custom labels, registration labels and email subjects. */

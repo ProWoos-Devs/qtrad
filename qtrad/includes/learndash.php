@@ -21,35 +21,34 @@ function qtrad_register_learndash_ajax() {
 	if ( qtrad_learndash_active() ) {
 		add_filter( 'qtrad_front_ajax_actions', 'qtrad_ld_front_ajax_actions' );
 		add_filter( 'qtrad_option_is_raw', 'qtrad_ld_option_is_raw', 10, 2 );
-		qtrad_ld_split_rest_route();
+		add_filter( 'rest_pre_dispatch', 'qtrad_ld_rest_route_query', 0, 3 );
+		add_filter( 'qtrad_front_ajax_shared_actions', 'qtrad_ld_shared_ajax_actions' );
 	}
 }
 
 /**
  * The builders' REST address carries the editing language as a query
- * argument (see qtrad_ld_builder_data()), so a route the builder extends with
- * its own query, such as ?force=true, arrives inside rest_route. It is split
- * back before WordPress routes the request.
+ * argument (see qtrad_ld_builder_data()), so the query a builder adds to a
+ * route, ?force=true when a new step is cancelled, arrives inside the route.
+ * It is split back before the route is matched.
  */
-function qtrad_ld_split_rest_route() {
-	// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Routing only; the REST API authenticates the request.
-	$route = isset( $_GET['qtrad_language'], $_GET['rest_route'] ) && is_string( $_GET['rest_route'] ) ? sanitize_text_field( wp_unslash( $_GET['rest_route'] ) ) : '';
-	// phpcs:enable
-	if ( false === strpos( $route, '?' ) ) {
-		return;
+function qtrad_ld_rest_route_query( $result, $server, $request ) {
+	if ( ! $request instanceof WP_REST_Request || null === $request->get_param( 'qtrad_language' ) || false === strpos( $request->get_route(), '?' ) ) {
+		return $result;
 	}
-	list( $route, $query ) = explode( '?', $route, 2 );
-	$_GET['rest_route']     = $route;
-	$_REQUEST['rest_route'] = $route;
+	list( $route, $query ) = explode( '?', $request->get_route(), 2 );
+	$request->set_route( $route );
 	parse_str( $query, $args );
-	foreach ( $args as $key => $value ) {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- As above.
-		if ( is_string( $key ) && is_string( $value ) && ! array_key_exists( $key, $_GET ) ) {
-			$clean            = sanitize_text_field( $value );
-			$_GET[ $key ]     = $clean;
-			$_REQUEST[ $key ] = $clean;
-		}
+	// The only query LearnDash's builders add.
+	if ( isset( $args['force'] ) && is_string( $args['force'] ) && null === $request->get_param( 'force' ) ) {
+		$request->set_query_params( array_merge( $request->get_query_params(), array( 'force' => sanitize_key( $args['force'] ) ) ) );
 	}
+	return $result;
+}
+
+/** LearnDash AJAX actions that wp-admin uses as well, such as its quiz statistics screens. */
+function qtrad_ld_shared_ajax_actions( $actions ) {
+	return array_merge( (array) $actions, array( 'wp_pro_quiz_admin_ajax', 'wp_pro_quiz_admin_ajax_load_data', 'wp_pro_quiz_admin_ajax_statistic_load_user' ) );
 }
 
 /** LearnDash AJAX actions that render for a student: quizzes, statistics, pagers, course grid and essays. */

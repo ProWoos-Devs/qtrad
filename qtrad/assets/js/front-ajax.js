@@ -51,7 +51,13 @@
 					return send.call(self, tagged, init);
 				};
 				if (/^(GET|HEAD)$/i.test(request.method) || request.body === null) { return rebuild(undefined); }
-				return request.clone().arrayBuffer().then(rebuild);
+				// A body is read before sending, which a request sent as the page unloads does not survive,
+				// so a keepalive request goes out as it is; so does one whose body cannot be read, and fetch
+				// reports that as it would.
+				var copy = null;
+				if (!request.keepalive) { try { copy = request.clone(); } catch (error) { copy = null; } }
+				if (!copy) { return send.call(this, input, init); }
+				return copy.arrayBuffer().then(rebuild);
 			}
 			return send.call(this, input, init);
 		};

@@ -57,6 +57,13 @@ passed += 2;
   assert.strictEqual(get.url, 'http://example.test/wp-admin/admin-ajax.php?action=a&qtrad_page_lang=de', 'GET Request address');
   const other = new Request('http://example.test/wp-json/wp/v2/posts', { method: 'POST', body: 'x' });
   assert.strictEqual(await window.fetch(other), other, 'other Request unchanged');
-  passed += 3;
+  // A keepalive request with a body goes out at once, as sent, since the page may be unloading.
+  const unload = new Request('http://example.test/wp-admin/admin-ajax.php', { method: 'POST', body: 'unload=1', keepalive: true });
+  assert.strictEqual(window.fetch(unload), unload, 'keepalive Request sent synchronously');
+  // A locked body is left to fetch, which rejects it, instead of throwing from the call.
+  const locked = new Request('http://example.test/wp-admin/admin-ajax.php', { method: 'POST', body: new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode('x')); c.close(); } }), duplex: 'half' });
+  locked.body.getReader();
+  assert.strictEqual(window.fetch(locked), locked, 'locked Request passed to fetch');
+  passed += 5;
   console.log(passed + ' front AJAX address cases passed.');
 })().catch((error) => { console.error(error); process.exit(1); });

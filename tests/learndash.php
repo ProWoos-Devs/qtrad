@@ -312,7 +312,15 @@ ld_check('a question renamed in the builder keeps its other languages, also in L
 ld_check('the renamed question keeps its slug from the default language', 'question-single', get_post_field('post_name', $single['post'], 'raw'));
 $placeholder = $fixture('sfwd-question', 'Question');
 ld_builder_rename($placeholder, 'sfwd-question', 'Einführung');
-ld_check('a new step named in German replaces the placeholder title', array('Einführung', 'einfuhrung'), array(get_post_field('post_title', $placeholder, 'raw'), get_post_field('post_name', $placeholder, 'raw')));
+ld_check('a new step named in German replaces the placeholder title, in German', array('<!--:de-->Einführung<!--:-->', 'einfuhrung'), array(get_post_field('post_title', $placeholder, 'raw'), get_post_field('post_name', $placeholder, 'raw')));
+$placeholder_en = $fixture('sfwd-question', 'Question');
+$_GET = array('qtrad_language' => 'en');
+ld_builder_rename($placeholder_en, 'sfwd-question', 'Introduction');
+$_GET = array();
+ld_check('a new step named in the default language gets a plain title', array('Introduction', 'introduction'), array(get_post_field('post_title', $placeholder_en, 'raw'), get_post_field('post_name', $placeholder_en, 'raw')));
+$https = qtrad_ld_rest_root(set_url_scheme(rest_url(), 'https'), 'de');
+ld_check('the builder REST address keeps the scheme WordPress gave', 0, strpos($https, 'https://'));
+ld_check('a REST address on another host is left alone', 'https://api.example.invalid/wp-json/', qtrad_ld_rest_root('https://api.example.invalid/wp-json/', 'de'));
 // The builders add their own query to a REST address that carries the language.
 $split = new WP_REST_Request('DELETE', '/ldlms/v1/sfwd-lessons/12?force=true');
 $split->set_query_params(array('qtrad_language' => 'de'));

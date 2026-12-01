@@ -107,7 +107,7 @@ function qtrad_register_learndash_hooks() {
 	add_filter( 'learndash_course_grid_template_post_attributes', 'qtrad_ld_course_grid_attributes', 20 );
 	// Before LearnDash checks, at priority 5, whether the certificate's first block is its builder block.
 	add_action( 'wp', 'qtrad_ld_certificate_blocks', 1 );
-	add_filter( 'get_post_metadata', 'qtrad_ld_course_sections', 12, 4 );
+	add_filter( 'get_post_metadata', 'qtrad_ld_course_sections', 9, 4 );
 	foreach ( qtrad_ld_translated_options() as $name ) {
 		add_filter( 'option_' . $name, 'qtrad_translate_option', 5 );
 		add_filter( 'pre_update_option_' . $name, 'qtrad_filter_update_option', 5, 3 );
@@ -232,17 +232,17 @@ function qtrad_ld_course_grid_attributes( $attributes ) {
 	return $attributes;
 }
 
-/** Section headings of a course are JSON in one meta value; each heading falls back on its own. */
+/**
+ * Section headings of a course are JSON in one meta value; each heading falls
+ * back on its own. Runs before qTrad's general custom field filters, which
+ * would read the whole JSON as one text.
+ */
 function qtrad_ld_course_sections( $value, $object_id, $meta_key, $single ) {
-	if ( 'course_sections' !== $meta_key || null !== $value ) {
+	if ( 'course_sections' !== $meta_key || null !== $value || ! empty( $GLOBALS['qtrad_raw_meta'] ) ) {
 		return $value;
 	}
-	remove_filter( 'get_post_metadata', 'qtrad_ld_course_sections', 12 );
-	try {
-		$stored = get_post_meta( $object_id, $meta_key, true );
-	} finally {
-		add_filter( 'get_post_metadata', 'qtrad_ld_course_sections', 12, 4 );
-	}
+	$stored = qtrad_raw_post_meta( $object_id, $meta_key );
+	$stored = is_array( $stored ) && isset( $stored[0] ) ? $stored[0] : null;
 	if ( ! is_string( $stored ) || ! qtrad_has_lang_tags( $stored ) ) {
 		return $value;
 	}
@@ -255,8 +255,7 @@ function qtrad_ld_course_sections( $value, $object_id, $meta_key, $single ) {
 			$sections[ $key ]['post_title'] = qtrad_ld_text( $section['post_title'] );
 		}
 	}
-	$translated = wp_json_encode( $sections );
-	return $single ? array( $translated ) : array( $translated );
+	return array( wp_json_encode( $sections ) );
 }
 
 function qtrad_ld_transaction_language_start( $transaction_id ) {

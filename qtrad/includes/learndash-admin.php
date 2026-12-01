@@ -354,7 +354,14 @@ function qtrad_ld_is_step_placeholder( $title, $post_type ) {
 	if ( is_array( $stored ) && ! empty( $stored[ $keys[ $post_type ] ] ) && is_string( $stored[ $keys[ $post_type ] ] ) ) {
 		$labels = array_merge( $labels, array_values( qtrad_split( $stored[ $keys[ $post_type ] ], null, true ) ) );
 	}
-	return in_array( trim( $title ), array_map( 'trim', array_filter( $labels, 'is_string' ) ), true );
+	$labels = array_map( 'trim', array_filter( $labels, 'is_string' ) );
+	// A label missing in the editing language is shown with the name of the language it is in.
+	foreach ( $labels as $label ) {
+		foreach ( qtrad_enabled_languages() as $code ) {
+			$labels[] = '(' . qtrad_language_name( $code ) . ') ' . $label;
+		}
+	}
+	return in_array( trim( html_entity_decode( $title, ENT_QUOTES, 'UTF-8' ) ), $labels, true );
 }
 
 /** One input per language for LearnDash's custom labels, registration labels and email subjects. */

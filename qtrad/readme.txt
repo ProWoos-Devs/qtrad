@@ -2,9 +2,9 @@
 Contributors: rafaelminuesa
 Tags: multilingual, bilingual, language, translation, i18n
 Requires at least: 5.8
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.14.3
+Stable tag: 1.14.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -141,6 +141,11 @@ The bundled flag images are unchanged SVGs from flag-icons 7.3.2 by Panayiotis L
 7. The Advanced tab: custom fields, options and text filters.
 
 == Changelog ==
+
+= 1.14.4 =
+
+* Tested with WordPress 7.2 and PHP 8.6.
+* PHP 8.6: WooCommerce emails no longer use spl_object_hash(), which PHP 8.6 deprecates.
 
 = 1.14.3 =
 

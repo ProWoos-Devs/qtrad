@@ -200,19 +200,19 @@ function qtrad_wc_email_start( $recipient, $object = null, $email = null ) {
  * restore_locale() when it ends, and each applies a filter with the email.
  */
 function qtrad_wc_sending( $email ) {
-	return is_object( $email ) && ! empty( $GLOBALS['qtrad_wc_sending'][ spl_object_hash( $email ) ] );
+	return is_object( $email ) && ! empty( $GLOBALS['qtrad_wc_sending'][ spl_object_id( $email ) ] );
 }
 
 function qtrad_wc_email_sending_start( $allow, $email = null ) {
 	if ( is_object( $email ) ) {
-		$GLOBALS['qtrad_wc_sending'][ spl_object_hash( $email ) ] = true;
+		$GLOBALS['qtrad_wc_sending'][ spl_object_id( $email ) ] = true;
 	}
 	return $allow;
 }
 
 function qtrad_wc_email_sending_end( $allow, $email = null ) {
 	if ( is_object( $email ) ) {
-		unset( $GLOBALS['qtrad_wc_sending'][ spl_object_hash( $email ) ] );
+		unset( $GLOBALS['qtrad_wc_sending'][ spl_object_id( $email ) ] );
 	}
 	return $allow;
 }

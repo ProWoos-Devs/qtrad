@@ -1,4 +1,4 @@
-# Compatibility in 1.14.3
+# Compatibility in 1.14.4
 
 qTrad reads comment, bracket and swirly markers and retains shared `qtranslate_*` options. It does not declare `QTX_VERSION`: it is not a particular qTranslate-X release. URL enum constants keep their historical numeric values. Only one qTranslate implementation may be active; the guard runs before exporting predecessor function names, including network-active and renamed packages.
 
@@ -66,4 +66,4 @@ The plugin entry point is `qtrad/qtrad.php`, with text domain and settings page 
 
 `Qtrad_Widget` is the registered widget class. The `qTranslateWidget` and `qTranslateXWidget` class names from qTranslate and qTranslate-X remain available, and the widget ID base remains `qtranslate`, so sidebars that held either predecessor's widget keep it.
 
-LearnDash LMS is commercial, so CI does not test it. For 1.14.3, LearnDash 5.3.1 was tested locally in the wp71-php85-maria cell with `QTRAD_LEARNDASH_ZIP` (70 PHP, 51 HTTP and 10 browser checks, see ../tests/README.md); its reports are in ../tests/results/learndash/.
+LearnDash LMS is commercial, so CI does not test it. For 1.14.4, LearnDash 5.3.1 was tested locally in the wp71-php85-maria cell with `QTRAD_LEARNDASH_ZIP` (70 PHP, 51 HTTP and 10 browser checks, see ../tests/README.md); its reports are in ../tests/results/learndash/.

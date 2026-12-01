@@ -503,7 +503,7 @@ check_case('only custom links are converted', array('http://127.0.0.1:8931/de/co
 if (!WP_Block_Type_Registry::get_instance()->is_registered('qtrad/language-switcher')) qtrad_register_blocks();
 check_case('language switcher block is registered with its display setting', array(true, 'text'), array(WP_Block_Type_Registry::get_instance()->is_registered('qtrad/language-switcher'), WP_Block_Type_Registry::get_instance()->get_registered('qtrad/language-switcher')->attributes['display']['default']));
 $block_html = do_blocks('<!-- wp:qtrad/language-switcher {"display":"short","align":"right"} /-->');
-check_case('block renders the accessible chooser for the current page', array(true, true, true, true), array(strpos($block_html, 'wp-block-qtrad-language-switcher') !== false, strpos($block_html, 'alignright') !== false, strpos($block_html, '<nav class="qtrad-switcher" aria-label=') !== false, strpos($block_html, 'href="http://127.0.0.1:8931/es/sample/?x=1"') !== false));
+check_case('block renders the accessible chooser for the current page', array(true, true, true, true), array(strpos($block_html, 'wp-block-qtrad-language-switcher') !== false, strpos($block_html, 'alignright') !== false, (bool) preg_match('/<nav (?=[^>]*\\bclass="qtrad-switcher")(?=[^>]*\\baria-label=")[^>]*>/', $block_html), strpos($block_html, 'href="http://127.0.0.1:8931/es/sample/?x=1"') !== false));
 check_case('an unknown display falls back to text', true, strpos(qtrad_render_switcher_block(array('display'=>'bogus')), 'qtrad-style-text') !== false);
 unset($GLOBALS['qtrad_original_uri']);
 // Translated slugs stored by qTranslate-XT and the qTranslate Slug plugin.

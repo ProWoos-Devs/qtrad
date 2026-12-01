@@ -749,17 +749,24 @@ function qtrad_front_ajax_language() {
 	}
 	$referer = wp_get_raw_referer();
 	$parts   = $referer ? qtrad_parse_local_url( $referer ) : false;
-	if ( ! $parts || ! qtrad_is_local_url( $parts ) ) {
+	if ( $parts && in_array( $parts['path'], array( '', '/' ), true ) ) {
+		// A strict referrer policy sends only the origin; on a subdirectory install that is the site's address too.
+		$parts['path'] = qtrad_home_parts()['path'] . '/';
+	}
+	if ( $parts && ! qtrad_is_local_url( $parts ) ) {
 		return;
 	}
 	$admin = (string) wp_parse_url( admin_url(), PHP_URL_PATH );
-	if ( '' !== $admin && 0 === strpos( $parts['path'], $admin ) ) {
+	if ( $parts && '' !== $admin && 0 === strpos( $parts['path'], $admin ) ) {
 		return;
 	}
-	$lang = qtrad_url_language( $referer );
+	$lang = $parts ? qtrad_url_language( qtrad_assemble_url( $parts ) ) : '';
 	if ( '' === $lang ) {
-		// An address without a language is the default language when that one is hidden.
-		$lang = qtrad_config( 'hide_default_language' ) ? qtrad_default_language() : qtrad_cookie_front();
+		// Without a referring address, or with only the site's address (a strict referrer policy sends no more), the
+		// visitor's language cookie tells. Another address without a language is in the hidden default language.
+		$home = rtrim( qtrad_home_parts()['path'], '/' );
+		$bare = ! $parts || rtrim( $parts['path'], '/' ) === $home;
+		$lang = ! $bare && qtrad_config( 'hide_default_language' ) ? qtrad_default_language() : qtrad_cookie_front();
 	}
 	$GLOBALS['qtrad_front_ajax']         = true;
 	$GLOBALS['qtrad_translates_values'] = true;

@@ -60,6 +60,8 @@ function qtrad_register_learndash_hooks() {
 	// A purchase is often recorded in a payment provider's request; its emails are built in the buyer's language.
 	add_action( 'learndash_transaction_created', 'qtrad_ld_transaction_language_start', 1 );
 	add_action( 'learndash_transaction_created', 'qtrad_ld_transaction_language_end', PHP_INT_MAX );
+	// Cloze and assessment answers are parsed for their blanks, also when LearnDash counts their points on save.
+	add_filter( 'learndash_quiz_question_answer_preprocess', 'qtrad_ld_answer_preprocess', 5 );
 	// A v3 certificate stores its values when it is issued, in the learner's language.
 	add_filter( 'learndash_certificate_v3_token_values', 'qtrad_ld_certificate_tokens', 20, 2 );
 	if ( ! qtrad_translates_values() ) {
@@ -106,13 +108,29 @@ function qtrad_ld_text( $text ) {
 	return qtrad_use_language( $text, qtrad_current_language(), false, false, false );
 }
 
+/** Copies, so a question object LearnDash may save later keeps every language. */
 function qtrad_ld_translate_questions( $questions ) {
 	if ( is_array( $questions ) ) {
-		foreach ( $questions as $question ) {
-			qtrad_ld_translate_question( $question );
+		foreach ( $questions as $key => $question ) {
+			if ( is_object( $question ) && class_exists( 'WpProQuiz_Model_Question' ) && $question instanceof WpProQuiz_Model_Question ) {
+				$questions[ $key ] = clone $question;
+				qtrad_ld_translate_question( $questions[ $key ] );
+			}
 		}
 	}
 	return $questions;
+}
+
+/**
+ * The blanks of a cloze or assessment answer in one language: the visitor's
+ * where values are translated, else the default language, so the points
+ * LearnDash counts on save match what a student can earn.
+ */
+function qtrad_ld_answer_preprocess( $text ) {
+	if ( ! is_string( $text ) || ! qtrad_has_lang_tags( $text ) ) {
+		return $text;
+	}
+	return qtrad_use_language( $text, qtrad_translates_values() ? qtrad_current_language() : qtrad_default_language(), false, false, false );
 }
 
 /**

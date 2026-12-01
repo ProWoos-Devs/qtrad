@@ -1,0 +1,716 @@
+{
+    "passed": true,
+    "total": 42,
+    "failed": [],
+    "learndash": "5.3.1",
+    "fixtures": {
+        "quiz": 81,
+        "pro_quiz": 1,
+        "course": 78,
+        "quiz_path": "\/courses\/astronomy\/lessons\/the-sky\/quizzes\/sky-quiz\/",
+        "course_path": "\/courses\/astronomy\/",
+        "student": "qtrad_ld_student",
+        "password": "qtrad-ld-student-only",
+        "questions": {
+            "single": 1,
+            "multiple": 2,
+            "free_answer": 3,
+            "sort_answer": 4,
+            "matrix_sort_answer": 5,
+            "cloze_answer": 6,
+            "assessment_answer": 7,
+            "essay": 8
+        },
+        "certificates": {
+            "v1": {
+                "course": 92,
+                "course_path": "\/courses\/stars-v1\/",
+                "title": {
+                    "en": "Stars v1",
+                    "de": "Sterne v1",
+                    "es": "Estrellas v1"
+                },
+                "path": "\/certificates\/certificate-v1\/?course_id=92&cert-nonce=3c88aae512"
+            },
+            "v2": {
+                "course": 95,
+                "course_path": "\/courses\/stars-v2\/",
+                "title": {
+                    "en": "Stars v2",
+                    "de": "Sterne v2",
+                    "es": "Estrellas v2"
+                },
+                "path": "\/certificates\/certificate-v2\/?course_id=95&cert-nonce=3df7e371c7"
+            }
+        },
+        "profile_path": "\/profile\/"
+    },
+    "cases": [
+        {
+            "case": "questions are stored with all languages",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "quiz in en has no language marker",
+            "pass": true,
+            "expected": false,
+            "actual": false
+        },
+        {
+            "case": "quiz in en shows its own texts",
+            "pass": true,
+            "expected": [],
+            "actual": []
+        },
+        {
+            "case": "quiz in en shows no other language",
+            "pass": true,
+            "expected": [],
+            "actual": []
+        },
+        {
+            "case": "quiz in de has no language marker",
+            "pass": true,
+            "expected": false,
+            "actual": false
+        },
+        {
+            "case": "quiz in de shows its own texts",
+            "pass": true,
+            "expected": [],
+            "actual": []
+        },
+        {
+            "case": "quiz in de shows no other language",
+            "pass": true,
+            "expected": [],
+            "actual": []
+        },
+        {
+            "case": "quiz in es has no language marker",
+            "pass": true,
+            "expected": false,
+            "actual": false
+        },
+        {
+            "case": "quiz in es shows its own texts",
+            "pass": true,
+            "expected": [],
+            "actual": []
+        },
+        {
+            "case": "quiz in es shows no other language",
+            "pass": true,
+            "expected": [],
+            "actual": []
+        },
+        {
+            "case": "rendering left the stored questions unchanged",
+            "pass": true,
+            "expected": {
+                "1": {
+                    "title": "[:en]Question single[:de]Frage single[:es]Pregunta single[:]",
+                    "question": "[:en]Q-single in English[:de]F-single auf Deutsch[:es]P-single en español[:]",
+                    "correct_msg": "[:en]Right single[:de]Richtig single[:es]Correcto single[:]",
+                    "incorrect_msg": "[:en]Wrong single[:de]Falsch single[:es]Incorrecto single[:]",
+                    "tip_msg": "[:en]Hint single[:de]Tipp single[:es]Pista single[:]",
+                    "answer_data": "a:3:{i:0;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:28:\"[:en]Red[:de]Rot[:es]Rojo[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:0;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}i:1;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:30:\"[:en]Blue[:de]Blau[:es]Azul[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:1;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}i:2;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:33:\"[:en]Green[:de]Grün[:es]Verde[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:0;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}}"
+                },
+                "2": {
+                    "title": "[:en]Question multiple[:de]Frage multiple[:es]Pregunta multiple[:]",
+                    "question": "[:en]Q-multiple in English[:de]F-multiple auf Deutsch[:es]P-multiple en español[:]",
+                    "correct_msg": "[:en]Right multiple[:de]Richtig multiple[:es]Correcto multiple[:]",
+                    "incorrect_msg": "[:en]Wrong multiple[:de]Falsch multiple[:es]Incorrecto multiple[:]",
+                    "tip_msg": "[:en]Hint multiple[:de]Tipp multiple[:es]Pista multiple[:]",
+                    "answer_data": "a:3:{i:0;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:29:\"[:en]Sun[:de]Sonne[:es]Sol[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:1;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}i:1;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:33:\"[:en]Rock[:de]Stein[:es]Piedra[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:0;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}i:2;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:30:\"[:en]Moon[:de]Mond[:es]Luna[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:1;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}}"
+                },
+                "3": {
+                    "title": "[:en]Question free_answer[:de]Frage free_answer[:es]Pregunta free_answer[:]",
+                    "question": "[:en]Q-free_answer in English[:de]F-free_answer auf Deutsch[:es]P-free_answer en español[:]",
+                    "correct_msg": "[:en]Right free_answer[:de]Richtig free_answer[:es]Correcto free_answer[:]",
+                    "incorrect_msg": "[:en]Wrong free_answer[:de]Falsch free_answer[:es]Incorrecto free_answer[:]",
+                    "tip_msg": "[:en]Hint free_answer[:de]Tipp free_answer[:es]Pista free_answer[:]",
+                    "answer_data": "a:1:{i:0;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:58:\"[:en]blue\nlight blue[:de]blau\nhellblau[:es]azul\nceleste[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:1;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}}"
+                },
+                "4": {
+                    "title": "[:en]Question sort_answer[:de]Frage sort_answer[:es]Pregunta sort_answer[:]",
+                    "question": "[:en]Q-sort_answer in English[:de]F-sort_answer auf Deutsch[:es]P-sort_answer en español[:]",
+                    "correct_msg": "[:en]Right sort_answer[:de]Richtig sort_answer[:es]Correcto sort_answer[:]",
+                    "incorrect_msg": "[:en]Wrong sort_answer[:de]Falsch sort_answer[:es]Incorrecto sort_answer[:]",
+                    "tip_msg": "[:en]Hint sort_answer[:de]Tipp sort_answer[:es]Pista sort_answer[:]",
+                    "answer_data": "a:3:{i:0;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:38:\"[:en]Morning[:de]Morgen[:es]Mañana[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:0;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}i:1;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:37:\"[:en]Noon[:de]Mittag[:es]Mediodía[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:0;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}i:2;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:33:\"[:en]Night[:de]Nacht[:es]Noche[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:0;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}}"
+                },
+                "5": {
+                    "title": "[:en]Question matrix_sort_answer[:de]Frage matrix_sort_answer[:es]Pregunta matrix_sort_answer[:]",
+                    "question": "[:en]Q-matrix_sort_answer in English[:de]F-matrix_sort_answer auf Deutsch[:es]P-matrix_sort_answer en español[:]",
+                    "correct_msg": "[:en]Right matrix_sort_answer[:de]Richtig matrix_sort_answer[:es]Correcto matrix_sort_answer[:]",
+                    "incorrect_msg": "[:en]Wrong matrix_sort_answer[:de]Falsch matrix_sort_answer[:es]Incorrecto matrix_sort_answer[:]",
+                    "tip_msg": "[:en]Hint matrix_sort_answer[:de]Tipp matrix_sort_answer[:es]Pista matrix_sort_answer[:]",
+                    "answer_data": "a:2:{i:0;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:28:\"[:en]Day[:de]Tag[:es]Día[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:0;s:14:\"\u0000*\u0000_sortString\";s:29:\"[:en]Sun[:de]Sonne[:es]Sol[:]\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}i:1;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:33:\"[:en]Night[:de]Nacht[:es]Noche[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:0;s:14:\"\u0000*\u0000_sortString\";s:30:\"[:en]Moon[:de]Mond[:es]Luna[:]\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}}"
+                },
+                "6": {
+                    "title": "[:en]Question cloze_answer[:de]Frage cloze_answer[:es]Pregunta cloze_answer[:]",
+                    "question": "[:en]Q-cloze_answer in English[:de]F-cloze_answer auf Deutsch[:es]P-cloze_answer en español[:]",
+                    "correct_msg": "[:en]Right cloze_answer[:de]Richtig cloze_answer[:es]Correcto cloze_answer[:]",
+                    "incorrect_msg": "[:en]Wrong cloze_answer[:de]Falsch cloze_answer[:es]Incorrecto cloze_answer[:]",
+                    "tip_msg": "[:en]Hint cloze_answer[:de]Tipp cloze_answer[:es]Pista cloze_answer[:]",
+                    "answer_data": "a:1:{i:0;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:77:\"[:en]The sky is {blue}.[:de]Der Himmel ist {blau}.[:es]El cielo es {azul}.[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:0;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}}"
+                },
+                "7": {
+                    "title": "[:en]Question assessment_answer[:de]Frage assessment_answer[:es]Pregunta assessment_answer[:]",
+                    "question": "[:en]Q-assessment_answer in English[:de]F-assessment_answer auf Deutsch[:es]P-assessment_answer en español[:]",
+                    "correct_msg": "[:en]Right assessment_answer[:de]Richtig assessment_answer[:es]Correcto assessment_answer[:]",
+                    "incorrect_msg": "[:en]Wrong assessment_answer[:de]Falsch assessment_answer[:es]Incorrecto assessment_answer[:]",
+                    "tip_msg": "[:en]Hint assessment_answer[:de]Tipp assessment_answer[:es]Pista assessment_answer[:]",
+                    "answer_data": "a:1:{i:0;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:97:\"[:en]Less { [1] [2] [3] } more[:de]Weniger { [1] [2] [3] } mehr[:es]Menos { [1] [2] [3] } más[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:0;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}}"
+                },
+                "8": {
+                    "title": "[:en]Question essay[:de]Frage essay[:es]Pregunta essay[:]",
+                    "question": "[:en]Q-essay in English[:de]F-essay auf Deutsch[:es]P-essay en español[:]",
+                    "correct_msg": "[:en]Right essay[:de]Richtig essay[:es]Correcto essay[:]",
+                    "incorrect_msg": "[:en]Wrong essay[:de]Falsch essay[:es]Incorrecto essay[:]",
+                    "tip_msg": "[:en]Hint essay[:de]Tipp essay[:es]Pista essay[:]",
+                    "answer_data": "a:1:{i:0;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:0:\"\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";i:0;s:11:\"\u0000*\u0000_correct\";b:0;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";s:1:\"1\";s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";s:4:\"text\";}}"
+                }
+            },
+            "actual": {
+                "1": {
+                    "title": "[:en]Question single[:de]Frage single[:es]Pregunta single[:]",
+                    "question": "[:en]Q-single in English[:de]F-single auf Deutsch[:es]P-single en español[:]",
+                    "correct_msg": "[:en]Right single[:de]Richtig single[:es]Correcto single[:]",
+                    "incorrect_msg": "[:en]Wrong single[:de]Falsch single[:es]Incorrecto single[:]",
+                    "tip_msg": "[:en]Hint single[:de]Tipp single[:es]Pista single[:]",
+                    "answer_data": "a:3:{i:0;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:28:\"[:en]Red[:de]Rot[:es]Rojo[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:0;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}i:1;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:30:\"[:en]Blue[:de]Blau[:es]Azul[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:1;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}i:2;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:33:\"[:en]Green[:de]Grün[:es]Verde[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:0;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}}"
+                },
+                "2": {
+                    "title": "[:en]Question multiple[:de]Frage multiple[:es]Pregunta multiple[:]",
+                    "question": "[:en]Q-multiple in English[:de]F-multiple auf Deutsch[:es]P-multiple en español[:]",
+                    "correct_msg": "[:en]Right multiple[:de]Richtig multiple[:es]Correcto multiple[:]",
+                    "incorrect_msg": "[:en]Wrong multiple[:de]Falsch multiple[:es]Incorrecto multiple[:]",
+                    "tip_msg": "[:en]Hint multiple[:de]Tipp multiple[:es]Pista multiple[:]",
+                    "answer_data": "a:3:{i:0;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:29:\"[:en]Sun[:de]Sonne[:es]Sol[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:1;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}i:1;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:33:\"[:en]Rock[:de]Stein[:es]Piedra[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:0;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}i:2;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:30:\"[:en]Moon[:de]Mond[:es]Luna[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:1;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}}"
+                },
+                "3": {
+                    "title": "[:en]Question free_answer[:de]Frage free_answer[:es]Pregunta free_answer[:]",
+                    "question": "[:en]Q-free_answer in English[:de]F-free_answer auf Deutsch[:es]P-free_answer en español[:]",
+                    "correct_msg": "[:en]Right free_answer[:de]Richtig free_answer[:es]Correcto free_answer[:]",
+                    "incorrect_msg": "[:en]Wrong free_answer[:de]Falsch free_answer[:es]Incorrecto free_answer[:]",
+                    "tip_msg": "[:en]Hint free_answer[:de]Tipp free_answer[:es]Pista free_answer[:]",
+                    "answer_data": "a:1:{i:0;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:58:\"[:en]blue\nlight blue[:de]blau\nhellblau[:es]azul\nceleste[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:1;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}}"
+                },
+                "4": {
+                    "title": "[:en]Question sort_answer[:de]Frage sort_answer[:es]Pregunta sort_answer[:]",
+                    "question": "[:en]Q-sort_answer in English[:de]F-sort_answer auf Deutsch[:es]P-sort_answer en español[:]",
+                    "correct_msg": "[:en]Right sort_answer[:de]Richtig sort_answer[:es]Correcto sort_answer[:]",
+                    "incorrect_msg": "[:en]Wrong sort_answer[:de]Falsch sort_answer[:es]Incorrecto sort_answer[:]",
+                    "tip_msg": "[:en]Hint sort_answer[:de]Tipp sort_answer[:es]Pista sort_answer[:]",
+                    "answer_data": "a:3:{i:0;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:38:\"[:en]Morning[:de]Morgen[:es]Mañana[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:0;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}i:1;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:37:\"[:en]Noon[:de]Mittag[:es]Mediodía[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:0;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}i:2;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:33:\"[:en]Night[:de]Nacht[:es]Noche[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:0;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}}"
+                },
+                "5": {
+                    "title": "[:en]Question matrix_sort_answer[:de]Frage matrix_sort_answer[:es]Pregunta matrix_sort_answer[:]",
+                    "question": "[:en]Q-matrix_sort_answer in English[:de]F-matrix_sort_answer auf Deutsch[:es]P-matrix_sort_answer en español[:]",
+                    "correct_msg": "[:en]Right matrix_sort_answer[:de]Richtig matrix_sort_answer[:es]Correcto matrix_sort_answer[:]",
+                    "incorrect_msg": "[:en]Wrong matrix_sort_answer[:de]Falsch matrix_sort_answer[:es]Incorrecto matrix_sort_answer[:]",
+                    "tip_msg": "[:en]Hint matrix_sort_answer[:de]Tipp matrix_sort_answer[:es]Pista matrix_sort_answer[:]",
+                    "answer_data": "a:2:{i:0;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:28:\"[:en]Day[:de]Tag[:es]Día[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:0;s:14:\"\u0000*\u0000_sortString\";s:29:\"[:en]Sun[:de]Sonne[:es]Sol[:]\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}i:1;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:33:\"[:en]Night[:de]Nacht[:es]Noche[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:0;s:14:\"\u0000*\u0000_sortString\";s:30:\"[:en]Moon[:de]Mond[:es]Luna[:]\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}}"
+                },
+                "6": {
+                    "title": "[:en]Question cloze_answer[:de]Frage cloze_answer[:es]Pregunta cloze_answer[:]",
+                    "question": "[:en]Q-cloze_answer in English[:de]F-cloze_answer auf Deutsch[:es]P-cloze_answer en español[:]",
+                    "correct_msg": "[:en]Right cloze_answer[:de]Richtig cloze_answer[:es]Correcto cloze_answer[:]",
+                    "incorrect_msg": "[:en]Wrong cloze_answer[:de]Falsch cloze_answer[:es]Incorrecto cloze_answer[:]",
+                    "tip_msg": "[:en]Hint cloze_answer[:de]Tipp cloze_answer[:es]Pista cloze_answer[:]",
+                    "answer_data": "a:1:{i:0;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:77:\"[:en]The sky is {blue}.[:de]Der Himmel ist {blau}.[:es]El cielo es {azul}.[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:0;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}}"
+                },
+                "7": {
+                    "title": "[:en]Question assessment_answer[:de]Frage assessment_answer[:es]Pregunta assessment_answer[:]",
+                    "question": "[:en]Q-assessment_answer in English[:de]F-assessment_answer auf Deutsch[:es]P-assessment_answer en español[:]",
+                    "correct_msg": "[:en]Right assessment_answer[:de]Richtig assessment_answer[:es]Correcto assessment_answer[:]",
+                    "incorrect_msg": "[:en]Wrong assessment_answer[:de]Falsch assessment_answer[:es]Incorrecto assessment_answer[:]",
+                    "tip_msg": "[:en]Hint assessment_answer[:de]Tipp assessment_answer[:es]Pista assessment_answer[:]",
+                    "answer_data": "a:1:{i:0;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:97:\"[:en]Less { [1] [2] [3] } more[:de]Weniger { [1] [2] [3] } mehr[:es]Menos { [1] [2] [3] } más[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:0;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}}"
+                },
+                "8": {
+                    "title": "[:en]Question essay[:de]Frage essay[:es]Pregunta essay[:]",
+                    "question": "[:en]Q-essay in English[:de]F-essay auf Deutsch[:es]P-essay en español[:]",
+                    "correct_msg": "[:en]Right essay[:de]Richtig essay[:es]Correcto essay[:]",
+                    "incorrect_msg": "[:en]Wrong essay[:de]Falsch essay[:es]Incorrecto essay[:]",
+                    "tip_msg": "[:en]Hint essay[:de]Tipp essay[:es]Pista essay[:]",
+                    "answer_data": "a:1:{i:0;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:0:\"\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";i:0;s:11:\"\u0000*\u0000_correct\";b:0;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";s:1:\"1\";s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";s:4:\"text\";}}"
+                }
+            }
+        },
+        {
+            "case": "answers in en are graded correct",
+            "pass": true,
+            "expected": {
+                "single": true,
+                "multiple": true,
+                "free_answer": true,
+                "sort_answer": true,
+                "matrix_sort_answer": true,
+                "cloze_answer": true,
+                "assessment_answer": true
+            },
+            "actual": {
+                "single": true,
+                "multiple": true,
+                "free_answer": true,
+                "sort_answer": true,
+                "matrix_sort_answer": true,
+                "cloze_answer": true,
+                "assessment_answer": true
+            }
+        },
+        {
+            "case": "correct message in en has no marker and is its own",
+            "pass": true,
+            "expected": [
+                false,
+                true
+            ],
+            "actual": [
+                false,
+                true
+            ]
+        },
+        {
+            "case": "answers in de are graded correct",
+            "pass": true,
+            "expected": {
+                "single": true,
+                "multiple": true,
+                "free_answer": true,
+                "sort_answer": true,
+                "matrix_sort_answer": true,
+                "cloze_answer": true,
+                "assessment_answer": true
+            },
+            "actual": {
+                "single": true,
+                "multiple": true,
+                "free_answer": true,
+                "sort_answer": true,
+                "matrix_sort_answer": true,
+                "cloze_answer": true,
+                "assessment_answer": true
+            }
+        },
+        {
+            "case": "correct message in de has no marker and is its own",
+            "pass": true,
+            "expected": [
+                false,
+                true
+            ],
+            "actual": [
+                false,
+                true
+            ]
+        },
+        {
+            "case": "answers in es are graded correct",
+            "pass": true,
+            "expected": {
+                "single": true,
+                "multiple": true,
+                "free_answer": true,
+                "sort_answer": true,
+                "matrix_sort_answer": true,
+                "cloze_answer": true,
+                "assessment_answer": true
+            },
+            "actual": {
+                "single": true,
+                "multiple": true,
+                "free_answer": true,
+                "sort_answer": true,
+                "matrix_sort_answer": true,
+                "cloze_answer": true,
+                "assessment_answer": true
+            }
+        },
+        {
+            "case": "correct message in es has no marker and is its own",
+            "pass": true,
+            "expected": [
+                false,
+                true
+            ],
+            "actual": [
+                false,
+                true
+            ]
+        },
+        {
+            "case": "another language's answer is wrong in Spanish",
+            "pass": true,
+            "expected": [
+                false,
+                false,
+                false
+            ],
+            "actual": [
+                false,
+                false,
+                false
+            ]
+        },
+        {
+            "case": "incorrect message in Spanish",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "free text shows the Spanish correct answers",
+            "pass": true,
+            "expected": [
+                "azul",
+                "celeste"
+            ],
+            "actual": [
+                "azul",
+                "celeste"
+            ]
+        },
+        {
+            "case": "grading left the stored questions unchanged",
+            "pass": true,
+            "expected": {
+                "1": {
+                    "title": "[:en]Question single[:de]Frage single[:es]Pregunta single[:]",
+                    "question": "[:en]Q-single in English[:de]F-single auf Deutsch[:es]P-single en español[:]",
+                    "correct_msg": "[:en]Right single[:de]Richtig single[:es]Correcto single[:]",
+                    "incorrect_msg": "[:en]Wrong single[:de]Falsch single[:es]Incorrecto single[:]",
+                    "tip_msg": "[:en]Hint single[:de]Tipp single[:es]Pista single[:]",
+                    "answer_data": "a:3:{i:0;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:28:\"[:en]Red[:de]Rot[:es]Rojo[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:0;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}i:1;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:30:\"[:en]Blue[:de]Blau[:es]Azul[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:1;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}i:2;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:33:\"[:en]Green[:de]Grün[:es]Verde[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:0;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}}"
+                },
+                "2": {
+                    "title": "[:en]Question multiple[:de]Frage multiple[:es]Pregunta multiple[:]",
+                    "question": "[:en]Q-multiple in English[:de]F-multiple auf Deutsch[:es]P-multiple en español[:]",
+                    "correct_msg": "[:en]Right multiple[:de]Richtig multiple[:es]Correcto multiple[:]",
+                    "incorrect_msg": "[:en]Wrong multiple[:de]Falsch multiple[:es]Incorrecto multiple[:]",
+                    "tip_msg": "[:en]Hint multiple[:de]Tipp multiple[:es]Pista multiple[:]",
+                    "answer_data": "a:3:{i:0;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:29:\"[:en]Sun[:de]Sonne[:es]Sol[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:1;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}i:1;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:33:\"[:en]Rock[:de]Stein[:es]Piedra[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:0;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}i:2;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:30:\"[:en]Moon[:de]Mond[:es]Luna[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:1;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}}"
+                },
+                "3": {
+                    "title": "[:en]Question free_answer[:de]Frage free_answer[:es]Pregunta free_answer[:]",
+                    "question": "[:en]Q-free_answer in English[:de]F-free_answer auf Deutsch[:es]P-free_answer en español[:]",
+                    "correct_msg": "[:en]Right free_answer[:de]Richtig free_answer[:es]Correcto free_answer[:]",
+                    "incorrect_msg": "[:en]Wrong free_answer[:de]Falsch free_answer[:es]Incorrecto free_answer[:]",
+                    "tip_msg": "[:en]Hint free_answer[:de]Tipp free_answer[:es]Pista free_answer[:]",
+                    "answer_data": "a:1:{i:0;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:58:\"[:en]blue\nlight blue[:de]blau\nhellblau[:es]azul\nceleste[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:1;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}}"
+                },
+                "4": {
+                    "title": "[:en]Question sort_answer[:de]Frage sort_answer[:es]Pregunta sort_answer[:]",
+                    "question": "[:en]Q-sort_answer in English[:de]F-sort_answer auf Deutsch[:es]P-sort_answer en español[:]",
+                    "correct_msg": "[:en]Right sort_answer[:de]Richtig sort_answer[:es]Correcto sort_answer[:]",
+                    "incorrect_msg": "[:en]Wrong sort_answer[:de]Falsch sort_answer[:es]Incorrecto sort_answer[:]",
+                    "tip_msg": "[:en]Hint sort_answer[:de]Tipp sort_answer[:es]Pista sort_answer[:]",
+                    "answer_data": "a:3:{i:0;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:38:\"[:en]Morning[:de]Morgen[:es]Mañana[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:0;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}i:1;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:37:\"[:en]Noon[:de]Mittag[:es]Mediodía[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:0;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}i:2;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:33:\"[:en]Night[:de]Nacht[:es]Noche[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:0;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}}"
+                },
+                "5": {
+                    "title": "[:en]Question matrix_sort_answer[:de]Frage matrix_sort_answer[:es]Pregunta matrix_sort_answer[:]",
+                    "question": "[:en]Q-matrix_sort_answer in English[:de]F-matrix_sort_answer auf Deutsch[:es]P-matrix_sort_answer en español[:]",
+                    "correct_msg": "[:en]Right matrix_sort_answer[:de]Richtig matrix_sort_answer[:es]Correcto matrix_sort_answer[:]",
+                    "incorrect_msg": "[:en]Wrong matrix_sort_answer[:de]Falsch matrix_sort_answer[:es]Incorrecto matrix_sort_answer[:]",
+                    "tip_msg": "[:en]Hint matrix_sort_answer[:de]Tipp matrix_sort_answer[:es]Pista matrix_sort_answer[:]",
+                    "answer_data": "a:2:{i:0;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:28:\"[:en]Day[:de]Tag[:es]Día[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:0;s:14:\"\u0000*\u0000_sortString\";s:29:\"[:en]Sun[:de]Sonne[:es]Sol[:]\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}i:1;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:33:\"[:en]Night[:de]Nacht[:es]Noche[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:0;s:14:\"\u0000*\u0000_sortString\";s:30:\"[:en]Moon[:de]Mond[:es]Luna[:]\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}}"
+                },
+                "6": {
+                    "title": "[:en]Question cloze_answer[:de]Frage cloze_answer[:es]Pregunta cloze_answer[:]",
+                    "question": "[:en]Q-cloze_answer in English[:de]F-cloze_answer auf Deutsch[:es]P-cloze_answer en español[:]",
+                    "correct_msg": "[:en]Right cloze_answer[:de]Richtig cloze_answer[:es]Correcto cloze_answer[:]",
+                    "incorrect_msg": "[:en]Wrong cloze_answer[:de]Falsch cloze_answer[:es]Incorrecto cloze_answer[:]",
+                    "tip_msg": "[:en]Hint cloze_answer[:de]Tipp cloze_answer[:es]Pista cloze_answer[:]",
+                    "answer_data": "a:1:{i:0;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:77:\"[:en]The sky is {blue}.[:de]Der Himmel ist {blau}.[:es]El cielo es {azul}.[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:0;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}}"
+                },
+                "7": {
+                    "title": "[:en]Question assessment_answer[:de]Frage assessment_answer[:es]Pregunta assessment_answer[:]",
+                    "question": "[:en]Q-assessment_answer in English[:de]F-assessment_answer auf Deutsch[:es]P-assessment_answer en español[:]",
+                    "correct_msg": "[:en]Right assessment_answer[:de]Richtig assessment_answer[:es]Correcto assessment_answer[:]",
+                    "incorrect_msg": "[:en]Wrong assessment_answer[:de]Falsch assessment_answer[:es]Incorrecto assessment_answer[:]",
+                    "tip_msg": "[:en]Hint assessment_answer[:de]Tipp assessment_answer[:es]Pista assessment_answer[:]",
+                    "answer_data": "a:1:{i:0;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:97:\"[:en]Less { [1] [2] [3] } more[:de]Weniger { [1] [2] [3] } mehr[:es]Menos { [1] [2] [3] } más[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:0;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}}"
+                },
+                "8": {
+                    "title": "[:en]Question essay[:de]Frage essay[:es]Pregunta essay[:]",
+                    "question": "[:en]Q-essay in English[:de]F-essay auf Deutsch[:es]P-essay en español[:]",
+                    "correct_msg": "[:en]Right essay[:de]Richtig essay[:es]Correcto essay[:]",
+                    "incorrect_msg": "[:en]Wrong essay[:de]Falsch essay[:es]Incorrecto essay[:]",
+                    "tip_msg": "[:en]Hint essay[:de]Tipp essay[:es]Pista essay[:]",
+                    "answer_data": "a:1:{i:0;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:0:\"\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";i:0;s:11:\"\u0000*\u0000_correct\";b:0;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";s:1:\"1\";s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";s:4:\"text\";}}"
+                }
+            },
+            "actual": {
+                "1": {
+                    "title": "[:en]Question single[:de]Frage single[:es]Pregunta single[:]",
+                    "question": "[:en]Q-single in English[:de]F-single auf Deutsch[:es]P-single en español[:]",
+                    "correct_msg": "[:en]Right single[:de]Richtig single[:es]Correcto single[:]",
+                    "incorrect_msg": "[:en]Wrong single[:de]Falsch single[:es]Incorrecto single[:]",
+                    "tip_msg": "[:en]Hint single[:de]Tipp single[:es]Pista single[:]",
+                    "answer_data": "a:3:{i:0;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:28:\"[:en]Red[:de]Rot[:es]Rojo[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:0;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}i:1;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:30:\"[:en]Blue[:de]Blau[:es]Azul[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:1;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}i:2;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:33:\"[:en]Green[:de]Grün[:es]Verde[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:0;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}}"
+                },
+                "2": {
+                    "title": "[:en]Question multiple[:de]Frage multiple[:es]Pregunta multiple[:]",
+                    "question": "[:en]Q-multiple in English[:de]F-multiple auf Deutsch[:es]P-multiple en español[:]",
+                    "correct_msg": "[:en]Right multiple[:de]Richtig multiple[:es]Correcto multiple[:]",
+                    "incorrect_msg": "[:en]Wrong multiple[:de]Falsch multiple[:es]Incorrecto multiple[:]",
+                    "tip_msg": "[:en]Hint multiple[:de]Tipp multiple[:es]Pista multiple[:]",
+                    "answer_data": "a:3:{i:0;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:29:\"[:en]Sun[:de]Sonne[:es]Sol[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:1;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}i:1;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:33:\"[:en]Rock[:de]Stein[:es]Piedra[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:0;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}i:2;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:30:\"[:en]Moon[:de]Mond[:es]Luna[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:1;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}}"
+                },
+                "3": {
+                    "title": "[:en]Question free_answer[:de]Frage free_answer[:es]Pregunta free_answer[:]",
+                    "question": "[:en]Q-free_answer in English[:de]F-free_answer auf Deutsch[:es]P-free_answer en español[:]",
+                    "correct_msg": "[:en]Right free_answer[:de]Richtig free_answer[:es]Correcto free_answer[:]",
+                    "incorrect_msg": "[:en]Wrong free_answer[:de]Falsch free_answer[:es]Incorrecto free_answer[:]",
+                    "tip_msg": "[:en]Hint free_answer[:de]Tipp free_answer[:es]Pista free_answer[:]",
+                    "answer_data": "a:1:{i:0;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:58:\"[:en]blue\nlight blue[:de]blau\nhellblau[:es]azul\nceleste[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:1;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}}"
+                },
+                "4": {
+                    "title": "[:en]Question sort_answer[:de]Frage sort_answer[:es]Pregunta sort_answer[:]",
+                    "question": "[:en]Q-sort_answer in English[:de]F-sort_answer auf Deutsch[:es]P-sort_answer en español[:]",
+                    "correct_msg": "[:en]Right sort_answer[:de]Richtig sort_answer[:es]Correcto sort_answer[:]",
+                    "incorrect_msg": "[:en]Wrong sort_answer[:de]Falsch sort_answer[:es]Incorrecto sort_answer[:]",
+                    "tip_msg": "[:en]Hint sort_answer[:de]Tipp sort_answer[:es]Pista sort_answer[:]",
+                    "answer_data": "a:3:{i:0;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:38:\"[:en]Morning[:de]Morgen[:es]Mañana[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:0;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}i:1;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:37:\"[:en]Noon[:de]Mittag[:es]Mediodía[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:0;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}i:2;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:33:\"[:en]Night[:de]Nacht[:es]Noche[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:0;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}}"
+                },
+                "5": {
+                    "title": "[:en]Question matrix_sort_answer[:de]Frage matrix_sort_answer[:es]Pregunta matrix_sort_answer[:]",
+                    "question": "[:en]Q-matrix_sort_answer in English[:de]F-matrix_sort_answer auf Deutsch[:es]P-matrix_sort_answer en español[:]",
+                    "correct_msg": "[:en]Right matrix_sort_answer[:de]Richtig matrix_sort_answer[:es]Correcto matrix_sort_answer[:]",
+                    "incorrect_msg": "[:en]Wrong matrix_sort_answer[:de]Falsch matrix_sort_answer[:es]Incorrecto matrix_sort_answer[:]",
+                    "tip_msg": "[:en]Hint matrix_sort_answer[:de]Tipp matrix_sort_answer[:es]Pista matrix_sort_answer[:]",
+                    "answer_data": "a:2:{i:0;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:28:\"[:en]Day[:de]Tag[:es]Día[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:0;s:14:\"\u0000*\u0000_sortString\";s:29:\"[:en]Sun[:de]Sonne[:es]Sol[:]\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}i:1;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:33:\"[:en]Night[:de]Nacht[:es]Noche[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:0;s:14:\"\u0000*\u0000_sortString\";s:30:\"[:en]Moon[:de]Mond[:es]Luna[:]\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}}"
+                },
+                "6": {
+                    "title": "[:en]Question cloze_answer[:de]Frage cloze_answer[:es]Pregunta cloze_answer[:]",
+                    "question": "[:en]Q-cloze_answer in English[:de]F-cloze_answer auf Deutsch[:es]P-cloze_answer en español[:]",
+                    "correct_msg": "[:en]Right cloze_answer[:de]Richtig cloze_answer[:es]Correcto cloze_answer[:]",
+                    "incorrect_msg": "[:en]Wrong cloze_answer[:de]Falsch cloze_answer[:es]Incorrecto cloze_answer[:]",
+                    "tip_msg": "[:en]Hint cloze_answer[:de]Tipp cloze_answer[:es]Pista cloze_answer[:]",
+                    "answer_data": "a:1:{i:0;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:77:\"[:en]The sky is {blue}.[:de]Der Himmel ist {blau}.[:es]El cielo es {azul}.[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:0;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}}"
+                },
+                "7": {
+                    "title": "[:en]Question assessment_answer[:de]Frage assessment_answer[:es]Pregunta assessment_answer[:]",
+                    "question": "[:en]Q-assessment_answer in English[:de]F-assessment_answer auf Deutsch[:es]P-assessment_answer en español[:]",
+                    "correct_msg": "[:en]Right assessment_answer[:de]Richtig assessment_answer[:es]Correcto assessment_answer[:]",
+                    "incorrect_msg": "[:en]Wrong assessment_answer[:de]Falsch assessment_answer[:es]Incorrecto assessment_answer[:]",
+                    "tip_msg": "[:en]Hint assessment_answer[:de]Tipp assessment_answer[:es]Pista assessment_answer[:]",
+                    "answer_data": "a:1:{i:0;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:97:\"[:en]Less { [1] [2] [3] } more[:de]Weniger { [1] [2] [3] } mehr[:es]Menos { [1] [2] [3] } más[:]\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";d:1;s:11:\"\u0000*\u0000_correct\";b:0;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";b:0;s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";N;}}"
+                },
+                "8": {
+                    "title": "[:en]Question essay[:de]Frage essay[:es]Pregunta essay[:]",
+                    "question": "[:en]Q-essay in English[:de]F-essay auf Deutsch[:es]P-essay en español[:]",
+                    "correct_msg": "[:en]Right essay[:de]Richtig essay[:es]Correcto essay[:]",
+                    "incorrect_msg": "[:en]Wrong essay[:de]Falsch essay[:es]Incorrecto essay[:]",
+                    "tip_msg": "[:en]Hint essay[:de]Tipp essay[:es]Pista essay[:]",
+                    "answer_data": "a:1:{i:0;O:27:\"WpProQuiz_Model_AnswerTypes\":10:{s:10:\"\u0000*\u0000_mapper\";N;s:10:\"\u0000*\u0000_answer\";s:0:\"\";s:8:\"\u0000*\u0000_html\";b:0;s:10:\"\u0000*\u0000_points\";i:0;s:11:\"\u0000*\u0000_correct\";b:0;s:14:\"\u0000*\u0000_sortString\";s:0:\"\";s:18:\"\u0000*\u0000_sortStringHtml\";b:0;s:10:\"\u0000*\u0000_graded\";s:1:\"1\";s:22:\"\u0000*\u0000_gradingProgression\";s:15:\"not-graded-none\";s:14:\"\u0000*\u0000_gradedType\";s:4:\"text\";}}"
+                }
+            }
+        },
+        {
+            "case": "statistics in German",
+            "pass": true,
+            "expected": [
+                "F-single auf Deutsch",
+                "Richtig single",
+                "Falsch single",
+                [
+                    "Rot",
+                    "Blau",
+                    "Grün"
+                ]
+            ],
+            "actual": [
+                "F-single auf Deutsch",
+                "Richtig single",
+                "Falsch single",
+                [
+                    "Rot",
+                    "Blau",
+                    "Grün"
+                ]
+            ]
+        },
+        {
+            "case": "statistics leave the stored answers untouched",
+            "pass": true,
+            "expected": "[:en]Red[:de]Rot[:es]Rojo[:]",
+            "actual": "[:en]Red[:de]Rot[:es]Rojo[:]"
+        },
+        {
+            "case": "section headings in German",
+            "pass": true,
+            "expected": "Grundlagen",
+            "actual": "Grundlagen"
+        },
+        {
+            "case": "[courseinfo] course title in Spanish",
+            "pass": true,
+            "expected": "Astronomía",
+            "actual": "Astronomía"
+        },
+        {
+            "case": "custom label in Spanish",
+            "pass": true,
+            "expected": "Examen",
+            "actual": "Examen"
+        },
+        {
+            "case": "custom label in German",
+            "pass": true,
+            "expected": "Prüfung",
+            "actual": "Prüfung"
+        },
+        {
+            "case": "custom label stays stored with all languages",
+            "pass": true,
+            "expected": "[:en]Test[:de]Prüfung[:es]Examen[:]",
+            "actual": "[:en]Test[:de]Prüfung[:es]Examen[:]"
+        },
+        {
+            "case": "student completed the v1 certificate course",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "student completed the v2 certificate course",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "block-based certificate content is parsed in German",
+            "pass": true,
+            "expected": [
+                1,
+                "Abschlusszertifikat"
+            ],
+            "actual": [
+                1,
+                "Abschlusszertifikat"
+            ]
+        },
+        {
+            "case": "v3 certificate values are kept in the learner's language",
+            "pass": true,
+            "expected": {
+                "course.title": "Astronomía",
+                "learner.full_name": "Ana"
+            },
+            "actual": {
+                "course.title": "Astronomía",
+                "learner.full_name": "Ana"
+            }
+        },
+        {
+            "case": "builder saves a message in German only",
+            "pass": true,
+            "expected": "[:en]Right single[:de]Richtig, gut gemacht[:es]Correcto single[:]",
+            "actual": "[:en]Right single[:de]Richtig, gut gemacht[:es]Correcto single[:]"
+        },
+        {
+            "case": "builder reads back the German message",
+            "pass": true,
+            "expected": "Richtig, gut gemacht",
+            "actual": "Richtig, gut gemacht"
+        },
+        {
+            "case": "builder answers moved and edited in German keep the other languages",
+            "pass": true,
+            "expected": [
+                "[:en]Green[:de]Grün[:es]Verde[:]",
+                "[:en]Red[:de]Rot[:es]Rojo[:]",
+                "[:en]Blue[:de]Dunkelblau[:es]Azul[:]"
+            ],
+            "actual": [
+                "[:en]Green[:de]Grün[:es]Verde[:]",
+                "[:en]Red[:de]Rot[:es]Rojo[:]",
+                "[:en]Blue[:de]Dunkelblau[:es]Azul[:]"
+            ]
+        },
+        {
+            "case": "builder reads back German answers",
+            "pass": true,
+            "expected": [
+                "Grün",
+                "Rot",
+                "Dunkelblau"
+            ],
+            "actual": [
+                "Grün",
+                "Rot",
+                "Dunkelblau"
+            ]
+        },
+        {
+            "case": "builder deletes an answer in Spanish",
+            "pass": true,
+            "expected": [
+                "[:en]Green[:de]Grün[:es]Verde[:]",
+                "[:en]Blue[:de]Dunkelblau[:es]Azul[:]"
+            ],
+            "actual": [
+                "[:en]Green[:de]Grün[:es]Verde[:]",
+                "[:en]Blue[:de]Dunkelblau[:es]Azul[:]"
+            ]
+        },
+        {
+            "case": "builder question text in Spanish keeps the other languages",
+            "pass": true,
+            "expected": "[:en]Q-single in English[:de]F-single auf Deutsch[:es]P-single editada[:]",
+            "actual": "[:en]Q-single in English[:de]F-single auf Deutsch[:es]P-single editada[:]"
+        },
+        {
+            "case": "builder data in the editing language",
+            "pass": true,
+            "expected": [
+                "B",
+                "Ja",
+                "Eins",
+                true
+            ],
+            "actual": [
+                "B",
+                "Ja",
+                "Eins",
+                true
+            ]
+        },
+        {
+            "case": "a step renamed in a builder keeps its other languages",
+            "pass": true,
+            "expected": [
+                "[:en]The sky[:de]Der Sternenhimmel[:es]El cielo[:]",
+                "the-sky"
+            ],
+            "actual": [
+                "[:en]The sky[:de]Der Sternenhimmel[:es]El cielo[:]",
+                "the-sky"
+            ]
+        },
+        {
+            "case": "email to a student goes out in their language",
+            "pass": true,
+            "expected": [
+                "Resultados",
+                "Tu prueba"
+            ],
+            "actual": [
+                "Resultados",
+                "Tu prueba"
+            ]
+        },
+        {
+            "case": "quiz email settings keep their markers when read",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        }
+    ]
+}

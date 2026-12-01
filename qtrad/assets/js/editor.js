@@ -41,7 +41,7 @@
     if (window.qtradEditLanguage !== lang) {
       window.qtradEditLanguage = lang;
       // Integrations with their own fields on this screen follow the editing language.
-      document.dispatchEvent(new window.CustomEvent('qtrad:language', { detail: { language: lang } }));
+      if (typeof window.CustomEvent === 'function' && document.dispatchEvent) document.dispatchEvent(new window.CustomEvent('qtrad:language', { detail: { language: lang } }));
     }
     var status = document.getElementById('qtrad-language-status');
     if (status && announce) status.textContent = (cfg.languageMessage || 'Editing %s.').replace('%s', cfg.names[lang] || lang);

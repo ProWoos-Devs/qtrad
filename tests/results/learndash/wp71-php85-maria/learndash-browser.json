@@ -1,7 +1,15 @@
 {
-  "passed": 8,
-  "total": 8,
+  "passed": 10,
+  "total": 10,
   "cases": [
+    {
+      "case": "a Request object sent from the English page names it, with its body kept",
+      "pass": true
+    },
+    {
+      "case": "a relative address under a base element names the English page",
+      "pass": true
+    },
     {
       "case": "English quiz page reaches the free text question",
       "pass": true

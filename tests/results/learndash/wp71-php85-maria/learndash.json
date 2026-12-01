@@ -1,6 +1,6 @@
 {
     "passed": true,
-    "total": 69,
+    "total": 70,
     "failed": [],
     "learndash": "5.3.1",
     "fixtures": {
@@ -973,6 +973,12 @@
                 false,
                 true
             ]
+        },
+        {
+            "case": "quiz email with a category name containing the quiz name",
+            "pass": true,
+            "expected": "Categoría: Cielo",
+            "actual": "Categoría: Cielo"
         },
         {
             "case": "quiz email settings keep their markers when read",

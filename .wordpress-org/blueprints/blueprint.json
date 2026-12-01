@@ -1,0 +1,37 @@
+{
+	"$schema": "https://playground.wordpress.net/blueprint-schema.json",
+	"landingPage": "/wp-admin/post.php?post=1&action=edit",
+	"preferredVersions": {
+		"php": "8.3",
+		"wp": "latest"
+	},
+	"steps": [
+		{
+			"step": "login",
+			"username": "admin",
+			"password": "password"
+		},
+		{
+			"step": "installPlugin",
+			"pluginData": {
+				"resource": "wordpress.org/plugins",
+				"slug": "qtrad"
+			},
+			"options": {
+				"activate": true
+			}
+		},
+		{
+			"step": "setSiteOptions",
+			"options": {
+				"qtranslate_enabled_languages": [ "en", "de", "es" ],
+				"qtranslate_default_language": "en",
+				"permalink_structure": "/%postname%/"
+			}
+		},
+		{
+			"step": "runPHP",
+			"code": "<?php require_once '/wordpress/wp-load.php'; wp_update_post( array( 'ID' => 1, 'post_title' => '[:en]Hello world![:de]Hallo Welt![:es]¡Hola, mundo![:]', 'post_content' => \"[:en]<!-- wp:paragraph -->\\n<p>This post is stored in English, German and Spanish. Choose a language with the buttons in the Languages box, edit it and save. The other translations are kept.</p>\\n<!-- /wp:paragraph -->[:de]<!-- wp:paragraph -->\\n<p>Dieser Beitrag ist auf Englisch, Deutsch und Spanisch gespeichert. Wählen Sie eine Sprache mit den Schaltflächen im Kasten Languages, bearbeiten Sie sie und speichern Sie. Die anderen Übersetzungen bleiben erhalten.</p>\\n<!-- /wp:paragraph -->[:es]<!-- wp:paragraph -->\\n<p>Esta entrada está guardada en inglés, alemán y español. Elige un idioma con los botones del cuadro Languages, edítalo y guarda. Las demás traducciones se conservan.</p>\\n<!-- /wp:paragraph -->[:]\" ) ); update_option( 'rewrite_rules', '' );"
+		}
+	]
+}

@@ -208,8 +208,19 @@ ld_check('statistics leave the stored answers untouched', '[:en]Red[:de]Rot[:es]
 ld_lang('de');
 ld_check('section headings in German', 'Grundlagen', json_decode(get_post_meta($course, 'course_sections', true), true)[0]['post_title']);
 ld_check('quiz materials in German', 'Lies Kapitel eins', learndash_get_setting($quiz, 'quiz_materials'));
+// LearnDash saves its whole settings array on some visitor requests, such as a free enrollment.
+learndash_update_setting($quiz, 'repeats', '3');
 $GLOBALS['qtrad_raw_meta'] = true;
-ld_check('quiz materials stay stored with all languages', true, ld_markers((string) get_post_meta($quiz, '_sfwd-quiz', true)['sfwd-quiz_quiz_materials']));
+$raw_quiz_settings = get_post_meta($quiz, '_sfwd-quiz', true);
+unset($GLOBALS['qtrad_raw_meta']);
+ld_check('a visitor-side save of LearnDash settings keeps every language of the materials', array('[:en]Read chapter one[:de]Lies Kapitel eins[:es]Lee el capítulo uno[:]', '3'), array($raw_quiz_settings['sfwd-quiz_quiz_materials'], (string) $raw_quiz_settings['sfwd-quiz_repeats']));
+$changed_settings = get_post_meta($quiz, '_sfwd-quiz', true);
+$changed_settings['sfwd-quiz_quiz_materials'] = 'Neu';
+update_post_meta($quiz, '_sfwd-quiz', $changed_settings);
+$GLOBALS['qtrad_raw_meta'] = true;
+ld_check('a changed material is saved as given', 'Neu', get_post_meta($quiz, '_sfwd-quiz', true)['sfwd-quiz_quiz_materials']);
+$raw_quiz_settings['sfwd-quiz_quiz_materials'] = '[:en]Read chapter one[:de]Lies Kapitel eins[:es]Lee el capítulo uno[:]';
+update_post_meta($quiz, '_sfwd-quiz', $raw_quiz_settings);
 unset($GLOBALS['qtrad_raw_meta']);
 ld_lang('es');
 ld_check('[courseinfo] course title in Spanish', 'Astronomía', do_shortcode('[courseinfo show="course_title" course_id="' . $course . '"]'));

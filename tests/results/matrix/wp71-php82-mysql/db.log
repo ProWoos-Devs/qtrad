@@ -1,49 +1,49 @@
-2026-12-01 14:25:44+00:00 [Note] [Entrypoint]: Entrypoint script for MySQL Server 8.0.46-1.el9 started.
-2026-12-01 14:25:44+00:00 [Note] [Entrypoint]: Switching to dedicated user 'mysql'
-2026-12-01 14:25:44+00:00 [Note] [Entrypoint]: Entrypoint script for MySQL Server 8.0.46-1.el9 started.
-2026-12-01 14:25:44+00:00 [Note] [Entrypoint]: Initializing database files
-2026-12-01 14:25:46+00:00 [Note] [Entrypoint]: Database files initialized
-2026-12-01 14:25:46+00:00 [Note] [Entrypoint]: Starting temporary server
-2026-12-01 14:25:46+00:00 [Note] [Entrypoint]: Temporary server started.
+2026-12-01 14:36:13+00:00 [Note] [Entrypoint]: Entrypoint script for MySQL Server 8.0.46-1.el9 started.
+2026-12-01 14:36:13+00:00 [Note] [Entrypoint]: Switching to dedicated user 'mysql'
+2026-12-01 14:36:13+00:00 [Note] [Entrypoint]: Entrypoint script for MySQL Server 8.0.46-1.el9 started.
+2026-12-01 14:36:13+00:00 [Note] [Entrypoint]: Initializing database files
+2026-12-01 14:36:15+00:00 [Note] [Entrypoint]: Database files initialized
+2026-12-01 14:36:15+00:00 [Note] [Entrypoint]: Starting temporary server
+2026-12-01 14:36:15+00:00 [Note] [Entrypoint]: Temporary server started.
 '/var/lib/mysql/mysql.sock' -> '/var/run/mysqld/mysqld.sock'
-2026-12-01 14:25:47+00:00 [Note] [Entrypoint]: GENERATED ROOT PASSWORD: kBt5GFpr/KDSzV6DNrYE5/tnHj0poAg3
-2026-12-01 14:25:47+00:00 [Note] [Entrypoint]: Creating database qtrad
-2026-12-01 14:25:47+00:00 [Note] [Entrypoint]: Creating user qtrad
-2026-12-01 14:25:47+00:00 [Note] [Entrypoint]: Giving user qtrad access to schema qtrad
+2026-12-01 14:36:16+00:00 [Note] [Entrypoint]: GENERATED ROOT PASSWORD: PecBzxB5n7gsISJYwc7xA9LWhZYr4NIY
+2026-12-01 14:36:16+00:00 [Note] [Entrypoint]: Creating database qtrad
+2026-12-01 14:36:16+00:00 [Note] [Entrypoint]: Creating user qtrad
+2026-12-01 14:36:16+00:00 [Note] [Entrypoint]: Giving user qtrad access to schema qtrad
 
-2026-12-01 14:25:47+00:00 [Note] [Entrypoint]: Stopping temporary server
-2026-12-01 14:25:48+00:00 [Note] [Entrypoint]: Temporary server stopped
+2026-12-01 14:36:16+00:00 [Note] [Entrypoint]: Stopping temporary server
+2026-12-01 14:36:17+00:00 [Note] [Entrypoint]: Temporary server stopped
 
-2026-12-01 14:25:48+00:00 [Note] [Entrypoint]: MySQL init process done. Ready for start up.
+2026-12-01 14:36:17+00:00 [Note] [Entrypoint]: MySQL init process done. Ready for start up.
 
-2026-12-01T14:25:44.266505Z 0 [Warning] [MY-011068] [Server] The syntax '--skip-host-cache' is deprecated and will be removed in a future release. Please use SET GLOBAL host_cache_size=0 instead.
-2026-12-01T14:25:44.266555Z 0 [System] [MY-013169] [Server] /usr/sbin/mysqld (mysqld 8.0.46) initializing of server in progress as process 87
-2026-12-01T14:25:44.269576Z 1 [System] [MY-013576] [InnoDB] InnoDB initialization has started.
-2026-12-01T14:25:44.379324Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended.
-2026-12-01T14:25:44.733117Z 6 [Warning] [MY-010453] [Server] root@localhost is created with an empty password ! Please consider switching off the --initialize-insecure option.
-2026-12-01T14:25:46.477138Z 0 [Warning] [MY-011068] [Server] The syntax '--skip-host-cache' is deprecated and will be removed in a future release. Please use SET GLOBAL host_cache_size=0 instead.
-2026-12-01T14:25:46.478283Z 0 [System] [MY-010116] [Server] /usr/sbin/mysqld (mysqld 8.0.46) starting as process 143
-2026-12-01T14:25:46.488255Z 1 [System] [MY-013576] [InnoDB] InnoDB initialization has started.
-2026-12-01T14:25:46.568971Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended.
-2026-12-01T14:25:46.710864Z 0 [Warning] [MY-010068] [Server] CA certificate ca.pem is self signed.
-2026-12-01T14:25:46.710884Z 0 [System] [MY-013602] [Server] Channel mysql_main configured to support TLS. Encrypted connections are now supported for this channel.
-2026-12-01T14:25:46.711980Z 0 [Warning] [MY-011810] [Server] Insecure configuration for --pid-file: Location '/var/run/mysqld' in the path is accessible to all OS users. Consider choosing a different directory.
-2026-12-01T14:25:46.720668Z 0 [System] [MY-011323] [Server] X Plugin ready for connections. Socket: /var/run/mysqld/mysqlx.sock
-2026-12-01T14:25:46.720707Z 0 [System] [MY-010931] [Server] /usr/sbin/mysqld: ready for connections. Version: '8.0.46'  socket: '/var/run/mysqld/mysqld.sock'  port: 0  MySQL Community Server - GPL.
+2026-12-01T14:36:13.522604Z 0 [Warning] [MY-011068] [Server] The syntax '--skip-host-cache' is deprecated and will be removed in a future release. Please use SET GLOBAL host_cache_size=0 instead.
+2026-12-01T14:36:13.522658Z 0 [System] [MY-013169] [Server] /usr/sbin/mysqld (mysqld 8.0.46) initializing of server in progress as process 85
+2026-12-01T14:36:13.525791Z 1 [System] [MY-013576] [InnoDB] InnoDB initialization has started.
+2026-12-01T14:36:13.637260Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended.
+2026-12-01T14:36:14.120219Z 6 [Warning] [MY-010453] [Server] root@localhost is created with an empty password ! Please consider switching off the --initialize-insecure option.
+2026-12-01T14:36:15.720806Z 0 [Warning] [MY-011068] [Server] The syntax '--skip-host-cache' is deprecated and will be removed in a future release. Please use SET GLOBAL host_cache_size=0 instead.
+2026-12-01T14:36:15.722063Z 0 [System] [MY-010116] [Server] /usr/sbin/mysqld (mysqld 8.0.46) starting as process 140
+2026-12-01T14:36:15.732687Z 1 [System] [MY-013576] [InnoDB] InnoDB initialization has started.
+2026-12-01T14:36:15.803651Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended.
+2026-12-01T14:36:15.896511Z 0 [Warning] [MY-010068] [Server] CA certificate ca.pem is self signed.
+2026-12-01T14:36:15.896537Z 0 [System] [MY-013602] [Server] Channel mysql_main configured to support TLS. Encrypted connections are now supported for this channel.
+2026-12-01T14:36:15.897533Z 0 [Warning] [MY-011810] [Server] Insecure configuration for --pid-file: Location '/var/run/mysqld' in the path is accessible to all OS users. Consider choosing a different directory.
+2026-12-01T14:36:15.906289Z 0 [System] [MY-011323] [Server] X Plugin ready for connections. Socket: /var/run/mysqld/mysqlx.sock
+2026-12-01T14:36:15.906326Z 0 [System] [MY-010931] [Server] /usr/sbin/mysqld: ready for connections. Version: '8.0.46'  socket: '/var/run/mysqld/mysqld.sock'  port: 0  MySQL Community Server - GPL.
 Warning: Unable to load '/usr/share/zoneinfo/iso3166.tab' as time zone. Skipping it.
 Warning: Unable to load '/usr/share/zoneinfo/leap-seconds.list' as time zone. Skipping it.
 Warning: Unable to load '/usr/share/zoneinfo/leapseconds' as time zone. Skipping it.
 Warning: Unable to load '/usr/share/zoneinfo/tzdata.zi' as time zone. Skipping it.
 Warning: Unable to load '/usr/share/zoneinfo/zone.tab' as time zone. Skipping it.
 Warning: Unable to load '/usr/share/zoneinfo/zone1970.tab' as time zone. Skipping it.
-2026-12-01T14:25:47.585854Z 13 [System] [MY-013172] [Server] Received SHUTDOWN from user root. Shutting down mysqld (Version: 8.0.46).
-2026-12-01T14:25:48.213704Z 0 [System] [MY-010910] [Server] /usr/sbin/mysqld: Shutdown complete (mysqld 8.0.46)  MySQL Community Server - GPL.
-2026-12-01T14:25:48.797868Z 0 [Warning] [MY-011068] [Server] The syntax '--skip-host-cache' is deprecated and will be removed in a future release. Please use SET GLOBAL host_cache_size=0 instead.
-2026-12-01T14:25:48.799046Z 0 [System] [MY-010116] [Server] /usr/sbin/mysqld (mysqld 8.0.46) starting as process 1
-2026-12-01T14:25:48.802758Z 1 [System] [MY-013576] [InnoDB] InnoDB initialization has started.
-2026-12-01T14:25:48.869061Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended.
-2026-12-01T14:25:48.945452Z 0 [Warning] [MY-010068] [Server] CA certificate ca.pem is self signed.
-2026-12-01T14:25:48.945475Z 0 [System] [MY-013602] [Server] Channel mysql_main configured to support TLS. Encrypted connections are now supported for this channel.
-2026-12-01T14:25:48.946468Z 0 [Warning] [MY-011810] [Server] Insecure configuration for --pid-file: Location '/var/run/mysqld' in the path is accessible to all OS users. Consider choosing a different directory.
-2026-12-01T14:25:48.955386Z 0 [System] [MY-011323] [Server] X Plugin ready for connections. Bind-address: '::' port: 33060, socket: /var/run/mysqld/mysqlx.sock
-2026-12-01T14:25:48.955429Z 0 [System] [MY-010931] [Server] /usr/sbin/mysqld: ready for connections. Version: '8.0.46'  socket: '/var/run/mysqld/mysqld.sock'  port: 3306  MySQL Community Server - GPL.
+2026-12-01T14:36:16.791573Z 13 [System] [MY-013172] [Server] Received SHUTDOWN from user root. Shutting down mysqld (Version: 8.0.46).
+2026-12-01T14:36:17.436356Z 0 [System] [MY-010910] [Server] /usr/sbin/mysqld: Shutdown complete (mysqld 8.0.46)  MySQL Community Server - GPL.
+2026-12-01T14:36:18.014031Z 0 [Warning] [MY-011068] [Server] The syntax '--skip-host-cache' is deprecated and will be removed in a future release. Please use SET GLOBAL host_cache_size=0 instead.
+2026-12-01T14:36:18.015219Z 0 [System] [MY-010116] [Server] /usr/sbin/mysqld (mysqld 8.0.46) starting as process 1
+2026-12-01T14:36:18.019148Z 1 [System] [MY-013576] [InnoDB] InnoDB initialization has started.
+2026-12-01T14:36:18.092128Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended.
+2026-12-01T14:36:18.167735Z 0 [Warning] [MY-010068] [Server] CA certificate ca.pem is self signed.
+2026-12-01T14:36:18.167759Z 0 [System] [MY-013602] [Server] Channel mysql_main configured to support TLS. Encrypted connections are now supported for this channel.
+2026-12-01T14:36:18.168806Z 0 [Warning] [MY-011810] [Server] Insecure configuration for --pid-file: Location '/var/run/mysqld' in the path is accessible to all OS users. Consider choosing a different directory.
+2026-12-01T14:36:18.177871Z 0 [System] [MY-011323] [Server] X Plugin ready for connections. Bind-address: '::' port: 33060, socket: /var/run/mysqld/mysqlx.sock
+2026-12-01T14:36:18.177923Z 0 [System] [MY-010931] [Server] /usr/sbin/mysqld: ready for connections. Version: '8.0.46'  socket: '/var/run/mysqld/mysqld.sock'  port: 3306  MySQL Community Server - GPL.

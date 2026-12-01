@@ -1,7 +1,7 @@
 #0 building with "default" instance using docker driver
 
 #1 [internal] load build definition from Dockerfile
-#1 transferring dockerfile: 142B 0.0s done
+#1 transferring dockerfile: 142B done
 #1 DONE 0.0s
 
 #2 [internal] load metadata for docker.io/library/php:8.2-cli
@@ -19,33 +19,31 @@
 
 #5 [1/3] FROM docker.io/library/php:8.2-cli@sha256:82eed64c00d19d2903de7f2ee86d37a9e960d4870947dc16c2f555594f472cbd
 #5 resolve docker.io/library/php:8.2-cli@sha256:82eed64c00d19d2903de7f2ee86d37a9e960d4870947dc16c2f555594f472cbd done
-#5 sha256:c33939a9c2beb5973736dbf8c113aea0db3f78f45fd53f2dd87b8e2b5f6243e1 0B / 224B 0.1s
-#5 sha256:82eed64c00d19d2903de7f2ee86d37a9e960d4870947dc16c2f555594f472cbd 10.30kB / 10.30kB done
 #5 sha256:870a41c5204a51d95e4937d5bb74457a8d1c59fb141017bda625f693e68886fe 2.87kB / 2.87kB done
-#5 sha256:8e960685035a08f472231e90f2d193716869b0044494279df35a5e079268b790 9.06kB / 9.06kB done
 #5 sha256:40748add9f4f6f944f334cbfc286590d6e93f60fb06f6ee7ffa1b894080ad861 0B / 29.84MB 0.1s
 #5 sha256:e86677ccf0f5f54e7e8566907f543bcd3cbde5f256bdb34d4dacc291195c1b47 0B / 117.84MB 0.1s
-#5 sha256:c33939a9c2beb5973736dbf8c113aea0db3f78f45fd53f2dd87b8e2b5f6243e1 224B / 224B 0.2s done
+#5 sha256:82eed64c00d19d2903de7f2ee86d37a9e960d4870947dc16c2f555594f472cbd 10.30kB / 10.30kB done
+#5 sha256:8e960685035a08f472231e90f2d193716869b0044494279df35a5e079268b790 9.06kB / 9.06kB done
+#5 sha256:c33939a9c2beb5973736dbf8c113aea0db3f78f45fd53f2dd87b8e2b5f6243e1 0B / 224B 0.1s
 #5 sha256:40748add9f4f6f944f334cbfc286590d6e93f60fb06f6ee7ffa1b894080ad861 29.84MB / 29.84MB 0.2s done
-#5 sha256:67b965937929d8e56d66f78ea4cd45695da71101f5d63c80fe4e2feb129116f1 0B / 12.38MB 0.2s
-#5 sha256:c3779807f798d11ae1d017cf0198cc1961f4e2da55c1d4a61cb698cfd183faf0 0B / 222B 0.2s
-#5 sha256:e86677ccf0f5f54e7e8566907f543bcd3cbde5f256bdb34d4dacc291195c1b47 36.70MB / 117.84MB 0.3s
-#5 sha256:c3779807f798d11ae1d017cf0198cc1961f4e2da55c1d4a61cb698cfd183faf0 222B / 222B 0.2s done
-#5 sha256:305b4646bacf8aabaab37690000e33ffe9334c35d6e9e38ae3a779c88ceb3455 0B / 484B 0.3s
+#5 sha256:c33939a9c2beb5973736dbf8c113aea0db3f78f45fd53f2dd87b8e2b5f6243e1 224B / 224B 0.2s done
 #5 extracting sha256:40748add9f4f6f944f334cbfc286590d6e93f60fb06f6ee7ffa1b894080ad861
-#5 sha256:e86677ccf0f5f54e7e8566907f543bcd3cbde5f256bdb34d4dacc291195c1b47 76.55MB / 117.84MB 0.4s
+#5 sha256:e86677ccf0f5f54e7e8566907f543bcd3cbde5f256bdb34d4dacc291195c1b47 32.51MB / 117.84MB 0.3s
+#5 sha256:305b4646bacf8aabaab37690000e33ffe9334c35d6e9e38ae3a779c88ceb3455 0B / 484B 0.3s
+#5 sha256:c3779807f798d11ae1d017cf0198cc1961f4e2da55c1d4a61cb698cfd183faf0 222B / 222B 0.3s done
+#5 sha256:67b965937929d8e56d66f78ea4cd45695da71101f5d63c80fe4e2feb129116f1 4.19MB / 12.38MB 0.3s
+#5 sha256:e86677ccf0f5f54e7e8566907f543bcd3cbde5f256bdb34d4dacc291195c1b47 63.96MB / 117.84MB 0.4s
+#5 sha256:305b4646bacf8aabaab37690000e33ffe9334c35d6e9e38ae3a779c88ceb3455 484B / 484B 0.4s done
 #5 sha256:67b965937929d8e56d66f78ea4cd45695da71101f5d63c80fe4e2feb129116f1 12.38MB / 12.38MB 0.3s done
-#5 sha256:305b4646bacf8aabaab37690000e33ffe9334c35d6e9e38ae3a779c88ceb3455 484B / 484B 0.3s done
-#5 sha256:dbadca5302e347052e1fff3bf48828557e01657b1b0f1fe585535e1f2cc31418 0B / 2.45kB 0.4s
 #5 sha256:cf3de0711a6c43f14b3142699fda44735fc155a2a48378ddf351c67651f2ca2e 0B / 19.83MB 0.4s
-#5 sha256:e86677ccf0f5f54e7e8566907f543bcd3cbde5f256bdb34d4dacc291195c1b47 117.84MB / 117.84MB 0.5s
+#5 sha256:dbadca5302e347052e1fff3bf48828557e01657b1b0f1fe585535e1f2cc31418 0B / 2.45kB 0.4s
+#5 sha256:e86677ccf0f5f54e7e8566907f543bcd3cbde5f256bdb34d4dacc291195c1b47 100.66MB / 117.84MB 0.5s
+#5 sha256:cf3de0711a6c43f14b3142699fda44735fc155a2a48378ddf351c67651f2ca2e 15.73MB / 19.83MB 0.5s
 #5 sha256:dbadca5302e347052e1fff3bf48828557e01657b1b0f1fe585535e1f2cc31418 2.45kB / 2.45kB 0.4s done
-#5 sha256:cf3de0711a6c43f14b3142699fda44735fc155a2a48378ddf351c67651f2ca2e 18.87MB / 19.83MB 0.5s
 #5 sha256:1b48151306f81ab00966c8072ff2890515b070a97ac4853b88ecf3c395ce03fd 0B / 250B 0.5s
 #5 sha256:e86677ccf0f5f54e7e8566907f543bcd3cbde5f256bdb34d4dacc291195c1b47 117.84MB / 117.84MB 0.6s done
 #5 sha256:cf3de0711a6c43f14b3142699fda44735fc155a2a48378ddf351c67651f2ca2e 19.83MB / 19.83MB 0.5s done
 #5 sha256:1b48151306f81ab00966c8072ff2890515b070a97ac4853b88ecf3c395ce03fd 250B / 250B 0.5s done
-#5 sha256:c5bbfdbdc291fdf46e64c706abe3b629d8632bc1a40764b9ea64da63b74722ba 0B / 244B 0.6s
 #5 sha256:c5bbfdbdc291fdf46e64c706abe3b629d8632bc1a40764b9ea64da63b74722ba 244B / 244B 0.6s done
 #5 extracting sha256:40748add9f4f6f944f334cbfc286590d6e93f60fb06f6ee7ffa1b894080ad861 0.6s done
 #5 extracting sha256:c33939a9c2beb5973736dbf8c113aea0db3f78f45fd53f2dd87b8e2b5f6243e1
@@ -60,160 +58,160 @@
 #5 extracting sha256:dbadca5302e347052e1fff3bf48828557e01657b1b0f1fe585535e1f2cc31418 done
 #5 extracting sha256:1b48151306f81ab00966c8072ff2890515b070a97ac4853b88ecf3c395ce03fd done
 #5 extracting sha256:c5bbfdbdc291fdf46e64c706abe3b629d8632bc1a40764b9ea64da63b74722ba done
-#5 DONE 3.4s
+#5 DONE 3.3s
 
 #6 [2/3] RUN docker-php-ext-install -j2 mysqli
-#6 0.710 Configuring for:
-#6 0.710 PHP Api Version:         20220829
-#6 0.710 Zend Module Api No:      20220829
-#6 0.710 Zend Extension Api No:   420220829
-#6 1.123 checking for grep that handles long lines and -e... /usr/bin/grep
-#6 1.124 checking for egrep... /usr/bin/grep -E
-#6 1.125 checking for a sed that does not truncate output... /usr/bin/sed
-#6 1.141 checking for pkg-config... /usr/bin/pkg-config
-#6 1.141 checking pkg-config is at least version 0.9.0... yes
-#6 1.143 checking for cc... cc
-#6 1.158 checking whether the C compiler works... yes
-#6 1.182 checking for C compiler default output file name... a.out
-#6 1.183 checking for suffix of executables... 
-#6 1.206 checking whether we are cross compiling... no
-#6 1.231 checking for suffix of object files... o
-#6 1.244 checking whether the compiler supports GNU C... yes
-#6 1.255 checking whether cc accepts -g... yes
-#6 1.267 checking for cc option to enable C11 features... none needed
-#6 1.295 checking how to run the C preprocessor... cc -E
-#6 1.325 checking for egrep -e... (cached) /usr/bin/grep -E
-#6 1.325 checking for icc... no
-#6 1.331 checking for suncc... no
-#6 1.336 checking for system library directory... lib
-#6 1.336 checking if compiler supports -Wl,-rpath,... yes
-#6 1.362 checking build system type... x86_64-pc-linux-gnu
-#6 1.365 checking host system type... x86_64-pc-linux-gnu
-#6 1.365 checking target system type... x86_64-pc-linux-gnu
-#6 1.387 checking for PHP prefix... /usr/local
-#6 1.387 checking for PHP includes... -I/usr/local/include/php -I/usr/local/include/php/main -I/usr/local/include/php/TSRM -I/usr/local/include/php/Zend -I/usr/local/include/php/ext -I/usr/local/include/php/ext/date/lib
-#6 1.387 checking for PHP extension directory... /usr/local/lib/php/extensions/no-debug-non-zts-20220829
-#6 1.387 checking for PHP installed headers prefix... /usr/local/include/php
-#6 1.387 checking if debug is enabled... no
-#6 1.396 checking if zts is enabled... no
-#6 1.405 checking for gawk... no
-#6 1.405 checking for nawk... nawk
-#6 1.405 checking if nawk is broken... no
-#6 1.406 checking for MySQLi support... yes, shared
-#6 1.406 checking for specified location of the MySQL UNIX socket... no
-#6 1.406 checking for MySQL UNIX socket location... no
-#6 1.416 checking for a sed that does not truncate output... /usr/bin/sed
-#6 1.418 checking for ld used by cc... /usr/bin/ld
-#6 1.421 checking if the linker (/usr/bin/ld) is GNU ld... yes
-#6 1.422 checking for /usr/bin/ld option to reload object files... -r
-#6 1.423 checking for BSD-compatible nm... /usr/bin/nm -B
-#6 1.424 checking whether ln -s works... yes
-#6 1.424 checking how to recognize dependent libraries... pass_all
-#6 1.433 checking for stdio.h... yes
-#6 1.443 checking for stdlib.h... yes
-#6 1.456 checking for string.h... yes
-#6 1.469 checking for inttypes.h... yes
-#6 1.483 checking for stdint.h... yes
-#6 1.496 checking for strings.h... yes
-#6 1.509 checking for sys/stat.h... yes
-#6 1.523 checking for sys/types.h... yes
-#6 1.536 checking for unistd.h... yes
-#6 1.551 checking for dlfcn.h... yes
-#6 1.566 checking the maximum length of command line arguments... 3145728
-#6 1.568 checking command to parse /usr/bin/nm -B output from cc object... ok
-#6 1.608 checking for objdir... .libs
-#6 1.610 checking for ar... ar
-#6 1.611 checking for ranlib... ranlib
-#6 1.611 checking for strip... strip
-#6 1.641 checking if cc supports -fno-rtti -fno-exceptions... no
-#6 1.652 checking for cc option to produce PIC... -fPIC
-#6 1.653 checking if cc PIC flag -fPIC works... yes
-#6 1.664 checking if cc static flag -static works... yes
-#6 1.703 checking if cc supports -c -o file.o... yes
-#6 1.719 checking whether the cc linker (/usr/bin/ld -m elf_x86_64) supports shared libraries... yes
-#6 1.727 checking whether -lc should be explicitly linked in... no
-#6 1.742 checking dynamic linker characteristics... GNU/Linux ld.so
-#6 1.751 checking how to hardcode library paths into programs... immediate
-#6 1.751 checking whether stripping libraries is possible... yes
-#6 1.752 checking if libtool supports shared libraries... yes
-#6 1.752 checking whether to build shared libraries... yes
-#6 1.752 checking whether to build static libraries... no
-#6 1.835 
-#6 1.835 creating libtool
-#6 1.845 appending configuration tag "CXX" to libtool
-#6 1.883 configure: patching config.h.in
-#6 1.885 configure: creating ./config.status
-#6 1.914 config.status: creating config.h
-#6 1.935 /bin/bash /usr/src/php/ext/mysqli/libtool --tag=CC --mode=compile cc -I. -I/usr/src/php/ext/mysqli -I/usr/src/php/ext/mysqli/include -I/usr/src/php/ext/mysqli/main -I/usr/src/php/ext/mysqli -I/usr/local/include/php -I/usr/local/include/php/main -I/usr/local/include/php/TSRM -I/usr/local/include/php/Zend -I/usr/local/include/php/ext -I/usr/local/include/php/ext/date/lib  -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -DHAVE_CONFIG_H  -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE   -DZEND_ENABLE_STATIC_TSRMLS_CACHE=1 -DZEND_COMPILE_DL_EXT=1 -c /usr/src/php/ext/mysqli/mysqli.c -o mysqli.lo  -MMD -MF mysqli.dep -MT mysqli.lo
-#6 1.936 /bin/bash /usr/src/php/ext/mysqli/libtool --tag=CC --mode=compile cc -I. -I/usr/src/php/ext/mysqli -I/usr/src/php/ext/mysqli/include -I/usr/src/php/ext/mysqli/main -I/usr/src/php/ext/mysqli -I/usr/local/include/php -I/usr/local/include/php/main -I/usr/local/include/php/TSRM -I/usr/local/include/php/Zend -I/usr/local/include/php/ext -I/usr/local/include/php/ext/date/lib  -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -DHAVE_CONFIG_H  -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE   -DZEND_ENABLE_STATIC_TSRMLS_CACHE=1 -DZEND_COMPILE_DL_EXT=1 -c /usr/src/php/ext/mysqli/mysqli_api.c -o mysqli_api.lo  -MMD -MF mysqli_api.dep -MT mysqli_api.lo
-#6 2.000 mkdir .libs
-#6 2.000 mkdir .libs
-#6 2.000 mkdir: cannot create directory '.libs': File exists
-#6 2.001  cc -I. -I/usr/src/php/ext/mysqli -I/usr/src/php/ext/mysqli/include -I/usr/src/php/ext/mysqli/main -I/usr/src/php/ext/mysqli -I/usr/local/include/php -I/usr/local/include/php/main -I/usr/local/include/php/TSRM -I/usr/local/include/php/Zend -I/usr/local/include/php/ext -I/usr/local/include/php/ext/date/lib -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -DHAVE_CONFIG_H -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE -DZEND_ENABLE_STATIC_TSRMLS_CACHE=1 -DZEND_COMPILE_DL_EXT=1 -c /usr/src/php/ext/mysqli/mysqli.c -MMD -MF mysqli.dep -MT mysqli.lo  -fPIC -DPIC -o .libs/mysqli.o
-#6 2.001  cc -I. -I/usr/src/php/ext/mysqli -I/usr/src/php/ext/mysqli/include -I/usr/src/php/ext/mysqli/main -I/usr/src/php/ext/mysqli -I/usr/local/include/php -I/usr/local/include/php/main -I/usr/local/include/php/TSRM -I/usr/local/include/php/Zend -I/usr/local/include/php/ext -I/usr/local/include/php/ext/date/lib -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -DHAVE_CONFIG_H -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE -DZEND_ENABLE_STATIC_TSRMLS_CACHE=1 -DZEND_COMPILE_DL_EXT=1 -c /usr/src/php/ext/mysqli/mysqli_api.c -MMD -MF mysqli_api.dep -MT mysqli_api.lo  -fPIC -DPIC -o .libs/mysqli_api.o
-#6 2.373 /bin/bash /usr/src/php/ext/mysqli/libtool --tag=CC --mode=compile cc -I. -I/usr/src/php/ext/mysqli -I/usr/src/php/ext/mysqli/include -I/usr/src/php/ext/mysqli/main -I/usr/src/php/ext/mysqli -I/usr/local/include/php -I/usr/local/include/php/main -I/usr/local/include/php/TSRM -I/usr/local/include/php/Zend -I/usr/local/include/php/ext -I/usr/local/include/php/ext/date/lib  -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -DHAVE_CONFIG_H  -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE   -DZEND_ENABLE_STATIC_TSRMLS_CACHE=1 -DZEND_COMPILE_DL_EXT=1 -c /usr/src/php/ext/mysqli/mysqli_prop.c -o mysqli_prop.lo  -MMD -MF mysqli_prop.dep -MT mysqli_prop.lo
-#6 2.430  cc -I. -I/usr/src/php/ext/mysqli -I/usr/src/php/ext/mysqli/include -I/usr/src/php/ext/mysqli/main -I/usr/src/php/ext/mysqli -I/usr/local/include/php -I/usr/local/include/php/main -I/usr/local/include/php/TSRM -I/usr/local/include/php/Zend -I/usr/local/include/php/ext -I/usr/local/include/php/ext/date/lib -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -DHAVE_CONFIG_H -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE -DZEND_ENABLE_STATIC_TSRMLS_CACHE=1 -DZEND_COMPILE_DL_EXT=1 -c /usr/src/php/ext/mysqli/mysqli_prop.c -MMD -MF mysqli_prop.dep -MT mysqli_prop.lo  -fPIC -DPIC -o .libs/mysqli_prop.o
-#6 2.667 /bin/bash /usr/src/php/ext/mysqli/libtool --tag=CC --mode=compile cc -I. -I/usr/src/php/ext/mysqli -I/usr/src/php/ext/mysqli/include -I/usr/src/php/ext/mysqli/main -I/usr/src/php/ext/mysqli -I/usr/local/include/php -I/usr/local/include/php/main -I/usr/local/include/php/TSRM -I/usr/local/include/php/Zend -I/usr/local/include/php/ext -I/usr/local/include/php/ext/date/lib  -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -DHAVE_CONFIG_H  -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE   -DZEND_ENABLE_STATIC_TSRMLS_CACHE=1 -DZEND_COMPILE_DL_EXT=1 -c /usr/src/php/ext/mysqli/mysqli_nonapi.c -o mysqli_nonapi.lo  -MMD -MF mysqli_nonapi.dep -MT mysqli_nonapi.lo
-#6 2.667 /bin/bash /usr/src/php/ext/mysqli/libtool --tag=CC --mode=compile cc -I. -I/usr/src/php/ext/mysqli -I/usr/src/php/ext/mysqli/include -I/usr/src/php/ext/mysqli/main -I/usr/src/php/ext/mysqli -I/usr/local/include/php -I/usr/local/include/php/main -I/usr/local/include/php/TSRM -I/usr/local/include/php/Zend -I/usr/local/include/php/ext -I/usr/local/include/php/ext/date/lib  -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -DHAVE_CONFIG_H  -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE   -DZEND_ENABLE_STATIC_TSRMLS_CACHE=1 -DZEND_COMPILE_DL_EXT=1 -c /usr/src/php/ext/mysqli/mysqli_report.c -o mysqli_report.lo  -MMD -MF mysqli_report.dep -MT mysqli_report.lo
-#6 2.731  cc -I. -I/usr/src/php/ext/mysqli -I/usr/src/php/ext/mysqli/include -I/usr/src/php/ext/mysqli/main -I/usr/src/php/ext/mysqli -I/usr/local/include/php -I/usr/local/include/php/main -I/usr/local/include/php/TSRM -I/usr/local/include/php/Zend -I/usr/local/include/php/ext -I/usr/local/include/php/ext/date/lib -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -DHAVE_CONFIG_H -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE -DZEND_ENABLE_STATIC_TSRMLS_CACHE=1 -DZEND_COMPILE_DL_EXT=1 -c /usr/src/php/ext/mysqli/mysqli_nonapi.c -MMD -MF mysqli_nonapi.dep -MT mysqli_nonapi.lo  -fPIC -DPIC -o .libs/mysqli_nonapi.o
-#6 2.733  cc -I. -I/usr/src/php/ext/mysqli -I/usr/src/php/ext/mysqli/include -I/usr/src/php/ext/mysqli/main -I/usr/src/php/ext/mysqli -I/usr/local/include/php -I/usr/local/include/php/main -I/usr/local/include/php/TSRM -I/usr/local/include/php/Zend -I/usr/local/include/php/ext -I/usr/local/include/php/ext/date/lib -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -DHAVE_CONFIG_H -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE -DZEND_ENABLE_STATIC_TSRMLS_CACHE=1 -DZEND_COMPILE_DL_EXT=1 -c /usr/src/php/ext/mysqli/mysqli_report.c -MMD -MF mysqli_report.dep -MT mysqli_report.lo  -fPIC -DPIC -o .libs/mysqli_report.o
-#6 2.811 /bin/bash /usr/src/php/ext/mysqli/libtool --tag=CC --mode=compile cc -I. -I/usr/src/php/ext/mysqli -I/usr/src/php/ext/mysqli/include -I/usr/src/php/ext/mysqli/main -I/usr/src/php/ext/mysqli -I/usr/local/include/php -I/usr/local/include/php/main -I/usr/local/include/php/TSRM -I/usr/local/include/php/Zend -I/usr/local/include/php/ext -I/usr/local/include/php/ext/date/lib  -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -DHAVE_CONFIG_H  -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE   -DZEND_ENABLE_STATIC_TSRMLS_CACHE=1 -DZEND_COMPILE_DL_EXT=1 -c /usr/src/php/ext/mysqli/mysqli_driver.c -o mysqli_driver.lo  -MMD -MF mysqli_driver.dep -MT mysqli_driver.lo
-#6 2.869  cc -I. -I/usr/src/php/ext/mysqli -I/usr/src/php/ext/mysqli/include -I/usr/src/php/ext/mysqli/main -I/usr/src/php/ext/mysqli -I/usr/local/include/php -I/usr/local/include/php/main -I/usr/local/include/php/TSRM -I/usr/local/include/php/Zend -I/usr/local/include/php/ext -I/usr/local/include/php/ext/date/lib -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -DHAVE_CONFIG_H -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE -DZEND_ENABLE_STATIC_TSRMLS_CACHE=1 -DZEND_COMPILE_DL_EXT=1 -c /usr/src/php/ext/mysqli/mysqli_driver.c -MMD -MF mysqli_driver.dep -MT mysqli_driver.lo  -fPIC -DPIC -o .libs/mysqli_driver.o
-#6 2.959 /bin/bash /usr/src/php/ext/mysqli/libtool --tag=CC --mode=compile cc -I. -I/usr/src/php/ext/mysqli -I/usr/src/php/ext/mysqli/include -I/usr/src/php/ext/mysqli/main -I/usr/src/php/ext/mysqli -I/usr/local/include/php -I/usr/local/include/php/main -I/usr/local/include/php/TSRM -I/usr/local/include/php/Zend -I/usr/local/include/php/ext -I/usr/local/include/php/ext/date/lib  -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -DHAVE_CONFIG_H  -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE   -DZEND_ENABLE_STATIC_TSRMLS_CACHE=1 -DZEND_COMPILE_DL_EXT=1 -c /usr/src/php/ext/mysqli/mysqli_warning.c -o mysqli_warning.lo  -MMD -MF mysqli_warning.dep -MT mysqli_warning.lo
-#6 3.016  cc -I. -I/usr/src/php/ext/mysqli -I/usr/src/php/ext/mysqli/include -I/usr/src/php/ext/mysqli/main -I/usr/src/php/ext/mysqli -I/usr/local/include/php -I/usr/local/include/php/main -I/usr/local/include/php/TSRM -I/usr/local/include/php/Zend -I/usr/local/include/php/ext -I/usr/local/include/php/ext/date/lib -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -DHAVE_CONFIG_H -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE -DZEND_ENABLE_STATIC_TSRMLS_CACHE=1 -DZEND_COMPILE_DL_EXT=1 -c /usr/src/php/ext/mysqli/mysqli_warning.c -MMD -MF mysqli_warning.dep -MT mysqli_warning.lo  -fPIC -DPIC -o .libs/mysqli_warning.o
-#6 3.054 /bin/bash /usr/src/php/ext/mysqli/libtool --tag=CC --mode=compile cc -I. -I/usr/src/php/ext/mysqli -I/usr/src/php/ext/mysqli/include -I/usr/src/php/ext/mysqli/main -I/usr/src/php/ext/mysqli -I/usr/local/include/php -I/usr/local/include/php/main -I/usr/local/include/php/TSRM -I/usr/local/include/php/Zend -I/usr/local/include/php/ext -I/usr/local/include/php/ext/date/lib  -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -DHAVE_CONFIG_H  -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE   -DZEND_ENABLE_STATIC_TSRMLS_CACHE=1 -DZEND_COMPILE_DL_EXT=1 -c /usr/src/php/ext/mysqli/mysqli_exception.c -o mysqli_exception.lo  -MMD -MF mysqli_exception.dep -MT mysqli_exception.lo
-#6 3.117  cc -I. -I/usr/src/php/ext/mysqli -I/usr/src/php/ext/mysqli/include -I/usr/src/php/ext/mysqli/main -I/usr/src/php/ext/mysqli -I/usr/local/include/php -I/usr/local/include/php/main -I/usr/local/include/php/TSRM -I/usr/local/include/php/Zend -I/usr/local/include/php/ext -I/usr/local/include/php/ext/date/lib -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -DHAVE_CONFIG_H -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE -DZEND_ENABLE_STATIC_TSRMLS_CACHE=1 -DZEND_COMPILE_DL_EXT=1 -c /usr/src/php/ext/mysqli/mysqli_exception.c -MMD -MF mysqli_exception.dep -MT mysqli_exception.lo  -fPIC -DPIC -o .libs/mysqli_exception.o
-#6 3.130 /bin/bash /usr/src/php/ext/mysqli/libtool --tag=CC --mode=compile cc -I. -I/usr/src/php/ext/mysqli -I/usr/src/php/ext/mysqli/include -I/usr/src/php/ext/mysqli/main -I/usr/src/php/ext/mysqli -I/usr/local/include/php -I/usr/local/include/php/main -I/usr/local/include/php/TSRM -I/usr/local/include/php/Zend -I/usr/local/include/php/ext -I/usr/local/include/php/ext/date/lib  -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -DHAVE_CONFIG_H  -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE   -DZEND_ENABLE_STATIC_TSRMLS_CACHE=1 -DZEND_COMPILE_DL_EXT=1 -c /usr/src/php/ext/mysqli/mysqli_result_iterator.c -o mysqli_result_iterator.lo  -MMD -MF mysqli_result_iterator.dep -MT mysqli_result_iterator.lo
-#6 3.189  cc -I. -I/usr/src/php/ext/mysqli -I/usr/src/php/ext/mysqli/include -I/usr/src/php/ext/mysqli/main -I/usr/src/php/ext/mysqli -I/usr/local/include/php -I/usr/local/include/php/main -I/usr/local/include/php/TSRM -I/usr/local/include/php/Zend -I/usr/local/include/php/ext -I/usr/local/include/php/ext/date/lib -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -DHAVE_CONFIG_H -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE -DZEND_ENABLE_STATIC_TSRMLS_CACHE=1 -DZEND_COMPILE_DL_EXT=1 -c /usr/src/php/ext/mysqli/mysqli_result_iterator.c -MMD -MF mysqli_result_iterator.dep -MT mysqli_result_iterator.lo  -fPIC -DPIC -o .libs/mysqli_result_iterator.o
-#6 3.276 /bin/bash /usr/src/php/ext/mysqli/libtool --tag=CC --mode=link cc -shared -I/usr/src/php/ext/mysqli/include -I/usr/src/php/ext/mysqli/main -I/usr/src/php/ext/mysqli -I/usr/local/include/php -I/usr/local/include/php/main -I/usr/local/include/php/TSRM -I/usr/local/include/php/Zend -I/usr/local/include/php/ext -I/usr/local/include/php/ext/date/lib  -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -DHAVE_CONFIG_H  -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE  -Wl,-O1 -pie  -o mysqli.la -export-dynamic -avoid-version -prefer-pic -module -rpath /usr/src/php/ext/mysqli/modules  mysqli.lo mysqli_api.lo mysqli_prop.lo mysqli_nonapi.lo mysqli_report.lo mysqli_driver.lo mysqli_warning.lo mysqli_exception.lo mysqli_result_iterator.lo 
-#6 3.351 cc -shared  .libs/mysqli.o .libs/mysqli_api.o .libs/mysqli_prop.o .libs/mysqli_nonapi.o .libs/mysqli_report.o .libs/mysqli_driver.o .libs/mysqli_warning.o .libs/mysqli_exception.o .libs/mysqli_result_iterator.o   -Wl,-O1 -Wl,-soname -Wl,mysqli.so -o .libs/mysqli.so
-#6 3.365 creating mysqli.la
-#6 3.369 (cd .libs && rm -f mysqli.la && ln -s ../mysqli.la mysqli.la)
-#6 3.370 /bin/bash /usr/src/php/ext/mysqli/libtool --tag=CC --mode=install cp ./mysqli.la /usr/src/php/ext/mysqli/modules
-#6 3.386 cp ./.libs/mysqli.so /usr/src/php/ext/mysqli/modules/mysqli.so
-#6 3.388 cp ./.libs/mysqli.lai /usr/src/php/ext/mysqli/modules/mysqli.la
-#6 3.400 PATH="$PATH:/sbin" ldconfig -n /usr/src/php/ext/mysqli/modules
-#6 3.401 ----------------------------------------------------------------------
-#6 3.402 Libraries have been installed in:
-#6 3.402    /usr/src/php/ext/mysqli/modules
-#6 3.402 
-#6 3.402 If you ever happen to want to link against installed libraries
-#6 3.402 in a given directory, LIBDIR, you must either use libtool, and
-#6 3.402 specify the full pathname of the library, or use the `-LLIBDIR'
-#6 3.402 flag during linking and do at least one of the following:
-#6 3.402    - add LIBDIR to the `LD_LIBRARY_PATH' environment variable
-#6 3.402      during execution
-#6 3.402    - add LIBDIR to the `LD_RUN_PATH' environment variable
-#6 3.402      during linking
-#6 3.402    - use the `-Wl,--rpath -Wl,LIBDIR' linker flag
-#6 3.402    - have your system administrator add LIBDIR to `/etc/ld.so.conf'
-#6 3.402 
-#6 3.402 See any operating system documentation about shared libraries for
-#6 3.402 more information, such as the ld(1) and ld.so(8) manual pages.
-#6 3.402 ----------------------------------------------------------------------
-#6 3.403 
-#6 3.404 Build complete.
-#6 3.404 Don't forget to run 'make test'.
-#6 3.405 
-#6 3.415 + strip --strip-all modules/mysqli.so
-#6 3.430 Installing shared extensions:     /usr/local/lib/php/extensions/no-debug-non-zts-20220829/
-#6 3.458 Installing header files:          /usr/local/include/php/
-#6 3.511 find . -name \*.gcno -o -name \*.gcda | xargs rm -f
-#6 3.514 find . -name \*.lo -o -name \*.o -o -name \*.dep | xargs rm -f
-#6 3.517 find . -name \*.la -o -name \*.a | xargs rm -f
-#6 3.519 find . -name \*.so | xargs rm -f
-#6 3.521 find . -name .libs -a -type d|xargs rm -rf
-#6 3.523 rm -f libphp.la      modules/* libs/*
-#6 3.524 rm -f ext/opcache/jit/zend_jit_x86.c
-#6 3.525 rm -f ext/opcache/jit/zend_jit_arm64.c
-#6 3.526 rm -f ext/opcache/minilua
-#6 DONE 5.0s
+#6 0.695 Configuring for:
+#6 0.695 PHP Api Version:         20220829
+#6 0.695 Zend Module Api No:      20220829
+#6 0.695 Zend Extension Api No:   420220829
+#6 1.115 checking for grep that handles long lines and -e... /usr/bin/grep
+#6 1.116 checking for egrep... /usr/bin/grep -E
+#6 1.117 checking for a sed that does not truncate output... /usr/bin/sed
+#6 1.134 checking for pkg-config... /usr/bin/pkg-config
+#6 1.134 checking pkg-config is at least version 0.9.0... yes
+#6 1.135 checking for cc... cc
+#6 1.152 checking whether the C compiler works... yes
+#6 1.176 checking for C compiler default output file name... a.out
+#6 1.177 checking for suffix of executables... 
+#6 1.200 checking whether we are cross compiling... no
+#6 1.232 checking for suffix of object files... o
+#6 1.245 checking whether the compiler supports GNU C... yes
+#6 1.257 checking whether cc accepts -g... yes
+#6 1.269 checking for cc option to enable C11 features... none needed
+#6 1.299 checking how to run the C preprocessor... cc -E
+#6 1.331 checking for egrep -e... (cached) /usr/bin/grep -E
+#6 1.331 checking for icc... no
+#6 1.337 checking for suncc... no
+#6 1.343 checking for system library directory... lib
+#6 1.343 checking if compiler supports -Wl,-rpath,... yes
+#6 1.370 checking build system type... x86_64-pc-linux-gnu
+#6 1.373 checking host system type... x86_64-pc-linux-gnu
+#6 1.373 checking target system type... x86_64-pc-linux-gnu
+#6 1.395 checking for PHP prefix... /usr/local
+#6 1.395 checking for PHP includes... -I/usr/local/include/php -I/usr/local/include/php/main -I/usr/local/include/php/TSRM -I/usr/local/include/php/Zend -I/usr/local/include/php/ext -I/usr/local/include/php/ext/date/lib
+#6 1.395 checking for PHP extension directory... /usr/local/lib/php/extensions/no-debug-non-zts-20220829
+#6 1.395 checking for PHP installed headers prefix... /usr/local/include/php
+#6 1.395 checking if debug is enabled... no
+#6 1.405 checking if zts is enabled... no
+#6 1.415 checking for gawk... no
+#6 1.415 checking for nawk... nawk
+#6 1.415 checking if nawk is broken... no
+#6 1.416 checking for MySQLi support... yes, shared
+#6 1.416 checking for specified location of the MySQL UNIX socket... no
+#6 1.416 checking for MySQL UNIX socket location... no
+#6 1.428 checking for a sed that does not truncate output... /usr/bin/sed
+#6 1.430 checking for ld used by cc... /usr/bin/ld
+#6 1.433 checking if the linker (/usr/bin/ld) is GNU ld... yes
+#6 1.435 checking for /usr/bin/ld option to reload object files... -r
+#6 1.435 checking for BSD-compatible nm... /usr/bin/nm -B
+#6 1.436 checking whether ln -s works... yes
+#6 1.437 checking how to recognize dependent libraries... pass_all
+#6 1.446 checking for stdio.h... yes
+#6 1.457 checking for stdlib.h... yes
+#6 1.470 checking for string.h... yes
+#6 1.484 checking for inttypes.h... yes
+#6 1.497 checking for stdint.h... yes
+#6 1.511 checking for strings.h... yes
+#6 1.524 checking for sys/stat.h... yes
+#6 1.538 checking for sys/types.h... yes
+#6 1.553 checking for unistd.h... yes
+#6 1.568 checking for dlfcn.h... yes
+#6 1.583 checking the maximum length of command line arguments... 3145728
+#6 1.586 checking command to parse /usr/bin/nm -B output from cc object... ok
+#6 1.626 checking for objdir... .libs
+#6 1.629 checking for ar... ar
+#6 1.629 checking for ranlib... ranlib
+#6 1.629 checking for strip... strip
+#6 1.661 checking if cc supports -fno-rtti -fno-exceptions... no
+#6 1.673 checking for cc option to produce PIC... -fPIC
+#6 1.674 checking if cc PIC flag -fPIC works... yes
+#6 1.685 checking if cc static flag -static works... yes
+#6 1.725 checking if cc supports -c -o file.o... yes
+#6 1.742 checking whether the cc linker (/usr/bin/ld -m elf_x86_64) supports shared libraries... yes
+#6 1.750 checking whether -lc should be explicitly linked in... no
+#6 1.765 checking dynamic linker characteristics... GNU/Linux ld.so
+#6 1.774 checking how to hardcode library paths into programs... immediate
+#6 1.774 checking whether stripping libraries is possible... yes
+#6 1.776 checking if libtool supports shared libraries... yes
+#6 1.776 checking whether to build shared libraries... yes
+#6 1.776 checking whether to build static libraries... no
+#6 1.861 
+#6 1.861 creating libtool
+#6 1.872 appending configuration tag "CXX" to libtool
+#6 1.911 configure: patching config.h.in
+#6 1.913 configure: creating ./config.status
+#6 1.944 config.status: creating config.h
+#6 1.965 /bin/bash /usr/src/php/ext/mysqli/libtool --tag=CC --mode=compile cc -I. -I/usr/src/php/ext/mysqli -I/usr/src/php/ext/mysqli/include -I/usr/src/php/ext/mysqli/main -I/usr/src/php/ext/mysqli -I/usr/local/include/php -I/usr/local/include/php/main -I/usr/local/include/php/TSRM -I/usr/local/include/php/Zend -I/usr/local/include/php/ext -I/usr/local/include/php/ext/date/lib  -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -DHAVE_CONFIG_H  -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE   -DZEND_ENABLE_STATIC_TSRMLS_CACHE=1 -DZEND_COMPILE_DL_EXT=1 -c /usr/src/php/ext/mysqli/mysqli.c -o mysqli.lo  -MMD -MF mysqli.dep -MT mysqli.lo
+#6 1.965 /bin/bash /usr/src/php/ext/mysqli/libtool --tag=CC --mode=compile cc -I. -I/usr/src/php/ext/mysqli -I/usr/src/php/ext/mysqli/include -I/usr/src/php/ext/mysqli/main -I/usr/src/php/ext/mysqli -I/usr/local/include/php -I/usr/local/include/php/main -I/usr/local/include/php/TSRM -I/usr/local/include/php/Zend -I/usr/local/include/php/ext -I/usr/local/include/php/ext/date/lib  -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -DHAVE_CONFIG_H  -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE   -DZEND_ENABLE_STATIC_TSRMLS_CACHE=1 -DZEND_COMPILE_DL_EXT=1 -c /usr/src/php/ext/mysqli/mysqli_api.c -o mysqli_api.lo  -MMD -MF mysqli_api.dep -MT mysqli_api.lo
+#6 2.029 mkdir .libs
+#6 2.029 mkdir .libs
+#6 2.030 mkdir: cannot create directory '.libs': File exists
+#6 2.030  cc -I. -I/usr/src/php/ext/mysqli -I/usr/src/php/ext/mysqli/include -I/usr/src/php/ext/mysqli/main -I/usr/src/php/ext/mysqli -I/usr/local/include/php -I/usr/local/include/php/main -I/usr/local/include/php/TSRM -I/usr/local/include/php/Zend -I/usr/local/include/php/ext -I/usr/local/include/php/ext/date/lib -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -DHAVE_CONFIG_H -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE -DZEND_ENABLE_STATIC_TSRMLS_CACHE=1 -DZEND_COMPILE_DL_EXT=1 -c /usr/src/php/ext/mysqli/mysqli.c -MMD -MF mysqli.dep -MT mysqli.lo  -fPIC -DPIC -o .libs/mysqli.o
+#6 2.031  cc -I. -I/usr/src/php/ext/mysqli -I/usr/src/php/ext/mysqli/include -I/usr/src/php/ext/mysqli/main -I/usr/src/php/ext/mysqli -I/usr/local/include/php -I/usr/local/include/php/main -I/usr/local/include/php/TSRM -I/usr/local/include/php/Zend -I/usr/local/include/php/ext -I/usr/local/include/php/ext/date/lib -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -DHAVE_CONFIG_H -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE -DZEND_ENABLE_STATIC_TSRMLS_CACHE=1 -DZEND_COMPILE_DL_EXT=1 -c /usr/src/php/ext/mysqli/mysqli_api.c -MMD -MF mysqli_api.dep -MT mysqli_api.lo  -fPIC -DPIC -o .libs/mysqli_api.o
+#6 2.404 /bin/bash /usr/src/php/ext/mysqli/libtool --tag=CC --mode=compile cc -I. -I/usr/src/php/ext/mysqli -I/usr/src/php/ext/mysqli/include -I/usr/src/php/ext/mysqli/main -I/usr/src/php/ext/mysqli -I/usr/local/include/php -I/usr/local/include/php/main -I/usr/local/include/php/TSRM -I/usr/local/include/php/Zend -I/usr/local/include/php/ext -I/usr/local/include/php/ext/date/lib  -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -DHAVE_CONFIG_H  -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE   -DZEND_ENABLE_STATIC_TSRMLS_CACHE=1 -DZEND_COMPILE_DL_EXT=1 -c /usr/src/php/ext/mysqli/mysqli_prop.c -o mysqli_prop.lo  -MMD -MF mysqli_prop.dep -MT mysqli_prop.lo
+#6 2.466  cc -I. -I/usr/src/php/ext/mysqli -I/usr/src/php/ext/mysqli/include -I/usr/src/php/ext/mysqli/main -I/usr/src/php/ext/mysqli -I/usr/local/include/php -I/usr/local/include/php/main -I/usr/local/include/php/TSRM -I/usr/local/include/php/Zend -I/usr/local/include/php/ext -I/usr/local/include/php/ext/date/lib -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -DHAVE_CONFIG_H -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE -DZEND_ENABLE_STATIC_TSRMLS_CACHE=1 -DZEND_COMPILE_DL_EXT=1 -c /usr/src/php/ext/mysqli/mysqli_prop.c -MMD -MF mysqli_prop.dep -MT mysqli_prop.lo  -fPIC -DPIC -o .libs/mysqli_prop.o
+#6 2.705 /bin/bash /usr/src/php/ext/mysqli/libtool --tag=CC --mode=compile cc -I. -I/usr/src/php/ext/mysqli -I/usr/src/php/ext/mysqli/include -I/usr/src/php/ext/mysqli/main -I/usr/src/php/ext/mysqli -I/usr/local/include/php -I/usr/local/include/php/main -I/usr/local/include/php/TSRM -I/usr/local/include/php/Zend -I/usr/local/include/php/ext -I/usr/local/include/php/ext/date/lib  -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -DHAVE_CONFIG_H  -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE   -DZEND_ENABLE_STATIC_TSRMLS_CACHE=1 -DZEND_COMPILE_DL_EXT=1 -c /usr/src/php/ext/mysqli/mysqli_nonapi.c -o mysqli_nonapi.lo  -MMD -MF mysqli_nonapi.dep -MT mysqli_nonapi.lo
+#6 2.707 /bin/bash /usr/src/php/ext/mysqli/libtool --tag=CC --mode=compile cc -I. -I/usr/src/php/ext/mysqli -I/usr/src/php/ext/mysqli/include -I/usr/src/php/ext/mysqli/main -I/usr/src/php/ext/mysqli -I/usr/local/include/php -I/usr/local/include/php/main -I/usr/local/include/php/TSRM -I/usr/local/include/php/Zend -I/usr/local/include/php/ext -I/usr/local/include/php/ext/date/lib  -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -DHAVE_CONFIG_H  -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE   -DZEND_ENABLE_STATIC_TSRMLS_CACHE=1 -DZEND_COMPILE_DL_EXT=1 -c /usr/src/php/ext/mysqli/mysqli_report.c -o mysqli_report.lo  -MMD -MF mysqli_report.dep -MT mysqli_report.lo
+#6 2.770  cc -I. -I/usr/src/php/ext/mysqli -I/usr/src/php/ext/mysqli/include -I/usr/src/php/ext/mysqli/main -I/usr/src/php/ext/mysqli -I/usr/local/include/php -I/usr/local/include/php/main -I/usr/local/include/php/TSRM -I/usr/local/include/php/Zend -I/usr/local/include/php/ext -I/usr/local/include/php/ext/date/lib -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -DHAVE_CONFIG_H -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE -DZEND_ENABLE_STATIC_TSRMLS_CACHE=1 -DZEND_COMPILE_DL_EXT=1 -c /usr/src/php/ext/mysqli/mysqli_nonapi.c -MMD -MF mysqli_nonapi.dep -MT mysqli_nonapi.lo  -fPIC -DPIC -o .libs/mysqli_nonapi.o
+#6 2.772  cc -I. -I/usr/src/php/ext/mysqli -I/usr/src/php/ext/mysqli/include -I/usr/src/php/ext/mysqli/main -I/usr/src/php/ext/mysqli -I/usr/local/include/php -I/usr/local/include/php/main -I/usr/local/include/php/TSRM -I/usr/local/include/php/Zend -I/usr/local/include/php/ext -I/usr/local/include/php/ext/date/lib -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -DHAVE_CONFIG_H -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE -DZEND_ENABLE_STATIC_TSRMLS_CACHE=1 -DZEND_COMPILE_DL_EXT=1 -c /usr/src/php/ext/mysqli/mysqli_report.c -MMD -MF mysqli_report.dep -MT mysqli_report.lo  -fPIC -DPIC -o .libs/mysqli_report.o
+#6 2.852 /bin/bash /usr/src/php/ext/mysqli/libtool --tag=CC --mode=compile cc -I. -I/usr/src/php/ext/mysqli -I/usr/src/php/ext/mysqli/include -I/usr/src/php/ext/mysqli/main -I/usr/src/php/ext/mysqli -I/usr/local/include/php -I/usr/local/include/php/main -I/usr/local/include/php/TSRM -I/usr/local/include/php/Zend -I/usr/local/include/php/ext -I/usr/local/include/php/ext/date/lib  -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -DHAVE_CONFIG_H  -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE   -DZEND_ENABLE_STATIC_TSRMLS_CACHE=1 -DZEND_COMPILE_DL_EXT=1 -c /usr/src/php/ext/mysqli/mysqli_driver.c -o mysqli_driver.lo  -MMD -MF mysqli_driver.dep -MT mysqli_driver.lo
+#6 2.920  cc -I. -I/usr/src/php/ext/mysqli -I/usr/src/php/ext/mysqli/include -I/usr/src/php/ext/mysqli/main -I/usr/src/php/ext/mysqli -I/usr/local/include/php -I/usr/local/include/php/main -I/usr/local/include/php/TSRM -I/usr/local/include/php/Zend -I/usr/local/include/php/ext -I/usr/local/include/php/ext/date/lib -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -DHAVE_CONFIG_H -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE -DZEND_ENABLE_STATIC_TSRMLS_CACHE=1 -DZEND_COMPILE_DL_EXT=1 -c /usr/src/php/ext/mysqli/mysqli_driver.c -MMD -MF mysqli_driver.dep -MT mysqli_driver.lo  -fPIC -DPIC -o .libs/mysqli_driver.o
+#6 3.011 /bin/bash /usr/src/php/ext/mysqli/libtool --tag=CC --mode=compile cc -I. -I/usr/src/php/ext/mysqli -I/usr/src/php/ext/mysqli/include -I/usr/src/php/ext/mysqli/main -I/usr/src/php/ext/mysqli -I/usr/local/include/php -I/usr/local/include/php/main -I/usr/local/include/php/TSRM -I/usr/local/include/php/Zend -I/usr/local/include/php/ext -I/usr/local/include/php/ext/date/lib  -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -DHAVE_CONFIG_H  -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE   -DZEND_ENABLE_STATIC_TSRMLS_CACHE=1 -DZEND_COMPILE_DL_EXT=1 -c /usr/src/php/ext/mysqli/mysqli_warning.c -o mysqli_warning.lo  -MMD -MF mysqli_warning.dep -MT mysqli_warning.lo
+#6 3.075  cc -I. -I/usr/src/php/ext/mysqli -I/usr/src/php/ext/mysqli/include -I/usr/src/php/ext/mysqli/main -I/usr/src/php/ext/mysqli -I/usr/local/include/php -I/usr/local/include/php/main -I/usr/local/include/php/TSRM -I/usr/local/include/php/Zend -I/usr/local/include/php/ext -I/usr/local/include/php/ext/date/lib -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -DHAVE_CONFIG_H -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE -DZEND_ENABLE_STATIC_TSRMLS_CACHE=1 -DZEND_COMPILE_DL_EXT=1 -c /usr/src/php/ext/mysqli/mysqli_warning.c -MMD -MF mysqli_warning.dep -MT mysqli_warning.lo  -fPIC -DPIC -o .libs/mysqli_warning.o
+#6 3.107 /bin/bash /usr/src/php/ext/mysqli/libtool --tag=CC --mode=compile cc -I. -I/usr/src/php/ext/mysqli -I/usr/src/php/ext/mysqli/include -I/usr/src/php/ext/mysqli/main -I/usr/src/php/ext/mysqli -I/usr/local/include/php -I/usr/local/include/php/main -I/usr/local/include/php/TSRM -I/usr/local/include/php/Zend -I/usr/local/include/php/ext -I/usr/local/include/php/ext/date/lib  -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -DHAVE_CONFIG_H  -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE   -DZEND_ENABLE_STATIC_TSRMLS_CACHE=1 -DZEND_COMPILE_DL_EXT=1 -c /usr/src/php/ext/mysqli/mysqli_exception.c -o mysqli_exception.lo  -MMD -MF mysqli_exception.dep -MT mysqli_exception.lo
+#6 3.170  cc -I. -I/usr/src/php/ext/mysqli -I/usr/src/php/ext/mysqli/include -I/usr/src/php/ext/mysqli/main -I/usr/src/php/ext/mysqli -I/usr/local/include/php -I/usr/local/include/php/main -I/usr/local/include/php/TSRM -I/usr/local/include/php/Zend -I/usr/local/include/php/ext -I/usr/local/include/php/ext/date/lib -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -DHAVE_CONFIG_H -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE -DZEND_ENABLE_STATIC_TSRMLS_CACHE=1 -DZEND_COMPILE_DL_EXT=1 -c /usr/src/php/ext/mysqli/mysqli_exception.c -MMD -MF mysqli_exception.dep -MT mysqli_exception.lo  -fPIC -DPIC -o .libs/mysqli_exception.o
+#6 3.189 /bin/bash /usr/src/php/ext/mysqli/libtool --tag=CC --mode=compile cc -I. -I/usr/src/php/ext/mysqli -I/usr/src/php/ext/mysqli/include -I/usr/src/php/ext/mysqli/main -I/usr/src/php/ext/mysqli -I/usr/local/include/php -I/usr/local/include/php/main -I/usr/local/include/php/TSRM -I/usr/local/include/php/Zend -I/usr/local/include/php/ext -I/usr/local/include/php/ext/date/lib  -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -DHAVE_CONFIG_H  -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE   -DZEND_ENABLE_STATIC_TSRMLS_CACHE=1 -DZEND_COMPILE_DL_EXT=1 -c /usr/src/php/ext/mysqli/mysqli_result_iterator.c -o mysqli_result_iterator.lo  -MMD -MF mysqli_result_iterator.dep -MT mysqli_result_iterator.lo
+#6 3.254  cc -I. -I/usr/src/php/ext/mysqli -I/usr/src/php/ext/mysqli/include -I/usr/src/php/ext/mysqli/main -I/usr/src/php/ext/mysqli -I/usr/local/include/php -I/usr/local/include/php/main -I/usr/local/include/php/TSRM -I/usr/local/include/php/Zend -I/usr/local/include/php/ext -I/usr/local/include/php/ext/date/lib -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -DHAVE_CONFIG_H -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE -DZEND_ENABLE_STATIC_TSRMLS_CACHE=1 -DZEND_COMPILE_DL_EXT=1 -c /usr/src/php/ext/mysqli/mysqli_result_iterator.c -MMD -MF mysqli_result_iterator.dep -MT mysqli_result_iterator.lo  -fPIC -DPIC -o .libs/mysqli_result_iterator.o
+#6 3.341 /bin/bash /usr/src/php/ext/mysqli/libtool --tag=CC --mode=link cc -shared -I/usr/src/php/ext/mysqli/include -I/usr/src/php/ext/mysqli/main -I/usr/src/php/ext/mysqli -I/usr/local/include/php -I/usr/local/include/php/main -I/usr/local/include/php/TSRM -I/usr/local/include/php/Zend -I/usr/local/include/php/ext -I/usr/local/include/php/ext/date/lib  -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -DHAVE_CONFIG_H  -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE  -Wl,-O1 -pie  -o mysqli.la -export-dynamic -avoid-version -prefer-pic -module -rpath /usr/src/php/ext/mysqli/modules  mysqli.lo mysqli_api.lo mysqli_prop.lo mysqli_nonapi.lo mysqli_report.lo mysqli_driver.lo mysqli_warning.lo mysqli_exception.lo mysqli_result_iterator.lo 
+#6 3.418 cc -shared  .libs/mysqli.o .libs/mysqli_api.o .libs/mysqli_prop.o .libs/mysqli_nonapi.o .libs/mysqli_report.o .libs/mysqli_driver.o .libs/mysqli_warning.o .libs/mysqli_exception.o .libs/mysqli_result_iterator.o   -Wl,-O1 -Wl,-soname -Wl,mysqli.so -o .libs/mysqli.so
+#6 3.432 creating mysqli.la
+#6 3.436 (cd .libs && rm -f mysqli.la && ln -s ../mysqli.la mysqli.la)
+#6 3.438 /bin/bash /usr/src/php/ext/mysqli/libtool --tag=CC --mode=install cp ./mysqli.la /usr/src/php/ext/mysqli/modules
+#6 3.455 cp ./.libs/mysqli.so /usr/src/php/ext/mysqli/modules/mysqli.so
+#6 3.457 cp ./.libs/mysqli.lai /usr/src/php/ext/mysqli/modules/mysqli.la
+#6 3.468 PATH="$PATH:/sbin" ldconfig -n /usr/src/php/ext/mysqli/modules
+#6 3.470 ----------------------------------------------------------------------
+#6 3.470 Libraries have been installed in:
+#6 3.470    /usr/src/php/ext/mysqli/modules
+#6 3.470 
+#6 3.470 If you ever happen to want to link against installed libraries
+#6 3.470 in a given directory, LIBDIR, you must either use libtool, and
+#6 3.470 specify the full pathname of the library, or use the `-LLIBDIR'
+#6 3.470 flag during linking and do at least one of the following:
+#6 3.470    - add LIBDIR to the `LD_LIBRARY_PATH' environment variable
+#6 3.470      during execution
+#6 3.470    - add LIBDIR to the `LD_RUN_PATH' environment variable
+#6 3.470      during linking
+#6 3.470    - use the `-Wl,--rpath -Wl,LIBDIR' linker flag
+#6 3.470    - have your system administrator add LIBDIR to `/etc/ld.so.conf'
+#6 3.470 
+#6 3.470 See any operating system documentation about shared libraries for
+#6 3.470 more information, such as the ld(1) and ld.so(8) manual pages.
+#6 3.471 ----------------------------------------------------------------------
+#6 3.472 
+#6 3.472 Build complete.
+#6 3.473 Don't forget to run 'make test'.
+#6 3.474 
+#6 3.484 + strip --strip-all modules/mysqli.so
+#6 3.499 Installing shared extensions:     /usr/local/lib/php/extensions/no-debug-non-zts-20220829/
+#6 3.527 Installing header files:          /usr/local/include/php/
+#6 3.583 find . -name \*.gcno -o -name \*.gcda | xargs rm -f
+#6 3.585 find . -name \*.lo -o -name \*.o -o -name \*.dep | xargs rm -f
+#6 3.588 find . -name \*.la -o -name \*.a | xargs rm -f
+#6 3.590 find . -name \*.so | xargs rm -f
+#6 3.592 find . -name .libs -a -type d|xargs rm -rf
+#6 3.594 rm -f libphp.la      modules/* libs/*
+#6 3.595 rm -f ext/opcache/jit/zend_jit_x86.c
+#6 3.596 rm -f ext/opcache/jit/zend_jit_arm64.c
+#6 3.597 rm -f ext/opcache/minilua
+#6 DONE 5.3s
 
 #7 [3/3] WORKDIR /workspace
 #7 DONE 0.0s
 
 #8 exporting to image
 #8 exporting layers done
-#8 writing image sha256:4b39ee6b3928cc2b4abfcf1a756150f85c6da33094d1f3797075c3e75da77784 done
+#8 writing image sha256:e373c1454711710afc2507a3517efdb951113b6195c975f263d48ecc42ac998e done
 #8 naming to docker.io/library/qtrad-matrix-php:8.2 done
 #8 DONE 0.0s

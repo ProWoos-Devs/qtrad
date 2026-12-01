@@ -1,6 +1,6 @@
 {
-  "passed": 45,
-  "total": 45,
+  "passed": 48,
+  "total": 48,
   "cases": [
     {
       "case": "student is logged in",
@@ -20,6 +20,10 @@
     },
     {
       "case": "en quiz page title",
+      "pass": true
+    },
+    {
+      "case": "en quiz materials in the page language",
       "pass": true
     },
     {
@@ -51,6 +55,10 @@
       "pass": true
     },
     {
+      "case": "de quiz materials in the page language",
+      "pass": true
+    },
+    {
       "case": "de quiz nonce found",
       "pass": true
     },
@@ -76,6 +84,10 @@
     },
     {
       "case": "es quiz page title",
+      "pass": true
+    },
+    {
+      "case": "es quiz materials in the page language",
       "pass": true
     },
     {

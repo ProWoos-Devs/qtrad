@@ -1,6 +1,6 @@
 {
     "passed": true,
-    "total": 58,
+    "total": 61,
     "failed": [],
     "learndash": "5.3.1",
     "fixtures": {
@@ -549,6 +549,18 @@
             "actual": "Grundlagen"
         },
         {
+            "case": "quiz materials in German",
+            "pass": true,
+            "expected": "Lies Kapitel eins",
+            "actual": "Lies Kapitel eins"
+        },
+        {
+            "case": "quiz materials stay stored with all languages",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
             "case": "[courseinfo] course title in Spanish",
             "pass": true,
             "expected": "Astronomía",
@@ -765,6 +777,12 @@
             "pass": true,
             "expected": "<!--:en-->Capital of France<!--:--><!--:de-->Hauptstadt<!--:-->",
             "actual": "<!--:en-->Capital of France<!--:--><!--:de-->Hauptstadt<!--:-->"
+        },
+        {
+            "case": "other API clients read questions with every language",
+            "pass": true,
+            "expected": true,
+            "actual": true
         },
         {
             "case": "a Spanish answer typed where the others have no Spanish stays with its answer",

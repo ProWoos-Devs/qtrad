@@ -55,6 +55,18 @@ try:
         result = json.loads(post('/wp-admin/admin-ajax.php', {'action': 'ld_adv_quiz_pro_ajax', 'func': 'checkAnswers', 'data[quizId]': fixtures['pro_quiz'], 'data[quiz]': fixtures['quiz'], 'data[course_id]': fixtures['course'], 'data[quiz_nonce]': nonce.group(1), 'data[quiz_started]': '0', 'data[responses]': json.dumps({str(q['free_answer']): {'response': 'azul'}, str(q['single']): {'response': [False, True, False]}})}, referer))
         answer = result.get(str(q['single']), {}).get('e', {}).get('AnswerMessage', '')
         check('AJAX check with ' + name + ' uses the language cookie', bool(result.get(str(q['free_answer']), {}).get('c')) and 'Correcto single' in answer, answer)
+    # The English page after the Spanish visit: the cookie still says Spanish, the page names its own language.
+    body = get(fixtures['quiz_path'])
+    nonce = re.search(r"quiz_nonce\s*:\s*['\"]([0-9a-f]+)['\"]", body)
+    config = re.search(r'var qtradFrontAjax = (\{.*?\});', body)
+    config = json.loads(config.group(1)) if config else {}
+    check('English quiz page names its language for its AJAX requests', config.get('language') == 'en' and config.get('param') == 'qtrad_page_lang' and 'front-ajax.js' in body, config)
+    cookie = [c.value for c in jar if c.name == 'qtrans_front_language']
+    check('language cookie still holds the Spanish visit', cookie == ['es'], cookie)
+    if nonce:
+        result = json.loads(post('/wp-admin/admin-ajax.php?qtrad_page_lang=en', {'action': 'ld_adv_quiz_pro_ajax', 'func': 'checkAnswers', 'data[quizId]': fixtures['pro_quiz'], 'data[quiz]': fixtures['quiz'], 'data[course_id]': fixtures['course'], 'data[quiz_nonce]': nonce.group(1), 'data[quiz_started]': '0', 'data[responses]': json.dumps({str(q['free_answer']): {'response': 'blue'}, str(q['single']): {'response': [False, True, False]}})}, None))
+        answer = result.get(str(q['single']), {}).get('e', {}).get('AnswerMessage', '')
+        check('AJAX check without referrer from the English page grades English', bool(result.get(str(q['free_answer']), {}).get('c')) and 'Right single' in answer, [result.get(str(q['free_answer'])), answer])
     for lang, prefix, course in (('de', '/de', 'Astronomie'), ('es', '/es', 'Astronomía')):
         body = get(prefix + fixtures['profile_path'])
         text = visible(body)

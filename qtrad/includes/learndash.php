@@ -89,6 +89,13 @@ function qtrad_register_learndash_hooks() {
 	add_action( 'learndash_transaction_created', 'qtrad_ld_transaction_language_end', PHP_INT_MAX );
 	// Cloze and assessment answers are parsed for their blanks, also when LearnDash counts their points on save.
 	add_filter( 'learndash_quiz_question_answer_preprocess', 'qtrad_ld_answer_preprocess', 5 );
+	// The quiz emails put the stored quiz and category names into templates that carry their own markers.
+	add_filter( 'learndash_quiz_email_note_user_message', 'qtrad_ld_quiz_email_message', 5, 5 );
+	add_filter( 'learndash_quiz_email_note_admin_message', 'qtrad_ld_quiz_email_message', 5, 5 );
+	add_filter( 'learndash_quiz_email', 'qtrad_ld_quiz_email_user', 5, 2 );
+	add_filter( 'learndash_quiz_email_admin', 'qtrad_ld_quiz_email_admin', 5, 2 );
+	add_filter( 'learndash_quiz_completed_email', 'qtrad_ld_quiz_email', 5, 2 );
+	add_filter( 'learndash_quiz_completed_email_admin', 'qtrad_ld_quiz_email', 5, 2 );
 	// A v3 certificate stores its values when it is issued, in the learner's language.
 	add_filter( 'learndash_certificate_v3_token_values', 'qtrad_ld_certificate_tokens', 20, 2 );
 	if ( ! qtrad_translates_values() ) {
@@ -115,6 +122,87 @@ function qtrad_register_learndash_hooks() {
 		add_filter( 'option_' . $name, 'qtrad_translate_option', 5 );
 		add_filter( 'pre_update_option_' . $name, 'qtrad_filter_update_option', 5, 3 );
 	}
+}
+
+/**
+ * LearnDash fills the quiz emails with the stored quiz name and question
+ * category names, every language included, inside a template that may carry
+ * markers of its own. Markers inside markers are not read as one text, so
+ * those names are resolved on their own, in the recipient's language.
+ *
+ * The message is formatted after it is filled (a plain text message loses its
+ * tags), so the names wait there as placeholders, and comment markers, which
+ * are tags too, are written as brackets.
+ */
+function qtrad_ld_quiz_email_names( $quiz, $categories = null ) {
+	if ( ! is_object( $quiz ) || ! method_exists( $quiz, 'getName' ) ) {
+		return array();
+	}
+	$names = array( (string) $quiz->getName() );
+	if ( ! is_array( $categories ) && class_exists( 'WpProQuiz_Model_CategoryMapper' ) ) {
+		$categories = ( new WpProQuiz_Model_CategoryMapper() )->fetchByQuiz( $quiz );
+	}
+	foreach ( (array) $categories as $category ) {
+		if ( is_object( $category ) && method_exists( $category, 'getCategoryName' ) ) {
+			$names[] = (string) $category->getCategoryName();
+		}
+	}
+	return array_values( array_unique( array_filter( $names, 'qtrad_has_lang_tags' ) ) );
+}
+
+function qtrad_ld_quiz_email_placeholder( $name ) {
+	return 'qtradldname' . md5( $name );
+}
+
+function qtrad_ld_quiz_email_message( $message, $values = array(), $quiz = null, $result = null, $categories = null ) {
+	if ( ! is_string( $message ) ) {
+		return $message;
+	}
+	foreach ( qtrad_ld_quiz_email_names( $quiz, $categories ) as $name ) {
+		$message = str_replace( $name, qtrad_ld_quiz_email_placeholder( $name ), $message );
+	}
+	return preg_replace( array( '/<!--:([a-z]{2,3})-->/i', '/<!--:-->/' ), array( '[:$1]', '[:]' ), $message );
+}
+
+function qtrad_ld_quiz_email_user( $params, $quiz = null ) {
+	return qtrad_ld_quiz_email( $params, $quiz, 'user_mail_html' );
+}
+
+function qtrad_ld_quiz_email_admin( $params, $quiz = null ) {
+	return qtrad_ld_quiz_email( $params, $quiz, 'admin_mail_html' );
+}
+
+function qtrad_ld_quiz_email( $params, $quiz = null, $html_setting = '' ) {
+	if ( ! is_array( $params ) ) {
+		return $params;
+	}
+	$names = qtrad_ld_quiz_email_names( $quiz );
+	if ( ! $names ) {
+		return $params;
+	}
+	$lang = qtrad_mail_recipient_language( isset( $params['email'] ) ? $params['email'] : '' );
+	if ( '' === $lang ) {
+		$lang = qtrad_translates_values() ? qtrad_current_language() : qtrad_default_language();
+	}
+	$html = true;
+	if ( '' !== $html_setting && class_exists( 'LearnDash_Settings_Section' ) ) {
+		$settings = LearnDash_Settings_Section::get_section_settings_all( 'LearnDash_Settings_Quizzes_Email' );
+		$html     = isset( $settings[ $html_setting ] ) && 'yes' === $settings[ $html_setting ];
+	}
+	$map = array();
+	foreach ( $names as $name ) {
+		$text         = qtrad_use_language( $name, $lang, false, false, false );
+		$map[ $name ] = $text;
+		// Formatted as LearnDash formats the message it is in.
+		$map[ qtrad_ld_quiz_email_placeholder( $name ) ] = $html ? $text : esc_html( wp_strip_all_tags( wptexturize( $text ) ) );
+	}
+	foreach ( array( 'subject', 'msg' ) as $key ) {
+		if ( isset( $params[ $key ] ) && is_string( $params[ $key ] ) ) {
+			// strtr() tries the longest name first, so a name that contains another is replaced whole.
+			$params[ $key ] = strtr( $params[ $key ], $map );
+		}
+	}
+	return $params;
 }
 
 /** Settings that students see as labels: custom labels and the registration form. */

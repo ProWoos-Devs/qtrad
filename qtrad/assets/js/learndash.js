@@ -16,7 +16,8 @@
 		return index < 0 ? null : entries[index];
 	}
 	function write(entry) {
-		entry.store.value = codec.join(entry.texts, entry.format, langs, !!cfg.forceMarkers);
+		var value = codec.join(entry.texts, entry.format, langs, !!cfg.forceMarkers);
+		if (entry.setStored) { entry.setStored(value); } else { entry.store.value = value; }
 	}
 	function describe(node) {
 		node.lang = active;
@@ -71,9 +72,43 @@
 		field.tabIndex = -1;
 		field.parentNode.insertBefore(proxy, field.nextSibling);
 		proxy.addEventListener('input', function () { entry.texts[active] = proxy.value; write(entry); });
+		watchStore(entry);
 		bound.push(field);
 		entries.push(entry);
 		present(entry);
+	}
+
+	/*
+	 * LearnDash's "add media" appends the image, audio or video to the original box, which holds every language.
+	 * What it appends goes to the language being edited; a whole new value is read again for every language.
+	 */
+	function watchStore(entry) {
+		var field = entry.store, native = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value');
+		if (!native || !native.get || !native.set) { return; }
+		var own = false;
+		entry.setStored = function (value) {
+			own = true;
+			try { field.value = value; } finally { own = false; }
+		};
+		Object.defineProperty(field, 'value', {
+			configurable: true,
+			get: function () { return native.get.call(field); },
+			set: function (value) {
+				value = value === null || value === undefined ? '' : String(value);
+				if (own) { native.set.call(field, value); return; }
+				var before = native.get.call(field);
+				if (value === before) { return; }
+				var added = value.indexOf(before) === 0 ? value.slice(before.length) : null;
+				if (added !== null && !codec.detect(added)) {
+					entry.texts[active] = (entry.texts[active] || '') + added;
+				} else {
+					entry.texts = codec.split(value, langs, false);
+					entry.format = codec.detect(value) || entry.format;
+				}
+				write(entry);
+				present(entry);
+			}
+		});
 	}
 
 	/* Rich text fields: the editor shows one language, a hidden field posts the value with every language. */

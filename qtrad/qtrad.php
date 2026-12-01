@@ -32,6 +32,7 @@ define( 'QTRAD_URL_QUERY', 1 );
 define( 'QTRAD_URL_PATH', 2 );
 define( 'QTRAD_URL_DOMAIN', 3 );
 define( 'QTRAD_URL_DOMAINS', 4 );
+define( 'QTRAD_PAGE_LANGUAGE_ARG', 'qtrad_page_lang' );
 
 
 require_once QTRAD_DIR . 'includes/config.php';
@@ -121,6 +122,20 @@ function qtrad_refresh_admin_language() {
 function qtrad_enqueue_front() {
 	wp_enqueue_script( 'qtrad-switcher', plugins_url( 'assets/js/switcher.js', QTRAD_FILE ), array(), QTRAD_VERSION, true );
 	wp_enqueue_style( 'qtrad-front', plugins_url( 'assets/css/front.css', QTRAD_FILE ), array(), QTRAD_VERSION );
+	/** This filter is documented in includes/runtime.php */
+	if ( array() !== (array) apply_filters( 'qtrad_front_ajax_actions', array() ) ) {
+		// In the head, before the scripts that send these requests.
+		wp_enqueue_script( 'qtrad-front-ajax', plugins_url( 'assets/js/front-ajax.js', QTRAD_FILE ), array(), QTRAD_VERSION, false );
+		wp_localize_script(
+			'qtrad-front-ajax',
+			'qtradFrontAjax',
+			array(
+				'url'      => admin_url( 'admin-ajax.php' ),
+				'param'    => QTRAD_PAGE_LANGUAGE_ARG,
+				'language' => qtrad_current_language(),
+			)
+		);
+	}
 }
 
 /** Shown on the dashboard and the plugins screen, where the other plugin can be deactivated. */

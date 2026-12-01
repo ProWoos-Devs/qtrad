@@ -25,7 +25,7 @@ def command(args, *, check=True):
         raise RuntimeError(f'{args[0:3]} exited {result.returncode}:\n{result.stdout}\n{result.stderr}')
     return result
 
-def run_learndash(cell, site, php, wp_version):
+def run_learndash(cell, site, php, wp_version, browser=False):
     """LearnDash is commercial: only a local copy named by QTRAD_LEARNDASH_ZIP is used, never committed or
     downloaded, and its results go to tests/results/learndash/, apart from the matrix results CI records."""
     archive = os.environ.get('QTRAD_LEARNDASH_ZIP')
@@ -56,6 +56,11 @@ def run_learndash(cell, site, php, wp_version):
     (output / 'learndash-http.stderr.log').write_text(result.stderr)
     if (site / 'debug.log').exists(): shutil.copy(site / 'debug.log', output / 'wp-debug.log')
     if result.returncode: raise RuntimeError('LearnDash HTTP checks failed')
+    if browser:
+        result = command(['node', str(ROOT / 'tests/learndash-browser.cjs'), str(output / 'learndash.json')], check=False)
+        (output / 'learndash-browser.json').write_text(result.stdout)
+        (output / 'learndash-browser.stderr.log').write_text(result.stderr)
+        if result.returncode: raise RuntimeError('LearnDash browser checks failed')
     shutil.rmtree(site / 'wp-content/plugins/sfwd-lms', ignore_errors=True)
 
 def run_cell(cell, browser=False):
@@ -202,7 +207,7 @@ $table_prefix = 'qtrad_'; if (!defined('ABSPATH')) define('ABSPATH', __DIR__ . '
             (output / 'woocommerce-http.stderr.log').write_text(result.stderr)
             if result.returncode: raise RuntimeError('WooCommerce HTTP checks failed')
             report['suites']['woocommerce-http'] = json.loads(result.stdout)
-            run_learndash(cell, site, php, wp_version)
+            run_learndash(cell, site, php, wp_version, browser)
             command(php + ['tests/matrix/select-seo.php', '/site', 'core'])
         if browser and cell.get('browser'):
             # SEO fixtures deliberately change site options; recreate browser context.

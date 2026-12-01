@@ -747,6 +747,15 @@ function qtrad_front_ajax_language() {
 	if ( '' === $action || ! in_array( $action, $actions, true ) ) {
 		return;
 	}
+	// The visitor's page names its language in the address (assets/js/front-ajax.js); that wins over referrer and cookie.
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only routing; the handler checks its own nonce.
+	$page_lang = isset( $_GET[ QTRAD_PAGE_LANGUAGE_ARG ] ) && is_string( $_GET[ QTRAD_PAGE_LANGUAGE_ARG ] ) ? strtolower( sanitize_key( wp_unslash( $_GET[ QTRAD_PAGE_LANGUAGE_ARG ] ) ) ) : '';
+	if ( qtrad_is_enabled( $page_lang ) ) {
+		$GLOBALS['qtrad_front_ajax']         = true;
+		$GLOBALS['qtrad_translates_values'] = true;
+		qtrad_set_language( $page_lang );
+		return;
+	}
 	$referer = wp_get_raw_referer();
 	/**
 	 * Visitor AJAX actions that wp-admin sends as well; they count as visitor

@@ -126,6 +126,14 @@ ld_check('questions are stored with all languages', true, ld_markers((string) $s
 $student = username_exists('qtrad_ld_student') ?: wp_create_user('qtrad_ld_student', 'qtrad-ld-student-only', 'student@example.invalid');
 wp_set_password('qtrad-ld-student-only', $student);
 ld_update_course_access($student, $course);
+// An editor for the browser checks of the question screen, and an image for its "add media" button.
+$editor = username_exists('qtrad_ld_editor') ?: wp_create_user('qtrad_ld_editor', 'qtrad-ld-editor-only', 'editor@example.invalid');
+wp_set_password('qtrad-ld-editor-only', $editor);
+(new WP_User($editor))->set_role('administrator');
+$upload = wp_upload_bits('qtrad-ld-media.png', null, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='));
+$media = empty($upload['error']) ? wp_insert_attachment(array('post_mime_type' => 'image/png', 'post_title' => 'qTrad media', 'post_status' => 'inherit'), $upload['file']) : 0;
+if ($media) { update_post_meta($media, '_qtrad_ld_fixture', 1); }
+ld_check('media library has an image for the answer media button', true, (bool) $media);
 wp_set_current_user($student);
 
 $expected = array(
@@ -419,6 +427,32 @@ ld_lang('de');
 $GLOBALS['ld_mails'] = array();
 wp_mail('student@example.invalid', '[:en]Results[:de]Ergebnisse[:es]Resultados[:]', '[:en]Your quiz[:de]Dein Quiz[:es]Tu prueba[:]');
 ld_check('email to a student goes out in their language', array('Resultados', 'Tu prueba'), isset($GLOBALS['ld_mails'][0]) ? array($GLOBALS['ld_mails'][0]['subject'], $GLOBALS['ld_mails'][0]['message']) : null);
+// LearnDash's quiz email puts the stored quiz and category names into a template with markers of its own.
+$email_quiz = $quiz_mapper->fetch($pro_quiz);
+$email_quiz->setUserEmailNotification(true);
+$email_quiz->setEmailNotification(WpProQuiz_Model_Quiz::QUIZ_EMAIL_NOTE_NONE);
+$email_categories = (new WpProQuiz_Model_CategoryMapper())->fetchByQuiz($email_quiz);
+$email_note = new ReflectionMethod('WpProQuiz_Controller_Quiz', 'emailNote');
+$email_note->setAccessible(true);
+$email_cases = array(
+    'HTML' => array('yes', '[:en]Done: $quizname[:de]Fertig: $quizname[:es]Terminado: $quizname[:]', '[:en]You completed "$quizname" ($categories).[:de]Du hast "$quizname" abgeschlossen ($categories).[:es]Has completado "$quizname" ($categories).[:]'),
+    'plain text' => array('no', '[:en]Done: $quizname[:de]Fertig: $quizname[:es]Terminado: $quizname[:]', '[:en]You completed "$quizname".[:de]Du hast "$quizname" abgeschlossen.[:es]Has completado "$quizname".[:]'),
+    'plain text with comment markers' => array('no', '<!--:en-->Done: $quizname<!--:--><!--:de-->Fertig: $quizname<!--:--><!--:es-->Terminado: $quizname<!--:-->', '<!--:en-->You completed $quizname.<!--:--><!--:de-->Du hast $quizname abgeschlossen.<!--:--><!--:es-->Has completado $quizname.<!--:-->'),
+);
+foreach ($email_cases as $label => $email_case) {
+    LearnDash_Settings_Section::set_section_setting('LearnDash_Settings_Quizzes_Email', 'user_mail_html', $email_case[0]);
+    LearnDash_Settings_Section::set_section_setting('LearnDash_Settings_Quizzes_Email', 'user_mail_subject', $email_case[1]);
+    LearnDash_Settings_Section::set_section_setting('LearnDash_Settings_Quizzes_Email', 'user_mail_message', $email_case[2]);
+    $GLOBALS['ld_mails'] = array();
+    $email_note->invoke(new WpProQuiz_Controller_Quiz(), $email_quiz, array('result' => 100, 'points' => 3, 'cats' => array($category->getCategoryId() => 100)), $email_categories);
+    $mail = isset($GLOBALS['ld_mails'][0]) ? $GLOBALS['ld_mails'][0] : array('subject' => '', 'message' => '');
+    $body = html_entity_decode(wp_strip_all_tags($mail['message']), ENT_QUOTES, 'UTF-8');
+    ld_check("quiz email ($label) names the quiz once, in the student's language", array('Terminado: Prueba del cielo', 1, false, false, true),
+        array($mail['subject'], substr_count($body, 'Prueba del cielo'), false !== strpos($body . $mail['subject'], 'Sky quiz') || false !== strpos($body . $mail['subject'], 'Himmelsquiz'), ld_markers($mail['message']) || false !== strpos($mail['message'], 'qtradldname'), false !== strpos($body, 'Has completado')));
+    if ('HTML' === $label) {
+        ld_check('quiz email category names in the student\'s language', array(true, false), array(false !== strpos($body, 'Tiempo'), false !== strpos($body, 'Wetter') || false !== strpos($body, 'Weather')));
+    }
+}
 ld_check('quiz email settings keep their markers when read', true, qtrad_option_is_raw('learndash_settings_quizzes_email') && qtrad_option_is_raw('learndash_settings_emails_course_purchase_success') && !qtrad_option_is_raw('learndash_settings_custom_labels'));
 
 // With every custom field translated, section headings still fall back one by one.
@@ -445,6 +479,6 @@ $failed = array_values(array_filter($cases, function ($case) { return !$case['pa
 // Paths below the home address, without a language.
 $relative = function ($url) { return qtrad_strip_path_language(qtrad_relative_path((string) wp_parse_url($url, PHP_URL_PATH))); };
 ld_lang('en');
-$fixtures = array('quiz' => $quiz, 'pro_quiz' => $pro_quiz, 'course' => $course, 'quiz_path' => $relative(get_permalink($quiz)), 'course_path' => $relative(get_permalink($course)), 'student' => 'qtrad_ld_student', 'password' => 'qtrad-ld-student-only', 'questions' => array_map(function ($q) { return $q['pro']; }, $questions), 'certificates' => $certificates, 'profile_path' => $relative(get_permalink($profile)));
+$fixtures = array('quiz' => $quiz, 'pro_quiz' => $pro_quiz, 'course' => $course, 'quiz_path' => $relative(get_permalink($quiz)), 'course_path' => $relative(get_permalink($course)), 'student' => 'qtrad_ld_student', 'password' => 'qtrad-ld-student-only', 'questions' => array_map(function ($q) { return $q['pro']; }, $questions), 'certificates' => $certificates, 'profile_path' => $relative(get_permalink($profile)), 'editor' => 'qtrad_ld_editor', 'editor_password' => 'qtrad-ld-editor-only', 'question_posts' => array_map(function ($q) { return $q['post']; }, $questions));
 echo wp_json_encode(array('passed' => !$failed, 'total' => count($cases), 'failed' => $failed, 'learndash' => LEARNDASH_VERSION, 'fixtures' => $fixtures, 'cases' => $cases), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) . "\n";
 exit($failed ? 1 : 0);

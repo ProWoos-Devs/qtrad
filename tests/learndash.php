@@ -193,6 +193,13 @@ $free_c = isset($wrong[$questions['free_answer']['pro']]['e']['c']) ? (array) $w
 ld_check('free text shows the Spanish correct answers', array('azul', 'celeste'), array_values(array_map('strval', $free_c)));
 ld_check('grading left the stored questions unchanged', $stored_before, ld_raw_rows(array_values($question_ids)));
 
+// A student's statistics: LearnDash hands each question's stored texts and answers to learndash_question_statistics_data.
+ld_lang('de');
+$stored_single = (new WpProQuiz_Model_QuestionMapper())->fetch($questions['single']['pro']);
+$statistics = apply_filters('learndash_question_statistics_data', array('questionName' => $stored_single->getQuestion(), 'questionCorrectMsg' => $stored_single->getCorrectMsg(), 'questionIncorrectMsg' => $stored_single->getIncorrectMsg(), 'questionAnswerData' => $stored_single->getAnswerData()), $quiz_model, array());
+ld_check('statistics in German', array('F-single auf Deutsch', 'Richtig single', 'Falsch single', array('Rot', 'Blau', 'Grün')), array($statistics['questionName'], $statistics['questionCorrectMsg'], $statistics['questionIncorrectMsg'], array_map(function ($a) { return $a->getAnswer(); }, $statistics['questionAnswerData'])));
+ld_check('statistics leave the stored answers untouched', '[:en]Red[:de]Rot[:es]Rojo[:]', $stored_single->getAnswerData()[0]->getAnswer());
+
 // Course pieces outside the quiz.
 ld_lang('de');
 ld_check('section headings in German', 'Grundlagen', json_decode(get_post_meta($course, 'course_sections', true), true)[0]['post_title']);
@@ -233,7 +240,7 @@ foreach (array('v1' => '[:en]' . $cert_text['en'] . '[:de]' . $cert_text['de'] .
     ld_check("student completed the $engine certificate course", true, '' !== $link);
     $certificates[$engine] = array('course' => $cert_course, 'course_path' => qtrad_strip_path_language(qtrad_relative_path((string) wp_parse_url(get_permalink($cert_course), PHP_URL_PATH))), 'title' => array('en' => 'Stars ' . $engine, 'de' => 'Sterne ' . $engine, 'es' => 'Estrellas ' . $engine), 'path' => qtrad_strip_path_language(qtrad_relative_path((string) wp_parse_url($link, PHP_URL_PATH))) . ((string) wp_parse_url($link, PHP_URL_QUERY) !== '' ? '?' . wp_parse_url($link, PHP_URL_QUERY) : ''));
 }
-require_once QTRAD_DIR . 'includes/learndash-block-parser.php';
+require_once QTRAD_DIR . 'includes/class-qtrad-learndash-block-parser.php';
 $parser = new Qtrad_LearnDash_Block_Parser();
 ld_lang('de');
 $parsed = $parser->parse('[:en]' . $blocks($cert_text['en']) . '[:de]' . $blocks($cert_text['de']) . '[:]');

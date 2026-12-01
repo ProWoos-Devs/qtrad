@@ -2,7 +2,7 @@
 // Enable exactly one real SEO plugin on the disposable matrix fixture.
 $root = isset($argv[1]) ? $argv[1] : '';
 $owner = isset($argv[2]) ? $argv[2] : '';
-if (!is_file($root . '/.qtrad-disposable') || !in_array($owner,array('core','yoast','rankmath','acf','woocommerce'),true)) { exit(2); }
+if (!is_file($root . '/.qtrad-disposable') || !in_array($owner,array('core','yoast','rankmath','acf','woocommerce','learndash'),true)) { exit(2); }
 define('WP_CLI',false);
 $_SERVER['HTTP_HOST']='127.0.0.1:8931'; $_SERVER['REQUEST_URI']='/';
 require $root.'/wp-load.php';
@@ -21,6 +21,11 @@ if ($owner === 'yoast') {
     $result=activate_plugin('woocommerce/woocommerce.php','',false,false);
     if (is_wp_error($result)) { fwrite(STDERR,$result->get_error_message()); exit(1); }
     if (class_exists('WC_Install')) { WC_Install::install(); }
+} elseif ($owner === 'learndash') {
+    // A local copy only; see run_learndash() in tests/matrix/run.py.
+    $result=activate_plugin('sfwd-lms/sfwd_lms.php','',false,false);
+    if (is_wp_error($result)) { fwrite(STDERR,$result->get_error_message()); exit(1); }
+    update_option('permalink_structure','/%postname%/');
 } elseif ($owner === 'acf') {
     $result=activate_plugin('advanced-custom-fields/acf.php','',false,false);
     if (is_wp_error($result)) { fwrite(STDERR,$result->get_error_message()); exit(1); }

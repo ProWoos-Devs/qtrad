@@ -75,6 +75,16 @@ The minimum/current cells additionally convert their disposable installation to 
 
 Results go to `tests/results/matrix/<cell>/`. Reports include source/test SHA-256 maps and execution times; HTML/XML URL inventories, bootstrap diagnostics and logs support investigation. Third-party legacy core/plugin deprecations may appear in debug logs; no such libraries are shipped with qTrad. `.github/workflows/compatibility.yml` also runs the JavaScript codec/editor tests and flag-provenance gate, collects results, then verifies the full matrix before allowing a release check to pass.
 
+## LearnDash (local only)
+
+LearnDash LMS is a commercial plugin, so it is never committed, packaged or downloaded, and CI does not run these suites. With a licensed copy, name its zip in `QTRAD_LEARNDASH_ZIP` and run a cell:
+
+```sh
+QTRAD_LEARNDASH_ZIP=/path/to/learndash-lms-5.3.1.zip python3 tests/matrix/run.py --cell wp71-php85-maria --browser
+```
+
+After the WooCommerce suites, the runner unpacks that copy into the disposable site (only on cells whose WordPress version it supports), runs `tests/learndash.php` (a bilingual course and a quiz with one question of each type: rendering in each language, grading through LearnDash's own code, statistics, custom labels, emails, certificates and Quiz Builder saves) and `tests/learndash-http.py` (course, quiz and profile pages, LearnDash's AJAX answer check sent from pages in each language, and the text of legacy and block-based certificate PDFs, read with `pdftotext`), then removes it again. Results go to `tests/results/learndash/<cell>/`, apart from the matrix results the package gate reads. Without the variable, nothing of this runs.
+
 ## Local release packaging
 
 ```sh

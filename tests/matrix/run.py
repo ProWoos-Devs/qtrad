@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -23,6 +24,38 @@ def command(args, *, check=True):
     if check and result.returncode:
         raise RuntimeError(f'{args[0:3]} exited {result.returncode}:\n{result.stdout}\n{result.stderr}')
     return result
+
+def run_learndash(cell, site, php, wp_version):
+    """LearnDash is commercial: only a local copy named by QTRAD_LEARNDASH_ZIP is used, never committed or
+    downloaded, and its results go to tests/results/learndash/, apart from the matrix results CI records."""
+    archive = os.environ.get('QTRAD_LEARNDASH_ZIP')
+    if not archive: return
+    output = ROOT / 'tests/results/learndash' / cell['id']
+    output.mkdir(parents=True, exist_ok=True)
+    for previous in output.iterdir():
+        if previous.is_file(): previous.unlink()
+    with zipfile.ZipFile(archive) as package:
+        header = package.read('sfwd-lms/sfwd_lms.php').decode('utf-8', 'replace')
+        needs = re.search(r'Requires at least:\s*([0-9.]+)', header)
+        version = re.search(r'Version:\s*([0-9.]+)', header)
+        if needs and wp_version < tuple(int(part) for part in needs.group(1).split('.')):
+            (output / 'skipped.txt').write_text(f"LearnDash {version.group(1) if version else '?'} needs WordPress {needs.group(1)}\n")
+            return
+        for name in package.namelist():
+            if not name.startswith('sfwd-lms/') or '..' in Path(name).parts: raise RuntimeError('Unexpected plugin archive member')
+        package.extractall(site / 'wp-content/plugins')
+    print(f"{cell['id']}: local learndash {version.group(1) if version else '?'}", flush=True)
+    command(php + ['tests/matrix/select-seo.php', '/site', 'learndash'])
+    command(php + ['tests/matrix/learndash-install.php', '/site'])
+    result = command(php + ['tests/learndash.php', '/site'], check=False)
+    (output / 'learndash.json').write_text(result.stdout)
+    (output / 'learndash.stderr.log').write_text(result.stderr)
+    if result.returncode: raise RuntimeError('LearnDash checks failed')
+    result = command(['python3', str(ROOT / 'tests/learndash-http.py'), str(output / 'learndash.json')], check=False)
+    (output / 'learndash-http.json').write_text(result.stdout)
+    (output / 'learndash-http.stderr.log').write_text(result.stderr)
+    if result.returncode: raise RuntimeError('LearnDash HTTP checks failed')
+    shutil.rmtree(site / 'wp-content/plugins/sfwd-lms', ignore_errors=True)
 
 def run_cell(cell, browser=False):
     output = ROOT / 'tests/results/matrix' / cell['id']
@@ -168,6 +201,7 @@ $table_prefix = 'qtrad_'; if (!defined('ABSPATH')) define('ABSPATH', __DIR__ . '
             (output / 'woocommerce-http.stderr.log').write_text(result.stderr)
             if result.returncode: raise RuntimeError('WooCommerce HTTP checks failed')
             report['suites']['woocommerce-http'] = json.loads(result.stdout)
+            run_learndash(cell, site, php, wp_version)
             command(php + ['tests/matrix/select-seo.php', '/site', 'core'])
         if browser and cell.get('browser'):
             # SEO fixtures deliberately change site options; recreate browser context.

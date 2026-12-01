@@ -47,7 +47,9 @@
 		var ed = editorOf(entry);
 		if (ed) {
 			entry.presenting = true;
-			try { ed.setContent(text); } finally { entry.presenting = false; }
+			// The text is stored as WordPress saves it, without paragraph tags; the visual editor needs them back.
+			var shown = ed.getParam && ed.getParam('wpautop') && window.wp && window.wp.editor && window.wp.editor.autop ? window.wp.editor.autop(text) : text;
+			try { ed.setContent(shown); } finally { entry.presenting = false; }
 			if (ed.getBody()) { ed.getBody().setAttribute('lang', active); }
 		}
 	}
@@ -145,7 +147,14 @@
 		entries.forEach(present);
 		builderNote();
 	});
-	document.addEventListener('submit', function () { entries.forEach(capture); }, true);
+	document.addEventListener('submit', function () {
+		entries.forEach(capture);
+		// LearnDash empties the incorrect message of an essay question, which shows only the correct one.
+		var type = document.querySelector('input[name="answerType"]:checked');
+		if (type && type.value === 'essay') {
+			entries.forEach(function (entry) { if (entry.id === 'incorrectMsg') { entry.store.value = ''; } });
+		}
+	}, true);
 
 	function boot() {
 		scan(document);

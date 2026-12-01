@@ -19,6 +19,8 @@ function qtrad_register_learndash_admin_hooks() {
 	add_filter( 'rest_request_before_callbacks', 'qtrad_ld_rest_question_merge', 20, 3 );
 	add_filter( 'rest_request_after_callbacks', 'qtrad_ld_rest_question_response', 5, 3 );
 	add_action( 'admin_init', 'qtrad_ld_builder_title_language' );
+	// Before LearnDash, at priority 50, copies the posted title and text into its question table.
+	add_action( 'save_post', 'qtrad_ld_question_post_fields', 20, 2 );
 	add_filter( 'qtrad_admin_field_rules', 'qtrad_ld_admin_field_rules', 10, 2 );
 	if ( is_admin() && ! wp_doing_ajax() ) {
 		add_action( 'admin_enqueue_scripts', 'qtrad_ld_admin_enqueue', 20 );
@@ -69,6 +71,11 @@ function qtrad_ld_builder_data( $data ) {
 			if ( isset( $question['answers'] ) && is_array( $question['answers'] ) ) {
 				foreach ( $question['answers'] as $type => $answers ) {
 					foreach ( (array) $answers as $position => $answer ) {
+						if ( ! is_array( $answer ) ) {
+							continue;
+						}
+						// The builder keeps this key with the answer and sends it back with every save.
+						$question['answers'][ $type ][ $position ]['qtradKey'] = qtrad_ld_answer_key( isset( $answer['answer'] ) ? $answer['answer'] : '', isset( $answer['sortString'] ) ? $answer['sortString'] : '', $lang );
 						foreach ( array( 'answer', 'sortString' ) as $key ) {
 							if ( isset( $answer[ $key ] ) ) {
 								$question['answers'][ $type ][ $position ][ $key ] = qtrad_ld_edit_text( $answer[ $key ], $lang );
@@ -90,7 +97,11 @@ function qtrad_ld_question_route_id( $request ) {
 		return 0;
 	}
 	$pattern = '#^/' . preg_quote( LEARNDASH_REST_API_NAMESPACE, '#' ) . '/v1/sfwd-questions/(\d+)$#';
-	return preg_match( $pattern, $request->get_route(), $match ) ? (int) $match[1] : 0;
+	if ( ! preg_match( $pattern, $request->get_route() ) ) {
+		return 0;
+	}
+	// LearnDash saves the question its id parameter names.
+	return absint( $request->get_param( 'id' ) );
 }
 
 function qtrad_ld_request_language( $request ) {
@@ -108,10 +119,14 @@ function qtrad_ld_stored_question( $post_id ) {
 	return $question instanceof WpProQuiz_Model_Question && $question->getId() ? $question : null;
 }
 
-/** A Quiz Builder save carries one language; it is merged into the stored texts. */
+/**
+ * A Quiz Builder save carries one language; it is merged into the stored
+ * texts. The question's title and text are those of its post, which LearnDash
+ * shows and which the post editor keeps complete.
+ */
 function qtrad_ld_rest_question_merge( $response, $handler, $request ) {
 	$id = qtrad_ld_question_route_id( $request );
-	if ( ! $id || ! in_array( $request->get_method(), array( 'POST', 'PUT', 'PATCH' ), true ) || qtrad_setting( 'editor_mode', 'lsb' ) === 'raw' ) {
+	if ( is_wp_error( $response ) || ! $id || ! in_array( $request->get_method(), array( 'POST', 'PUT', 'PATCH' ), true ) || qtrad_setting( 'editor_mode', 'lsb' ) === 'raw' ) {
 		return $response;
 	}
 	$stored = qtrad_ld_stored_question( $id );
@@ -120,8 +135,8 @@ function qtrad_ld_rest_question_merge( $response, $handler, $request ) {
 	}
 	$lang = qtrad_ld_request_language( $request );
 	$map  = array(
-		'_title'        => $stored->getTitle(),
-		'_question'     => $stored->getQuestion(),
+		'_title'        => get_post_field( 'post_title', $id, 'raw' ),
+		'_question'     => get_post_field( 'post_content', $id, 'raw' ),
 		'_correctMsg'   => $stored->getCorrectMsg(),
 		'_incorrectMsg' => $stored->getIncorrectMsg(),
 		'_tipMsg'       => $stored->getTipMsg(),
@@ -143,10 +158,26 @@ function qtrad_ld_rest_question_merge( $response, $handler, $request ) {
 }
 
 /**
+ * Identifies a stored answer during one editing session: the builder edits
+ * one language, so the answer's texts in the other languages do not change.
+ */
+function qtrad_ld_answer_key( $answer, $sort, $lang ) {
+	$parts = array();
+	foreach ( array( $answer, $sort ) as $text ) {
+		$texts = qtrad_split( (string) $text, null, false );
+		unset( $texts[ $lang ] );
+		ksort( $texts );
+		$parts[] = $texts;
+	}
+	return md5( (string) wp_json_encode( $parts ) );
+}
+
+/**
  * The builder sends every answer of a question after each change: an edit, a
- * new answer, a deletion or a move. Each one is matched with its stored answer
- * by its text in the editing language; an edited text pairs with the stored
- * answer left over. The other languages stay with the right answer.
+ * new answer, a deletion or a move. Each one is paired with its stored answer,
+ * first by the key it was loaded with, then by its text in the editing
+ * language at the same position or elsewhere; an edited text pairs with the
+ * stored answer left over. The other languages stay with the right answer.
  */
 function qtrad_ld_merge_answers( $incoming, $stored, $lang ) {
 	$stored = is_array( $stored ) ? array_values( $stored ) : array();
@@ -155,36 +186,62 @@ function qtrad_ld_merge_answers( $incoming, $stored, $lang ) {
 		$texts[ $index ] = $answer instanceof WpProQuiz_Model_AnswerTypes
 			? array( 'answer' => (string) $answer->getAnswer(), 'sort' => (string) $answer->getSortString() )
 			: array( 'answer' => '', 'sort' => '' );
+		$texts[ $index ]['key']  = qtrad_ld_answer_key( $texts[ $index ]['answer'], $texts[ $index ]['sort'], $lang );
+		$texts[ $index ]['shown'] = array( qtrad_ld_edit_text( $texts[ $index ]['answer'], $lang ), qtrad_ld_edit_text( $texts[ $index ]['sort'], $lang ) );
 	}
-	$keys  = array_keys( $incoming );
+	$counts = array_count_values( array_column( $texts, 'key' ) );
+	$items  = array();
+	foreach ( array_keys( $incoming ) as $position => $key ) {
+		if ( is_array( $incoming[ $key ] ) ) {
+			$items[ $position ] = array(
+				'key'   => $key,
+				'id'    => isset( $incoming[ $key ]['_qtradKey'] ) && is_string( $incoming[ $key ]['_qtradKey'] ) ? $incoming[ $key ]['_qtradKey'] : '',
+				'shown' => array( isset( $incoming[ $key ]['_answer'] ) ? (string) $incoming[ $key ]['_answer'] : '', isset( $incoming[ $key ]['_sortString'] ) ? (string) $incoming[ $key ]['_sortString'] : '' ),
+			);
+		}
+	}
 	$match = array();
 	$used  = array();
-	foreach ( $keys as $position => $key ) {
-		$item = $incoming[ $key ];
-		if ( ! is_array( $item ) ) {
+	$pair  = function ( $position, $index ) use ( &$match, &$used ) {
+		$match[ $position ] = $index;
+		$used[ $index ]     = true;
+	};
+	// A key two stored answers share does not tell them apart.
+	foreach ( $items as $position => $item ) {
+		foreach ( $texts as $index => $text ) {
+			if ( '' !== $item['id'] && ! isset( $used[ $index ] ) && $text['key'] === $item['id'] && 1 === $counts[ $text['key'] ] ) {
+				$pair( $position, $index );
+				break;
+			}
+		}
+	}
+	foreach ( $items as $position => $item ) {
+		if ( ! isset( $match[ $position ] ) && isset( $texts[ $position ] ) && ! isset( $used[ $position ] ) && $texts[ $position ]['shown'] === $item['shown'] ) {
+			$pair( $position, $position );
+		}
+	}
+	foreach ( $items as $position => $item ) {
+		if ( isset( $match[ $position ] ) ) {
 			continue;
 		}
 		foreach ( $texts as $index => $text ) {
-			if ( ! isset( $used[ $index ] ) && qtrad_ld_edit_text( $text['answer'], $lang ) === ( isset( $item['_answer'] ) ? (string) $item['_answer'] : '' )
-				&& qtrad_ld_edit_text( $text['sort'], $lang ) === ( isset( $item['_sortString'] ) ? (string) $item['_sortString'] : '' ) ) {
-				$match[ $position ] = $index;
-				$used[ $index ]     = true;
+			if ( ! isset( $used[ $index ] ) && $text['shown'] === $item['shown'] ) {
+				$pair( $position, $index );
 				break;
 			}
 		}
 	}
 	// The builder sends one change at a time, so what is left is an edited answer and its stored one.
 	$unused = array_values( array_diff( array_keys( $texts ), array_keys( $used ) ) );
-	foreach ( $keys as $position => $key ) {
-		if ( ! isset( $match[ $position ] ) && is_array( $incoming[ $key ] ) && $unused ) {
-			$match[ $position ] = array_shift( $unused );
+	foreach ( $items as $position => $item ) {
+		if ( ! isset( $match[ $position ] ) && $unused ) {
+			$pair( $position, array_shift( $unused ) );
 		}
 	}
-	foreach ( $keys as $position => $key ) {
-		if ( ! is_array( $incoming[ $key ] ) ) {
-			continue;
-		}
+	foreach ( $items as $position => $item ) {
+		$key      = $item['key'];
 		$previous = isset( $match[ $position ] ) ? $texts[ $match[ $position ] ] : array( 'answer' => '', 'sort' => '' );
+		unset( $incoming[ $key ]['_qtradKey'] );
 		foreach ( array( '_answer' => 'answer', '_sortString' => 'sort' ) as $param => $field ) {
 			if ( isset( $incoming[ $key ][ $param ] ) && is_string( $incoming[ $key ][ $param ] ) ) {
 				$incoming[ $key ][ $param ] = qtrad_merge_field( $incoming[ $key ][ $param ], $previous[ $field ], $lang );
@@ -220,6 +277,21 @@ function qtrad_ld_rest_question_response( $response, $handler, $request ) {
 	}
 	$response->set_data( $data );
 	return $response;
+}
+
+/**
+ * The question screen posts the title and text of the language being edited;
+ * qTrad merges them into the post, and LearnDash copies what was posted into
+ * its question table. LearnDash gets the complete post values instead.
+ */
+function qtrad_ld_question_post_fields( $post_id, $post ) {
+	// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Core checked the nonce before save_post; this only replaces posted text with the saved post's own.
+	if ( ! $post instanceof WP_Post || 'sfwd-question' !== $post->post_type || ! isset( $_POST['post_ID'] ) || absint( $_POST['post_ID'] ) !== (int) $post_id ) {
+		return;
+	}
+	$_POST['post_title']   = wp_slash( $post->post_title );
+	$_POST['post_content'] = wp_slash( $post->post_content );
+	$_POST['content']      = wp_slash( $post->post_content );
 }
 
 /** A step renamed in a builder keeps its other languages. */
@@ -271,7 +343,7 @@ function qtrad_ld_admin_labels() {
 /** Answers, messages, hints and result texts follow the editor's language switcher. */
 function qtrad_ld_admin_enqueue() {
 	$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
-	if ( ! $screen || 'post' !== $screen->base || ! in_array( $screen->post_type, array( 'sfwd-question', 'sfwd-quiz' ), true ) || ! wp_script_is( 'qtrad-editor', 'enqueued' ) ) {
+	if ( qtrad_setting( 'editor_mode', 'lsb' ) === 'raw' || ! $screen || 'post' !== $screen->base || ! in_array( $screen->post_type, array( 'sfwd-question', 'sfwd-quiz' ), true ) || ! wp_script_is( 'qtrad-editor', 'enqueued' ) ) {
 		return;
 	}
 	wp_enqueue_script( 'qtrad-learndash', plugins_url( 'assets/js/learndash.js', QTRAD_FILE ), array( 'qtrad-codec', 'qtrad-editor' ), QTRAD_VERSION, true );
@@ -311,5 +383,5 @@ function qtrad_ld_legacy_quiz_notice() {
 	if ( $builder && $upgraded ) {
 		return;
 	}
-	echo '<div class="notice notice-warning"><p>' . esc_html__( 'qTrad shows quiz questions and answers in the visitor\'s language only when the LearnDash Quiz Builder is enabled and LearnDash\'s question data upgrade has run (LearnDash LMS > Settings > Advanced > Data Upgrades). Until then, quizzes show every language.', 'qtrad' ) . '</p></div>';
+	echo '<div class="notice notice-warning is-dismissible"><p>' . esc_html__( 'qTrad shows quiz questions and answers in the visitor\'s language only when the LearnDash Quiz Builder is enabled and LearnDash\'s question data upgrade has run (LearnDash LMS > Settings > Advanced > Data Upgrades). Until then, quizzes show every language.', 'qtrad' ) . '</p></div>';
 }

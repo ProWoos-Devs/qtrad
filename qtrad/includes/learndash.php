@@ -33,20 +33,23 @@ function qtrad_register_learndash_ajax() {
  */
 function qtrad_ld_split_rest_route() {
 	// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Routing only; the REST API authenticates the request.
-	if ( ! isset( $_GET['qtrad_language'], $_GET['rest_route'] ) || ! is_string( $_GET['rest_route'] ) || false === strpos( $_GET['rest_route'], '?' ) ) {
+	$route = isset( $_GET['qtrad_language'], $_GET['rest_route'] ) && is_string( $_GET['rest_route'] ) ? sanitize_text_field( wp_unslash( $_GET['rest_route'] ) ) : '';
+	// phpcs:enable
+	if ( false === strpos( $route, '?' ) ) {
 		return;
 	}
-	list( $route, $query ) = explode( '?', $_GET['rest_route'], 2 ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- WordPress reads rest_route the same way.
+	list( $route, $query ) = explode( '?', $route, 2 );
 	$_GET['rest_route']     = $route;
 	$_REQUEST['rest_route'] = $route;
 	parse_str( $query, $args );
 	foreach ( $args as $key => $value ) {
-		if ( ! isset( $_GET[ $key ] ) ) {
-			$_GET[ $key ]     = $value;
-			$_REQUEST[ $key ] = $value;
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- As above.
+		if ( is_string( $key ) && is_string( $value ) && ! array_key_exists( $key, $_GET ) ) {
+			$clean            = sanitize_text_field( $value );
+			$_GET[ $key ]     = $clean;
+			$_REQUEST[ $key ] = $clean;
 		}
 	}
-	// phpcs:enable
 }
 
 /** LearnDash AJAX actions that render for a student: quizzes, statistics, pagers, course grid and essays. */

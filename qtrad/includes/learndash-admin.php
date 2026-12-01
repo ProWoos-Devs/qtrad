@@ -307,10 +307,10 @@ function qtrad_ld_builder_title_language() {
 	if ( ! wp_doing_ajax() || 'learndash_builder_selector_step_title' !== $action || qtrad_setting( 'editor_mode', 'lsb' ) === 'raw' ) {
 		return;
 	}
-	// phpcs:ignore WordPress.Security.NonceVerification.Missing -- As above.
-	$args = isset( $_POST['builder_query_args'] ) && is_array( $_POST['builder_query_args'] ) ? wp_unslash( $_POST['builder_query_args'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- The title is sanitized below; LearnDash sanitizes it again.
-	$post_id = isset( $args['post_id'] ) ? absint( $args['post_id'] ) : 0;
-	$title   = isset( $args['new_title'] ) && is_string( $args['new_title'] ) ? sanitize_text_field( $args['new_title'] ) : '';
+	// phpcs:disable WordPress.Security.NonceVerification.Missing -- As above.
+	$post_id = isset( $_POST['builder_query_args']['post_id'] ) && is_scalar( $_POST['builder_query_args']['post_id'] ) ? absint( wp_unslash( $_POST['builder_query_args']['post_id'] ) ) : 0;
+	$title   = isset( $_POST['builder_query_args']['new_title'] ) && is_string( $_POST['builder_query_args']['new_title'] ) ? sanitize_text_field( wp_unslash( $_POST['builder_query_args']['new_title'] ) ) : '';
+	// phpcs:enable
 	if ( ! $post_id || '' === $title || qtrad_has_lang_tags( $title ) || ! current_user_can( 'edit_post', $post_id ) ) {
 		return;
 	}

@@ -1,6 +1,6 @@
 {
     "passed": true,
-    "total": 51,
+    "total": 53,
     "failed": [],
     "learndash": "5.3.1",
     "fixtures": {
@@ -725,6 +725,18 @@
             ]
         },
         {
+            "case": "a builder rename uses the builder's language",
+            "pass": true,
+            "expected": "[:en]Question single[:de]Neue Frage[:es]Nueva pregunta[:]",
+            "actual": "[:en]Question single[:de]Neue Frage[:es]Nueva pregunta[:]"
+        },
+        {
+            "case": "a plain title renamed in German keeps its English",
+            "pass": true,
+            "expected": "<!--:en-->Capital of France<!--:--><!--:de-->Hauptstadt<!--:-->",
+            "actual": "<!--:en-->Capital of France<!--:--><!--:de-->Hauptstadt<!--:-->"
+        },
+        {
             "case": "a Spanish answer typed where the others have no Spanish stays with its answer",
             "pass": true,
             "expected": [
@@ -766,11 +778,11 @@
             "case": "LearnDash gets the saved question with every language",
             "pass": true,
             "expected": [
-                "[:en]Question single[:de]Neue Frage[:es]Pregunta single[:]",
+                "[:en]Question single[:de]Neue Frage[:es]Nueva pregunta[:]",
                 "[:en]Q-single in English[:de]F-single auf Deutsch[:es]P-single editada[:]"
             ],
             "actual": [
-                "[:en]Question single[:de]Neue Frage[:es]Pregunta single[:]",
+                "[:en]Question single[:de]Neue Frage[:es]Nueva pregunta[:]",
                 "[:en]Q-single in English[:de]F-single auf Deutsch[:es]P-single editada[:]"
             ]
         },

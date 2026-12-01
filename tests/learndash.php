@@ -1,0 +1,223 @@
+<?php
+// LearnDash checks. LearnDash is commercial: it is never committed, packaged or
+// downloaded here. The runner unpacks it from QTRAD_LEARNDASH_ZIP into a
+// disposable site; without it this suite does not run.
+if (empty($argv[1]) || !is_file($argv[1] . '/.qtrad-disposable')) { fwrite(STDERR, "Supply a disposable site.\n"); exit(2); }
+define('WP_CLI', false);
+$_SERVER['HTTP_HOST'] = getenv('QTRAD_TEST_HOST') ?: '127.0.0.1:8931';
+$_SERVER['REQUEST_URI'] = getenv('QTRAD_TEST_URI') ?: '/';
+// No mail leaves a test run; wp_mail filters still run, so the language is checked on the way.
+$GLOBALS['ld_mails'] = array();
+require $argv[1] . '/wp-load.php';
+add_filter('pre_wp_mail', function ($return, $atts) { $GLOBALS['ld_mails'][] = $atts; return true; }, PHP_INT_MAX, 2);
+if (!defined('LEARNDASH_VERSION') || !function_exists('qtrad_ld_translate_question')) { fwrite(STDERR, "LearnDash and qTrad must both be active.\n"); exit(2); }
+global $wpdb;
+$cases = array();
+function ld_check($name, $expected, $actual) {
+    global $cases; $cases[] = array('case' => $name, 'pass' => $expected === $actual, 'expected' => $expected, 'actual' => $actual);
+}
+function ld_lang($lang) { qtrad_set_language($lang); }
+function ld_markers($html) { return (bool) preg_match('/\[:[a-z]{2,3}\]|\[:\]|\{:[a-z]{2,3}\}|<!--:[a-z]{2,3}-->/i', $html); }
+function ld_table($name) { return LDLMS_DB::get_table_name($name); }
+function ld_raw_rows($ids) {
+    global $wpdb;
+    $rows = array();
+    foreach ($ids as $id) { $rows[$id] = $wpdb->get_row($wpdb->prepare('SELECT title, question, correct_msg, incorrect_msg, tip_msg, answer_data FROM ' . ld_table('quiz_question') . ' WHERE id = %d', $id), ARRAY_A); }
+    return $rows;
+}
+
+update_option('qtranslate_enabled_languages', array('en', 'de', 'es'));
+update_option('qtranslate_default_language', 'en');
+update_option('qtrad_settings', array('write_format' => 'keep', 'extra_fields' => '', 'translate_meta' => false, 'translate_options' => 'none'));
+qtrad_reset_config();
+$GLOBALS['qtrad_translates_values'] = true;
+
+// Fixture: a course with a lesson and a quiz holding one question of each type.
+foreach (get_posts(array('post_type' => array('sfwd-courses', 'sfwd-lessons', 'sfwd-quiz', 'sfwd-question', 'sfwd-essays', 'sfwd-certificates'), 'post_status' => 'any', 'numberposts' => -1, 'meta_key' => '_qtrad_ld_fixture', 'fields' => 'ids')) as $old) { wp_delete_post($old, true); }
+$admin = get_users(array('role' => 'administrator', 'number' => 1, 'fields' => 'ID'));
+wp_set_current_user((int) $admin[0]);
+$fixture = function ($type, $title, $content = '') {
+    $id = wp_insert_post(array('post_type' => $type, 'post_status' => 'publish', 'post_title' => $title, 'post_content' => $content, 'qtrad_language' => 'en'));
+    update_post_meta($id, '_qtrad_ld_fixture', 1);
+    return $id;
+};
+$course = $fixture('sfwd-courses', '[:en]Astronomy[:de]Astronomie[:es]Astronomía[:]', '[:en]Course text[:de]Kurstext[:es]Texto del curso[:]');
+learndash_update_setting($course, 'course_price_type', 'open');
+update_post_meta($course, 'course_sections', wp_json_encode(array(array('order' => 0, 'ID' => 1, 'post_title' => '[:en]Basics[:de]Grundlagen[:es]Fundamentos[:]', 'url' => '', 'edit_link' => '', 'tree' => array(), 'expanded' => false, 'type' => 'section-heading'))));
+$lesson = $fixture('sfwd-lessons', '[:en]The sky[:de]Der Himmel[:es]El cielo[:]');
+learndash_update_setting($lesson, 'course', $course);
+$quiz = $fixture('sfwd-quiz', '[:en]Sky quiz[:de]Himmelsquiz[:es]Prueba del cielo[:]');
+learndash_update_setting($quiz, 'course', $course);
+learndash_update_setting($quiz, 'lesson', $lesson);
+$quiz_model = new WpProQuiz_Model_Quiz();
+$quiz_model->setName('[:en]Sky quiz[:de]Himmelsquiz[:es]Prueba del cielo[:]');
+$quiz_model->setText('AAZZAAZZ');
+$quiz_model->setPostId($quiz);
+$quiz_model->setResultGradeEnabled(true);
+$quiz_model->setResultText(array('prozent' => array(0, 50), 'activ' => array(1, 1), 'text' => array('[:en]Keep going[:de]Weiter so[:es]Sigue así[:]', '[:en]Well done[:de]Gut gemacht[:es]Bien hecho[:]')));
+$quiz_model->setShowPoints(true);
+$quiz_mapper = new WpProQuiz_Model_QuizMapper();
+$quiz_mapper->save($quiz_model);
+$pro_quiz = (int) $quiz_model->getId();
+learndash_update_setting($quiz, 'quiz_pro', $pro_quiz);
+learndash_update_setting($quiz, 'resultGradeEnabled', true);
+update_post_meta($quiz, 'quiz_pro_id', $pro_quiz);
+$category = new WpProQuiz_Model_Category();
+$category->setCategoryName('[:en]Weather[:de]Wetter[:es]Tiempo[:]');
+(new WpProQuiz_Model_CategoryMapper())->save($category);
+
+function ld_answer($answer, $correct = false, $sort = '') {
+    $a = new WpProQuiz_Model_AnswerTypes();
+    $a->setAnswer($answer); $a->setCorrect($correct); $a->setPoints(1); $a->setSortString($sort);
+    return $a;
+}
+$question_specs = array(
+    'single' => array(array(ld_answer('[:en]Red[:de]Rot[:es]Rojo[:]'), ld_answer('[:en]Blue[:de]Blau[:es]Azul[:]', true), ld_answer('[:en]Green[:de]Grün[:es]Verde[:]'))),
+    'multiple' => array(array(ld_answer('[:en]Sun[:de]Sonne[:es]Sol[:]', true), ld_answer('[:en]Rock[:de]Stein[:es]Piedra[:]'), ld_answer('[:en]Moon[:de]Mond[:es]Luna[:]', true))),
+    'free_answer' => array(array(ld_answer("[:en]blue\nlight blue[:de]blau\nhellblau[:es]azul\nceleste[:]", true))),
+    'sort_answer' => array(array(ld_answer('[:en]Morning[:de]Morgen[:es]Mañana[:]'), ld_answer('[:en]Noon[:de]Mittag[:es]Mediodía[:]'), ld_answer('[:en]Night[:de]Nacht[:es]Noche[:]'))),
+    'matrix_sort_answer' => array(array(ld_answer('[:en]Day[:de]Tag[:es]Día[:]', false, '[:en]Sun[:de]Sonne[:es]Sol[:]'), ld_answer('[:en]Night[:de]Nacht[:es]Noche[:]', false, '[:en]Moon[:de]Mond[:es]Luna[:]'))),
+    'cloze_answer' => array(array(ld_answer('[:en]The sky is {blue}.[:de]Der Himmel ist {blau}.[:es]El cielo es {azul}.[:]'))),
+    'assessment_answer' => array(array(ld_answer('[:en]Less { [1] [2] [3] } more[:de]Weniger { [1] [2] [3] } mehr[:es]Menos { [1] [2] [3] } más[:]'))),
+    'essay' => array(array()),
+);
+$questions = array();
+$sort = 0;
+foreach ($question_specs as $type => $spec) {
+    $post = $fixture('sfwd-question', '[:en]Question ' . $type . '[:de]Frage ' . $type . '[:es]Pregunta ' . $type . '[:]', '[:en]Q-' . $type . ' in English[:de]F-' . $type . ' auf Deutsch[:es]P-' . $type . ' en español[:]');
+    $model = new WpProQuiz_Model_Question();
+    $model->setQuizId($pro_quiz);
+    $model->setSort(++$sort);
+    $model->setTitle(get_post_field('post_title', $post, 'raw'));
+    $model->setQuestion(get_post_field('post_content', $post, 'raw'));
+    $model->setAnswerType($type);
+    $model->setPoints(1);
+    $model->setCategoryId($category->getCategoryId());
+    $model->setCorrectMsg('[:en]Right ' . $type . '[:de]Richtig ' . $type . '[:es]Correcto ' . $type . '[:]');
+    $model->setIncorrectMsg('[:en]Wrong ' . $type . '[:de]Falsch ' . $type . '[:es]Incorrecto ' . $type . '[:]');
+    $model->setTipEnabled(true);
+    $model->setTipMsg('[:en]Hint ' . $type . '[:de]Tipp ' . $type . '[:es]Pista ' . $type . '[:]');
+    if ('essay' === $type) {
+        $essay = new WpProQuiz_Model_AnswerTypes(); $essay->setGraded(true); $essay->setGradedType('text'); $essay->setGradingProgression('not-graded-none');
+        $model->setAnswerData(array($essay));
+    } else {
+        $model->setAnswerData($spec[0]);
+    }
+    $saved = (new WpProQuiz_Model_QuestionMapper())->save($model);
+    update_post_meta($post, 'question_pro_id', $saved->getId());
+    update_post_meta($post, 'question_type', $type);
+    learndash_update_setting($post, 'quiz', $quiz);
+    $questions[$type] = array('post' => $post, 'pro' => (int) $saved->getId());
+}
+$question_ids = array();
+foreach ($questions as $q) { $question_ids[$q['post']] = $q['pro']; }
+update_post_meta($quiz, 'ld_quiz_questions', $question_ids);
+LDLMS_Factory_Post::quiz_questions($quiz)->set_questions($question_ids);
+$stored_before = ld_raw_rows(array_values($question_ids));
+ld_check('questions are stored with all languages', true, ld_markers((string) $stored_before[$questions['single']['pro']]['answer_data']) && ld_markers((string) $stored_before[$questions['single']['pro']]['correct_msg']));
+
+// A student enrolled in the course.
+$student = username_exists('qtrad_ld_student') ?: wp_create_user('qtrad_ld_student', 'qtrad-ld-student-only', 'student@example.invalid');
+wp_set_password('qtrad-ld-student-only', $student);
+ld_update_course_access($student, $course);
+wp_set_current_user($student);
+
+$expected = array(
+    'en' => array('Q-single in English', 'Blue', 'Sun', 'Morning', 'Day', 'Moon', 'The sky is', 'Less', 'Hint single', 'Keep going', 'Well done'),
+    'de' => array('F-single auf Deutsch', 'Blau', 'Sonne', 'Morgen', 'Tag', 'Mond', 'Der Himmel ist', 'Weniger', 'Tipp single', 'Weiter so', 'Gut gemacht'),
+    'es' => array('P-single en español', 'Azul', 'Sol', 'Mañana', 'Día', 'Luna', 'El cielo es', 'Menos', 'Pista single', 'Sigue así', 'Bien hecho'),
+);
+$rendered = array();
+foreach (array('en', 'de', 'es') as $lang) {
+    ld_lang($lang);
+    $GLOBALS['post'] = get_post($quiz); setup_postdata($GLOBALS['post']);
+    $html = do_shortcode('[ld_quiz quiz_id="' . $quiz . '" course_id="' . $course . '"]');
+    $rendered[$lang] = $html;
+    ld_check("quiz in $lang has no language marker", false, ld_markers($html));
+    $missing = array();
+    foreach ($expected[$lang] as $text) { if (false === strpos($html, $text)) { $missing[] = $text; } }
+    ld_check("quiz in $lang shows its own texts", array(), $missing);
+    $other = array();
+    foreach ($expected as $code => $texts) { if ($code !== $lang && false !== strpos($html, $texts[0])) { $other[] = $code; } }
+    ld_check("quiz in $lang shows no other language", array(), $other);
+}
+wp_reset_postdata();
+ld_check('rendering left the stored questions unchanged', $stored_before, ld_raw_rows(array_values($question_ids)));
+
+// Grading through LearnDash's own path, in each language.
+function ld_grade($lang, $responses) {
+    global $quiz, $pro_quiz, $course;
+    ld_lang($lang);
+    // An AJAX request has no current post.
+    $GLOBALS['post'] = null;
+    $user = get_current_user_id();
+    $data = array('quizId' => $pro_quiz, 'quiz' => $quiz, 'course_id' => $course, 'quiz_nonce' => wp_create_nonce('sfwd-quiz-nonce-' . $quiz . '-' . $pro_quiz . '-' . $user), 'responses' => $responses);
+    $quiz_pro = new LD_QuizPro();
+    $json = json_decode($quiz_pro->checkAnswers($data), true);
+    return is_array($json) ? $json : array();
+}
+$answers = array(
+    'en' => array('free' => 'Blue', 'cloze' => 'blue'),
+    'de' => array('free' => 'hellblau', 'cloze' => 'blau'),
+    'es' => array('free' => 'azul', 'cloze' => 'azul'),
+);
+foreach ($answers as $lang => $typed) {
+    $result = ld_grade($lang, array(
+        $questions['single']['pro'] => array('response' => array(false, true, false)),
+        $questions['multiple']['pro'] => array('response' => array(true, false, true)),
+        $questions['free_answer']['pro'] => array('response' => $typed['free']),
+        $questions['sort_answer']['pro'] => array('response' => LD_QuizPro::datapos_array($questions['sort_answer']['pro'], 3)),
+        $questions['matrix_sort_answer']['pro'] => array('response' => LD_QuizPro::datapos_array($questions['matrix_sort_answer']['pro'], 2)),
+        $questions['cloze_answer']['pro'] => array('response' => array($typed['cloze'])),
+        $questions['assessment_answer']['pro'] => array('response' => 2),
+    ));
+    $correct = array();
+    foreach (array('single', 'multiple', 'free_answer', 'sort_answer', 'matrix_sort_answer', 'cloze_answer', 'assessment_answer') as $type) {
+        $correct[$type] = isset($result[$questions[$type]['pro']]['c']) ? (bool) $result[$questions[$type]['pro']]['c'] : null;
+    }
+    ld_check("answers in $lang are graded correct", array('single' => true, 'multiple' => true, 'free_answer' => true, 'sort_answer' => true, 'matrix_sort_answer' => true, 'cloze_answer' => true, 'assessment_answer' => true), $correct);
+    $message = isset($result[$questions['single']['pro']]['e']['AnswerMessage']) ? $result[$questions['single']['pro']]['e']['AnswerMessage'] : '';
+    ld_check("correct message in $lang has no marker and is its own", array(false, true), array(ld_markers($message), false !== strpos($message, array('en' => 'Right single', 'de' => 'Richtig single', 'es' => 'Correcto single')[$lang])));
+}
+$wrong = ld_grade('es', array(
+    $questions['free_answer']['pro'] => array('response' => 'blue'),
+    $questions['cloze_answer']['pro'] => array('response' => array('blau')),
+    $questions['single']['pro'] => array('response' => array(true, false, false)),
+));
+ld_check('another language\'s answer is wrong in Spanish', array(false, false, false), array((bool) $wrong[$questions['free_answer']['pro']]['c'], (bool) $wrong[$questions['cloze_answer']['pro']]['c'], (bool) $wrong[$questions['single']['pro']]['c']));
+$message = isset($wrong[$questions['single']['pro']]['e']['AnswerMessage']) ? $wrong[$questions['single']['pro']]['e']['AnswerMessage'] : '';
+ld_check('incorrect message in Spanish', true, false !== strpos($message, 'Incorrecto single') && !ld_markers($message));
+$free_c = isset($wrong[$questions['free_answer']['pro']]['e']['c']) ? (array) $wrong[$questions['free_answer']['pro']]['e']['c'] : array();
+ld_check('free text shows the Spanish correct answers', array('azul', 'celeste'), array_values(array_map('strval', $free_c)));
+ld_check('grading left the stored questions unchanged', $stored_before, ld_raw_rows(array_values($question_ids)));
+
+// Course pieces outside the quiz.
+ld_lang('de');
+ld_check('section headings in German', 'Grundlagen', json_decode(get_post_meta($course, 'course_sections', true), true)[0]['post_title']);
+ld_lang('es');
+ld_check('[courseinfo] course title in Spanish', 'Astronomía', do_shortcode('[courseinfo show="course_title" course_id="' . $course . '"]'));
+// LearnDash accepts its settings only from its own form; the test writes the stored value directly.
+remove_all_filters('pre_update_option_learndash_settings_custom_labels', 30);
+update_option('learndash_settings_custom_labels', array_merge((array) get_option('learndash_settings_custom_labels', array()), array('quiz' => '[:en]Test[:de]Prüfung[:es]Examen[:]')));
+ld_check('custom label in Spanish', 'Examen', LearnDash_Custom_Label::get_label('quiz'));
+ld_lang('de');
+ld_check('custom label in German', 'Prüfung', LearnDash_Custom_Label::get_label('quiz'));
+$GLOBALS['qtrad_raw_options'] = true;
+ld_check('custom label stays stored with all languages', '[:en]Test[:de]Prüfung[:es]Examen[:]', get_option('learndash_settings_custom_labels')['quiz']);
+unset($GLOBALS['qtrad_raw_options']);
+
+// Emails go out in the recipient's language.
+update_user_meta($student, 'qtrad_language', 'es');
+ld_lang('de');
+$GLOBALS['ld_mails'] = array();
+wp_mail('student@example.invalid', '[:en]Results[:de]Ergebnisse[:es]Resultados[:]', '[:en]Your quiz[:de]Dein Quiz[:es]Tu prueba[:]');
+ld_check('email to a student goes out in their language', array('Resultados', 'Tu prueba'), isset($GLOBALS['ld_mails'][0]) ? array($GLOBALS['ld_mails'][0]['subject'], $GLOBALS['ld_mails'][0]['message']) : null);
+ld_check('quiz email settings keep their markers when read', true, qtrad_option_is_raw('learndash_settings_quizzes_email') && qtrad_option_is_raw('learndash_settings_emails_course_purchase_success') && !qtrad_option_is_raw('learndash_settings_custom_labels'));
+
+$failed = array_values(array_filter($cases, function ($case) { return !$case['pass']; }));
+// Paths below the home address, without a language.
+$relative = function ($url) { return qtrad_strip_path_language(qtrad_relative_path((string) wp_parse_url($url, PHP_URL_PATH))); };
+ld_lang('en');
+$fixtures = array('quiz' => $quiz, 'pro_quiz' => $pro_quiz, 'course' => $course, 'quiz_path' => $relative(get_permalink($quiz)), 'course_path' => $relative(get_permalink($course)), 'student' => 'qtrad_ld_student', 'password' => 'qtrad-ld-student-only', 'questions' => array_map(function ($q) { return $q['pro']; }, $questions));
+echo wp_json_encode(array('passed' => !$failed, 'total' => count($cases), 'failed' => $failed, 'learndash' => LEARNDASH_VERSION, 'fixtures' => $fixtures, 'cases' => $cases), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) . "\n";
+exit($failed ? 1 : 0);

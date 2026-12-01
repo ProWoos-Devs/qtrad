@@ -1,0 +1,242 @@
+<?php
+/**
+ * LearnDash LMS. Courses, lessons and quizzes are posts and follow the
+ * language like any other post. Quiz questions, answers, messages, hints and
+ * result texts live in LearnDash's own tables; they are shown in the
+ * visitor's language when LearnDash loads them, so a quiz is also graded
+ * against the text the student saw. Enrollment, progress, attempts and
+ * certificates stay shared across languages.
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+function qtrad_learndash_active() {
+	return defined( 'LEARNDASH_VERSION' );
+}
+
+/** Runs before the request language is set, so LearnDash's own AJAX requests are known in time. */
+function qtrad_register_learndash_ajax() {
+	if ( qtrad_learndash_active() ) {
+		add_filter( 'qtrad_front_ajax_actions', 'qtrad_ld_front_ajax_actions' );
+		add_filter( 'qtrad_option_is_raw', 'qtrad_ld_option_is_raw', 10, 2 );
+	}
+}
+
+/** LearnDash AJAX actions that render for a student: quizzes, statistics, pagers, course grid and essays. */
+function qtrad_ld_front_ajax_actions( $actions ) {
+	return array_merge(
+		(array) $actions,
+		array(
+			'ld_adv_quiz_pro_ajax',
+			'wp_pro_quiz_completed_quiz',
+			'wp_pro_quiz_load_quiz_data',
+			'wp_pro_quiz_check_lock',
+			'wp_pro_quiz_add_toplist',
+			'wp_pro_quiz_show_front_toplist',
+			'wp_pro_quiz_cookie_save_quiz',
+			'wp_pro_quiz_admin_ajax',
+			'wp_pro_quiz_admin_ajax_load_data',
+			'wp_pro_quiz_admin_ajax_statistic_load_user',
+			'learndash_upload_essay',
+			'ld_course_list_shortcode_pager',
+			'ld_course_navigation_pager',
+			'ld_course_progress_pager',
+			'ld30_ajax_pager',
+			'ld30_ajax_profile_search',
+			'ld30_modern_course_accordion_lesson_pagination',
+			'ld30_modern_lesson_accordion_topic_pagination',
+			'ld_cg_load_more',
+			'ld_cg_apply_filter',
+		)
+	);
+}
+
+function qtrad_register_learndash_hooks() {
+	if ( ! qtrad_learndash_active() ) {
+		return;
+	}
+	// A purchase is often recorded in a payment provider's request; its emails are built in the buyer's language.
+	add_action( 'learndash_transaction_created', 'qtrad_ld_transaction_language_start', 1 );
+	add_action( 'learndash_transaction_created', 'qtrad_ld_transaction_language_end', PHP_INT_MAX );
+	if ( ! qtrad_translates_values() ) {
+		return;
+	}
+	// Quiz questions as LearnDash loads them, for display and for grading alike.
+	add_filter( 'learndash_fetch_quiz_questions', 'qtrad_ld_translate_questions', 20 );
+	// Hints and quiz result texts are printed through comment_text without a comment.
+	add_filter( 'comment_text', 'qtrad_ld_comment_text', 0, 3 );
+	// Quiz name, category names and the leaderboard have no loader hook; they are resolved in the finished quiz.
+	add_filter( 'learndash_quiz_content', 'qtrad_ld_text', 20 );
+	add_filter( 'learndash_question_statistics_data', 'qtrad_ld_statistics_data', 20 );
+	foreach ( array( 'learndash_quiz_statistics_questionName', 'learndash_quiz_statistics_questionCorrectMsg', 'learndash_quiz_statistics_questionIncorrectMsg', 'learndash_courseinfo', 'learndash_groupinfo', 'learndash_quizinfo', 'learndash_certificate_content', 'learndash_certificate_document_title', 'learndash_focus_header_text' ) as $hook ) {
+		add_filter( $hook, 'qtrad_ld_text', 20 );
+	}
+	add_filter( 'learndash_course_grid_template_post_attributes', 'qtrad_ld_course_grid_attributes', 20 );
+	add_filter( 'get_post_metadata', 'qtrad_ld_course_sections', 12, 4 );
+	foreach ( qtrad_ld_translated_options() as $name ) {
+		add_filter( 'option_' . $name, 'qtrad_translate_option', 5 );
+		add_filter( 'pre_update_option_' . $name, 'qtrad_filter_update_option', 5, 3 );
+	}
+}
+
+/** Settings that students see as labels: custom labels and the registration form. */
+function qtrad_ld_translated_options() {
+	return array( 'learndash_settings_custom_labels', 'learndash_settings_registration_fields' );
+}
+
+/**
+ * Email settings keep their language markers until the email is sent, so
+ * every recipient gets their own language; see qtrad_mail_language().
+ */
+function qtrad_ld_option_is_raw( $raw, $name ) {
+	return $raw || (bool) preg_match( '/^learndash_settings_(?:emails_|quizzes_email$|payments_emails_)/', (string) $name );
+}
+
+/** Text in the current language without a language prefix: grading compares it, and LearnDash skips empty answers. */
+function qtrad_ld_text( $text ) {
+	if ( ! is_string( $text ) || ! qtrad_has_lang_tags( $text ) ) {
+		return $text;
+	}
+	return qtrad_use_language( $text, qtrad_current_language(), false, false, false );
+}
+
+function qtrad_ld_translate_questions( $questions ) {
+	if ( is_array( $questions ) ) {
+		foreach ( $questions as $question ) {
+			qtrad_ld_translate_question( $question );
+		}
+	}
+	return $questions;
+}
+
+/**
+ * The question title stays as stored: students do not see it, and essay
+ * submissions copy it into the title of their post, which is translated
+ * wherever that post is shown.
+ */
+function qtrad_ld_translate_question( $question ) {
+	if ( ! is_object( $question ) || ! class_exists( 'WpProQuiz_Model_Question' ) || ! $question instanceof WpProQuiz_Model_Question ) {
+		return;
+	}
+	foreach ( array( 'Question', 'CorrectMsg', 'IncorrectMsg', 'TipMsg' ) as $field ) {
+		$value = $question->{'get' . $field}();
+		if ( qtrad_has_lang_tags( $value ) ) {
+			$question->{'set' . $field}( qtrad_ld_text( $value ) );
+		}
+	}
+	$answers = $question->getAnswerData();
+	if ( is_array( $answers ) ) {
+		$question->setAnswerData( qtrad_ld_translate_answers( $answers ) );
+	}
+}
+
+/**
+ * Copies, so the objects LearnDash may save stay untouched. Answers keep
+ * their order: single, multiple, sort and matrix questions are graded by
+ * position, free text and cloze against the current language's text.
+ */
+function qtrad_ld_translate_answers( $answers ) {
+	foreach ( $answers as $key => $answer ) {
+		if ( ! is_object( $answer ) || ! $answer instanceof WpProQuiz_Model_AnswerTypes ) {
+			continue;
+		}
+		$copy = clone $answer;
+		$copy->setAnswer( qtrad_ld_text( (string) $answer->getAnswer() ) );
+		$copy->setSortString( qtrad_ld_text( (string) $answer->getSortString() ) );
+		$answers[ $key ] = $copy;
+	}
+	return $answers;
+}
+
+function qtrad_ld_comment_text( $text, $comment = null, $args = null ) {
+	return null === $comment ? qtrad_ld_text( $text ) : $text;
+}
+
+/** A student's statistics show the question as it reads in the current language. */
+function qtrad_ld_statistics_data( $data ) {
+	if ( ! is_array( $data ) ) {
+		return $data;
+	}
+	foreach ( array( 'questionName', 'questionCorrectMsg', 'questionIncorrectMsg', 'questionTipMsg', 'categoryName' ) as $key ) {
+		if ( isset( $data[ $key ] ) ) {
+			$data[ $key ] = qtrad_ld_text( $data[ $key ] );
+		}
+	}
+	if ( isset( $data['questionAnswerData'] ) && is_array( $data['questionAnswerData'] ) ) {
+		$data['questionAnswerData'] = qtrad_ld_translate_answers( $data['questionAnswerData'] );
+	}
+	return $data;
+}
+
+/** The course grid reads post titles directly. */
+function qtrad_ld_course_grid_attributes( $attributes ) {
+	if ( ! is_array( $attributes ) ) {
+		return $attributes;
+	}
+	foreach ( $attributes as $key => $value ) {
+		if ( is_string( $value ) ) {
+			$attributes[ $key ] = qtrad_ld_text( $value );
+		}
+	}
+	return $attributes;
+}
+
+/** Section headings of a course are JSON in one meta value; each heading falls back on its own. */
+function qtrad_ld_course_sections( $value, $object_id, $meta_key, $single ) {
+	if ( 'course_sections' !== $meta_key || null !== $value ) {
+		return $value;
+	}
+	remove_filter( 'get_post_metadata', 'qtrad_ld_course_sections', 12 );
+	try {
+		$stored = get_post_meta( $object_id, $meta_key, true );
+	} finally {
+		add_filter( 'get_post_metadata', 'qtrad_ld_course_sections', 12, 4 );
+	}
+	if ( ! is_string( $stored ) || ! qtrad_has_lang_tags( $stored ) ) {
+		return $value;
+	}
+	$sections = json_decode( $stored, true );
+	if ( ! is_array( $sections ) ) {
+		return $value;
+	}
+	foreach ( $sections as $key => $section ) {
+		if ( is_array( $section ) && isset( $section['post_title'] ) ) {
+			$sections[ $key ]['post_title'] = qtrad_ld_text( $section['post_title'] );
+		}
+	}
+	$translated = wp_json_encode( $sections );
+	return $single ? array( $translated ) : array( $translated );
+}
+
+function qtrad_ld_transaction_language_start( $transaction_id ) {
+	$GLOBALS['qtrad_ld_transaction'][] = array( 'language' => qtrad_current_language(), 'locale' => false );
+	$transaction = class_exists( 'LearnDash\\Core\\Models\\Transaction' ) ? \LearnDash\Core\Models\Transaction::find( (int) $transaction_id ) : null;
+	$user        = $transaction ? $transaction->get_user() : null;
+	if ( ! $user || empty( $user->ID ) ) {
+		return;
+	}
+	$lang = qtrad_user_language( $user->ID );
+	if ( $lang === qtrad_current_language() ) {
+		return;
+	}
+	$locales = qtrad_config( 'locale' );
+	$state   = array_pop( $GLOBALS['qtrad_ld_transaction'] );
+	if ( ! empty( $locales[ $lang ] ) && function_exists( 'switch_to_locale' ) ) {
+		$state['locale'] = switch_to_locale( $locales[ $lang ] );
+	}
+	$GLOBALS['qtrad_ld_transaction'][] = $state;
+	qtrad_set_language( $lang );
+}
+
+function qtrad_ld_transaction_language_end() {
+	if ( empty( $GLOBALS['qtrad_ld_transaction'] ) ) {
+		return;
+	}
+	$state = array_pop( $GLOBALS['qtrad_ld_transaction'] );
+	if ( $state['locale'] ) {
+		restore_previous_locale();
+	}
+	qtrad_set_language( $state['language'] );
+}

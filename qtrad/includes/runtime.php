@@ -387,7 +387,7 @@ function qtrad_url_for_language( $url, $lang, $show_language ) {
 
 function qtrad_convert_url( $url = '', $lang = '', $forceadmin = false, $show_default = null ) {
 	if ( is_string( $url ) && preg_match( '~^(?:https?:)?//[^/]*@~i', $url ) ) { return $url; }
-	if ( is_admin() && ! $forceadmin ) { return $url; }
+	if ( is_admin() && ! $forceadmin && ! qtrad_is_front_ajax() ) { return $url; }
 	if ( ! is_string( $url ) ) { return ''; }
 	if ( $url !== '' && ( $url[0] === '#' || $url[0] === '?' || preg_match( '/^(?!https?:)[a-z][a-z0-9+.-]*:/i', $url ) ) ) { return $url; }
 	$lang = $lang === '' ? qtrad_current_language() : strtolower( $lang );
@@ -475,7 +475,7 @@ function qtrad_parse_request_end() {
 }
 
 function qtrad_filter_home_url( $url, $path = '' ) {
-	if ( is_admin() || wp_doing_ajax() || wp_doing_cron() || qtrad_is_rest_request() || ! empty( $GLOBALS['qtrad_seo_neutral_url'] ) || ! empty( $GLOBALS['qtrad_parsing_request'] ) || qtrad_is_sitemap_request() ) {
+	if ( ( ( is_admin() || wp_doing_ajax() ) && ! qtrad_is_front_ajax() ) || wp_doing_cron() || qtrad_is_rest_request() || ! empty( $GLOBALS['qtrad_seo_neutral_url'] ) || ! empty( $GLOBALS['qtrad_parsing_request'] ) || qtrad_is_sitemap_request() ) {
 		return $url;
 	}
 	$path = (string) $path;
@@ -654,7 +654,7 @@ function qtrad_register_front_filters() {
 	) {
 		add_filter( $filter, $title, 0 );
 	}
-	if ( ! is_admin() ) {
+	if ( ! is_admin() || qtrad_is_front_ajax() ) {
 		// Block themes show excerpts through get_the_excerpt() without the_excerpt.
 		add_filter( 'get_the_excerpt', $body, 0 );
 		add_filter( 'option_blogname', $title, 0 );
@@ -676,7 +676,7 @@ function qtrad_register_front_filters() {
 }
 
 function qtrad_filter_locale( $locale ) {
-	if ( is_admin() ) {
+	if ( is_admin() && ! qtrad_is_front_ajax() ) {
 		return $locale;
 	}
 	$locales = qtrad_config( 'locale' );
@@ -690,4 +690,83 @@ function qtrad_filter_locale( $locale ) {
 function qtrad_body_class( $classes ) {
 	$classes[] = 'qtrad-lang-' . sanitize_html_class( qtrad_current_language() );
 	return $classes;
+}
+
+/**
+ * Language a local front-end address is shown in: its lang query argument,
+ * its path prefix or its language domain. Empty for other addresses, and for
+ * an address in the default language that carries no language at all.
+ */
+function qtrad_url_language( $url ) {
+	$parts = is_string( $url ) && '' !== $url ? qtrad_parse_local_url( $url ) : false;
+	if ( ! $parts || ! qtrad_is_local_url( $parts ) ) {
+		return '';
+	}
+	parse_str( (string) $parts['query'], $query );
+	if ( isset( $query['lang'] ) && is_string( $query['lang'] ) && qtrad_is_enabled( $query['lang'] ) ) {
+		return strtolower( $query['lang'] );
+	}
+	$rel = qtrad_relative_path( $parts['path'] );
+	if ( qtrad_strip_path_language( $rel ) !== $rel && preg_match( '#^/([a-z]{2,3})(?:/|$)#i', $rel, $match ) && qtrad_is_enabled( $match[1] ) ) {
+		return strtolower( $match[1] );
+	}
+	$mode = (int) qtrad_config( 'url_mode' );
+	if ( QTRAD_URL_DOMAIN === $mode && preg_match( '/^([a-z]{2,3})\./i', $parts['host'], $match ) && qtrad_is_enabled( $match[1] ) ) {
+		return strtolower( $match[1] );
+	}
+	if ( QTRAD_URL_DOMAINS === $mode ) {
+		foreach ( (array) qtrad_config( 'domains' ) as $code => $domain ) {
+			$origin = qtrad_domain_parts( $domain );
+			if ( $origin && 0 === strcasecmp( $origin['host'], $parts['host'] ) && qtrad_is_enabled( $code ) ) {
+				return strtolower( $code );
+			}
+		}
+	}
+	return '';
+}
+
+/**
+ * AJAX requests that render for a visitor, such as an LMS checking quiz
+ * answers, take the language of the page that sent them. Integrations list
+ * their actions with the qtrad_front_ajax_actions filter. A request sent from
+ * wp-admin keeps the admin language.
+ */
+function qtrad_front_ajax_language() {
+	unset( $GLOBALS['qtrad_front_ajax'] );
+	if ( ! wp_doing_ajax() ) {
+		return;
+	}
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.NonceVerification.Missing -- Read-only routing; the handler checks its own nonce.
+	$action = isset( $_REQUEST['action'] ) && is_string( $_REQUEST['action'] ) ? sanitize_key( wp_unslash( $_REQUEST['action'] ) ) : '';
+	/**
+	 * AJAX actions that render for a visitor in the language of the page that sent them.
+	 *
+	 * @param string[] $actions AJAX action names.
+	 */
+	$actions = (array) apply_filters( 'qtrad_front_ajax_actions', array() );
+	if ( '' === $action || ! in_array( $action, $actions, true ) ) {
+		return;
+	}
+	$referer = wp_get_raw_referer();
+	$parts   = $referer ? qtrad_parse_local_url( $referer ) : false;
+	if ( ! $parts || ! qtrad_is_local_url( $parts ) ) {
+		return;
+	}
+	$admin = (string) wp_parse_url( admin_url(), PHP_URL_PATH );
+	if ( '' !== $admin && 0 === strpos( $parts['path'], $admin ) ) {
+		return;
+	}
+	$lang = qtrad_url_language( $referer );
+	if ( '' === $lang ) {
+		// An address without a language is the default language when that one is hidden.
+		$lang = qtrad_config( 'hide_default_language' ) ? qtrad_default_language() : qtrad_cookie_front();
+	}
+	$GLOBALS['qtrad_front_ajax']         = true;
+	$GLOBALS['qtrad_translates_values'] = true;
+	qtrad_set_language( '' !== $lang ? $lang : qtrad_default_language() );
+}
+
+/** Whether this request renders for a visitor: a front-end page or a visitor's AJAX request. */
+function qtrad_is_front_ajax() {
+	return ! empty( $GLOBALS['qtrad_front_ajax'] );
 }

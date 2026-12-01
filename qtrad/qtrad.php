@@ -54,6 +54,8 @@ require_once QTRAD_DIR . 'includes/fields.php';
 require_once QTRAD_DIR . 'includes/values.php';
 require_once QTRAD_DIR . 'includes/acf-integration.php';
 require_once QTRAD_DIR . 'includes/woocommerce.php';
+require_once QTRAD_DIR . 'includes/learndash.php';
+require_once QTRAD_DIR . 'includes/learndash-admin.php';
 require_once QTRAD_DIR . 'includes/dates.php';
 require_once QTRAD_DIR . 'includes/seo.php';
 require_once QTRAD_DIR . 'includes/admin.php';
@@ -81,11 +83,14 @@ function qtrad_boot() {
 		define( 'QTRANS_INIT', true ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- qTranslate public constant.
 	}
 	qtrad_normalize_request();
+	qtrad_register_learndash_ajax();
+	qtrad_front_ajax_language();
 	qtrad_register_front_filters();
 	qtrad_register_field_hooks();
 	qtrad_register_value_hooks();
 	qtrad_register_acf_hooks();
 	qtrad_register_woocommerce_hooks();
+	qtrad_register_learndash_hooks();
 	qtrad_register_date_hooks();
 	qtrad_register_translator_filters();
 	qtrad_register_seo_hooks();
@@ -107,7 +112,7 @@ function qtrad_boot() {
 add_action( 'plugins_loaded', 'qtrad_boot', 2 );
 
 function qtrad_refresh_admin_language() {
-	if ( is_admin() ) {
+	if ( is_admin() && ! qtrad_is_front_ajax() ) {
 		qtrad_set_language( qtrad_admin_language() );
 	}
 }

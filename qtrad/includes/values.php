@@ -20,6 +20,10 @@ function qtrad_register_value_hooks() {
 		add_filter( 'update_post_metadata', 'qtrad_filter_update_meta_all', 11, 5 );
 		add_filter( 'update_user_metadata', 'qtrad_filter_update_meta_all', 11, 5 );
 	}
+	add_filter( 'wp_mail', 'qtrad_mail_language', 5 );
+	add_action( 'template_redirect', 'qtrad_note_user_language' );
+	add_action( 'init', 'qtrad_note_user_language', 20 );
+	add_action( 'user_register', 'qtrad_note_new_user_language' );
 	add_action( 'added_option', 'qtrad_note_added_option', 10, 2 );
 	add_action( 'updated_option', 'qtrad_note_updated_option', 10, 3 );
 	if ( qtrad_translates_values() ) {
@@ -64,9 +68,18 @@ function qtrad_option_patterns() {
  */
 function qtrad_option_is_raw( $name ) {
 	$name = (string) $name;
-	return in_array( $name, array( 'cron', 'blogname', 'blogdescription', 'rewrite_rules', 'active_plugins' ), true )
+	if ( in_array( $name, array( 'cron', 'blogname', 'blogdescription', 'rewrite_rules', 'active_plugins' ), true )
 		|| (bool) preg_match( '/^(?:qtranslate_|qtrad_|_transient_|_site_transient_|connectors_)/', $name )
-		|| (bool) preg_match( '/(?:api_key|apikey|secret|token|password|credential)/i', $name );
+		|| (bool) preg_match( '/(?:api_key|apikey|secret|token|password|credential)/i', $name ) ) {
+		return true;
+	}
+	/**
+	 * Whether an option keeps its language markers when it is read.
+	 *
+	 * @param bool   $raw  False here; true keeps the stored value.
+	 * @param string $name Option name.
+	 */
+	return (bool) apply_filters( 'qtrad_option_is_raw', false, $name );
 }
 
 function qtrad_option_names_to_translate() {
@@ -307,4 +320,83 @@ function qtrad_filter_update_meta_all( $check, $object_id, $meta_key, $meta_valu
 	} finally {
 		$busy = false;
 	}
+}
+
+/**
+ * The language a logged-in visitor last read the site in, kept for emails
+ * sent later from other requests. Written only when it changes.
+ */
+function qtrad_note_user_language() {
+	if ( ! is_user_logged_in() || ! qtrad_translates_values() || ( 'init' === current_action() && ! qtrad_is_front_ajax() ) ) {
+		return;
+	}
+	$lang = qtrad_current_language();
+	if ( get_user_meta( get_current_user_id(), 'qtrad_language', true ) !== $lang ) {
+		update_user_meta( get_current_user_id(), 'qtrad_language', $lang );
+	}
+}
+
+/** A visitor who registers on a page in some language gets their emails in it. */
+function qtrad_note_new_user_language( $user_id ) {
+	if ( qtrad_translates_values() ) {
+		update_user_meta( (int) $user_id, 'qtrad_language', qtrad_current_language() );
+	}
+}
+
+/** A user's language: the one they last read the site in, else their profile language, else the default. */
+function qtrad_user_language( $user_id ) {
+	$lang = get_user_meta( (int) $user_id, 'qtrad_language', true );
+	if ( qtrad_is_enabled( $lang ) ) {
+		return $lang;
+	}
+	$locale = (string) get_user_meta( (int) $user_id, 'locale', true );
+	if ( '' !== $locale ) {
+		foreach ( (array) qtrad_config( 'locale' ) as $code => $code_locale ) {
+			if ( $code_locale === $locale && qtrad_is_enabled( $code ) ) {
+				return $code;
+			}
+		}
+	}
+	return qtrad_default_language();
+}
+
+/** Language of the person an email goes to, when it goes to one known user. */
+function qtrad_mail_recipient_language( $to ) {
+	$list = array_values( array_filter( array_map( 'trim', is_array( $to ) ? $to : explode( ',', (string) $to ) ) ) );
+	if ( 1 === count( $list ) ) {
+		$address = preg_match( '/<([^>]+)>/', $list[0], $match ) ? $match[1] : $list[0];
+		$user    = is_email( $address ) ? get_user_by( 'email', $address ) : false;
+		if ( $user ) {
+			return qtrad_user_language( $user->ID );
+		}
+	}
+	return '';
+}
+
+/**
+ * Language markers still in an email's subject or body are resolved to the
+ * recipient's language, or to the request's language when the email goes
+ * to several people or to an address without an account.
+ */
+function qtrad_mail_language( $args ) {
+	if ( ! is_array( $args ) ) {
+		return $args;
+	}
+	$marked = false;
+	foreach ( array( 'subject', 'message' ) as $key ) {
+		$marked = $marked || ( isset( $args[ $key ] ) && is_string( $args[ $key ] ) && qtrad_has_lang_tags( $args[ $key ] ) );
+	}
+	if ( ! $marked ) {
+		return $args;
+	}
+	$lang = qtrad_mail_recipient_language( isset( $args['to'] ) ? $args['to'] : '' );
+	if ( '' === $lang ) {
+		$lang = qtrad_translates_values() ? qtrad_current_language() : qtrad_default_language();
+	}
+	foreach ( array( 'subject', 'message' ) as $key ) {
+		if ( isset( $args[ $key ] ) && is_string( $args[ $key ] ) ) {
+			$args[ $key ] = qtrad_use_language( $args[ $key ], $lang, false, false, false );
+		}
+	}
+	return $args;
 }

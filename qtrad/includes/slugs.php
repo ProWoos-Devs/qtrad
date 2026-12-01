@@ -146,7 +146,7 @@ function qtrad_slugs_language() {
 	if ( isset( $GLOBALS['qtrad_slugs_language'] ) ) {
 		return $GLOBALS['qtrad_slugs_language'];
 	}
-	if ( is_admin() || wp_doing_ajax() || wp_doing_cron() || qtrad_is_rest_request() || ! empty( $GLOBALS['qtrad_seo_neutral_url'] ) || ! empty( $GLOBALS['qtrad_parsing_request'] ) || ! empty( $GLOBALS['qtrad_seo_sitemap_build'] ) || qtrad_is_sitemap_request() ) {
+	if ( ( ( is_admin() || wp_doing_ajax() ) && ! qtrad_is_front_ajax() ) || wp_doing_cron() || qtrad_is_rest_request() || ! empty( $GLOBALS['qtrad_seo_neutral_url'] ) || ! empty( $GLOBALS['qtrad_parsing_request'] ) || ! empty( $GLOBALS['qtrad_seo_sitemap_build'] ) || qtrad_is_sitemap_request() ) {
 		return '';
 	}
 	return qtrad_current_language();

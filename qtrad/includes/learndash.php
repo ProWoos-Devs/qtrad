@@ -109,6 +109,8 @@ function qtrad_register_learndash_hooks() {
 	add_action( 'wp', 'qtrad_ld_certificate_blocks', 1 );
 	add_filter( 'get_post_metadata', 'qtrad_ld_course_sections', 9, 4 );
 	add_filter( 'get_post_metadata', 'qtrad_ld_materials', 9, 4 );
+	// LearnDash writes its whole settings array back on some visitor requests, such as a free enrollment.
+	add_filter( 'update_post_metadata', 'qtrad_ld_materials_update', 9, 5 );
 	foreach ( qtrad_ld_translated_options() as $name ) {
 		add_filter( 'option_' . $name, 'qtrad_translate_option', 5 );
 		add_filter( 'pre_update_option_' . $name, 'qtrad_filter_update_option', 5, 3 );
@@ -326,8 +328,12 @@ function qtrad_ld_block_parser_class() {
  * Course, lesson, topic, quiz and group materials live in LearnDash's settings
  * meta (_sfwd-quiz and so on), which LearnDash prints without the_content.
  */
+function qtrad_ld_settings_meta_keys() {
+	return array( '_sfwd-courses', '_sfwd-lessons', '_sfwd-topic', '_sfwd-quiz', '_groups' );
+}
+
 function qtrad_ld_materials( $value, $object_id, $meta_key, $single ) {
-	if ( null !== $value || ! empty( $GLOBALS['qtrad_raw_meta'] ) || ! in_array( $meta_key, array( '_sfwd-courses', '_sfwd-lessons', '_sfwd-topic', '_sfwd-quiz', '_groups' ), true ) ) {
+	if ( null !== $value || ! empty( $GLOBALS['qtrad_raw_meta'] ) || ! in_array( $meta_key, qtrad_ld_settings_meta_keys(), true ) ) {
 		return $value;
 	}
 	$stored = qtrad_raw_post_meta( $object_id, $meta_key );
@@ -342,4 +348,35 @@ function qtrad_ld_materials( $value, $object_id, $meta_key, $single ) {
 		}
 	}
 	return $changed ? ( $single ? array( $stored[0] ) : $stored ) : $value;
+}
+
+/**
+ * When LearnDash saves the settings array it read in the visitor's language,
+ * the materials it did not change keep every language.
+ */
+function qtrad_ld_materials_update( $check, $object_id, $meta_key, $meta_value, $prev_value ) {
+	static $busy = false;
+	if ( null !== $check || $busy || ! is_array( $meta_value ) || ! in_array( $meta_key, qtrad_ld_settings_meta_keys(), true ) ) {
+		return $check;
+	}
+	$stored = qtrad_raw_post_meta( $object_id, $meta_key );
+	if ( ! is_array( $stored ) || 1 !== count( $stored ) || ! is_array( $stored[0] ) ) {
+		return $check;
+	}
+	$restored = $meta_value;
+	foreach ( $stored[0] as $key => $setting ) {
+		if ( is_string( $key ) && '_materials' === substr( $key, -10 ) && isset( $restored[ $key ] ) ) {
+			$restored[ $key ] = qtrad_restore_raw( $restored[ $key ], $setting );
+		}
+	}
+	if ( $restored === $meta_value ) {
+		return $check;
+	}
+	$busy = true;
+	try {
+		// WordPress has unslashed the value before this filter.
+		return (bool) update_metadata( 'post', $object_id, $meta_key, wp_slash( $restored ), $prev_value );
+	} finally {
+		$busy = false;
+	}
 }

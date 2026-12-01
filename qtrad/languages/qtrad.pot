@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-01T13:37:22+00:00\n"
+"POT-Creation-Date: 2026-12-01T13:55:37+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: qtrad\n"
@@ -553,18 +553,18 @@ msgid "Give each language a different domain."
 msgstr ""
 
 #. translators: 1: language the Quiz Builder shows, 2: language now selected
-#: includes/learndash-admin.php:365
+#: includes/learndash-admin.php:383
 #, php-format
 msgid "The questions in the Quiz Builder are shown in %1$s. Save your changes, then reload this screen to edit them in %2$s."
 msgstr ""
 
 #. translators: %s: language name
-#: includes/learndash-admin.php:367
+#: includes/learndash-admin.php:385
 #, php-format
 msgid "Reload in %s"
 msgstr ""
 
-#: includes/learndash-admin.php:386
+#: includes/learndash-admin.php:404
 msgid "qTrad shows quiz questions and answers in the visitor's language only when the LearnDash Quiz Builder is enabled and LearnDash's question data upgrade has run (LearnDash LMS > Settings > Advanced > Data Upgrades). Until then, quizzes show every language."
 msgstr ""
 

@@ -1,6 +1,6 @@
 {
     "passed": true,
-    "total": 48,
+    "total": 51,
     "failed": [],
     "learndash": "5.3.1",
     "fixtures": {
@@ -683,15 +683,45 @@
             ]
         },
         {
-            "case": "a step renamed in a builder keeps its other languages",
+            "case": "a question renamed in the builder keeps its other languages, also in LearnDash's table",
             "pass": true,
             "expected": [
-                "[:en]The sky[:de]Der Sternenhimmel[:es]El cielo[:]",
-                "the-sky"
+                "[:en]Question single[:de]Neue Frage[:es]Pregunta single[:]",
+                "[:en]Question single[:de]Neue Frage[:es]Pregunta single[:]"
             ],
             "actual": [
-                "[:en]The sky[:de]Der Sternenhimmel[:es]El cielo[:]",
-                "the-sky"
+                "[:en]Question single[:de]Neue Frage[:es]Pregunta single[:]",
+                "[:en]Question single[:de]Neue Frage[:es]Pregunta single[:]"
+            ]
+        },
+        {
+            "case": "the renamed question keeps its slug from the default language",
+            "pass": true,
+            "expected": "question-single",
+            "actual": "question-single"
+        },
+        {
+            "case": "a new step named in German replaces the placeholder title",
+            "pass": true,
+            "expected": [
+                "Einführung",
+                "einfuhrung"
+            ],
+            "actual": [
+                "Einführung",
+                "einfuhrung"
+            ]
+        },
+        {
+            "case": "a builder route with its own query is split",
+            "pass": true,
+            "expected": [
+                "\/ldlms\/v1\/sfwd-lessons\/12",
+                "true"
+            ],
+            "actual": [
+                "\/ldlms\/v1\/sfwd-lessons\/12",
+                "true"
             ]
         },
         {
@@ -736,11 +766,11 @@
             "case": "LearnDash gets the saved question with every language",
             "pass": true,
             "expected": [
-                "[:en]Question single[:de]Frage single[:es]Pregunta single[:]",
+                "[:en]Question single[:de]Neue Frage[:es]Pregunta single[:]",
                 "[:en]Q-single in English[:de]F-single auf Deutsch[:es]P-single editada[:]"
             ],
             "actual": [
-                "[:en]Question single[:de]Frage single[:es]Pregunta single[:]",
+                "[:en]Question single[:de]Neue Frage[:es]Pregunta single[:]",
                 "[:en]Q-single in English[:de]F-single auf Deutsch[:es]P-single editada[:]"
             ]
         },

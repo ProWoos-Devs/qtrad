@@ -189,7 +189,8 @@ function qtrad_ld_quiz_email( $params, $quiz = null, $html_setting = '' ) {
 	$html = true;
 	if ( '' !== $html_setting && class_exists( 'LearnDash_Settings_Section' ) ) {
 		$settings = LearnDash_Settings_Section::get_section_settings_all( 'LearnDash_Settings_Quizzes_Email' );
-		$html     = isset( $settings[ $html_setting ] ) && 'yes' === $settings[ $html_setting ];
+		// As LearnDash decides how to format each message: the student's needs 'yes', the admin's any value.
+		$html = 'admin_mail_html' === $html_setting ? ! empty( $settings[ $html_setting ] ) : ( isset( $settings[ $html_setting ] ) && 'yes' === $settings[ $html_setting ] );
 	}
 	$map = array();
 	foreach ( $names as $name ) {

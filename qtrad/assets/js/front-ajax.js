@@ -14,6 +14,8 @@
 			var parsed = new window.URL(url, window.location.href);
 			if (parsed.host !== target.host || parsed.pathname !== target.pathname || parsed.searchParams.has(cfg.param)) { return url; }
 			// The address stays as it was written; only the argument is added, before any fragment.
+			// Spaces and control characters around it are dropped, as the browser itself drops them.
+			url = url.replace(/^[\u0000-\u0020]+|[\u0000-\u0020]+$/g, '');
 			var hash = url.indexOf('#'), head = hash < 0 ? url : url.slice(0, hash), tail = hash < 0 ? '' : url.slice(hash);
 			var glue = head.indexOf('?') < 0 ? '?' : (/[?&]$/.test(head) ? '' : '&');
 			return head + glue + encodeURIComponent(cfg.param) + '=' + encodeURIComponent(cfg.language) + tail;

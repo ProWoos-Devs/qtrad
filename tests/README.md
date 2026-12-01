@@ -8,6 +8,7 @@ Run the parser/editor tests without WordPress:
 php tests/codec.php
 node tests/codec.cjs
 node tests/editor.cjs
+node tests/front-ajax.cjs
 ```
 
 The PHP and JavaScript codecs consume `fixtures/codec.json`: comments/brackets/swirly syntax, disabled languages, whitespace/backslashes, shared text, `0`, empty fields, force markers and more separators. Editor tests exercise the actual script against a synchronous store adapter, including recursive dispatch and edits made during an in-flight save.

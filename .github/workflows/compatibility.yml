@@ -28,7 +28,7 @@ jobs:
         with:
           node-version: '24'
       - run: npm ci --prefix tests
-      - run: node tests/codec.cjs && node tests/editor.cjs
+      - run: node tests/codec.cjs && node tests/editor.cjs && node tests/front-ajax.cjs
       - run: python3 tests/assets.py
       - name: Install Chromium for browser cells
         if: matrix.cell == 'wp58-php74-maria' || matrix.cell == 'wp71-php85-maria'

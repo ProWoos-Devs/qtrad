@@ -35,6 +35,8 @@ try:
         check(lang + ' quiz page has no language markers', marker(text) is None, marker(text))
         check(lang + ' quiz page shows its question', question in text)
         check(lang + ' quiz page title', title in text)
+        materials = {'en': 'Read chapter one', 'de': 'Lies Kapitel eins', 'es': 'Lee el capítulo uno'}[lang]
+        check(lang + ' quiz materials in the page language', materials in text)
         nonce = re.search(r"quiz_nonce\s*:\s*['\"]([0-9a-f]+)['\"]", body)
         check(lang + ' quiz nonce found', nonce)
         if not nonce: continue

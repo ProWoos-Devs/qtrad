@@ -63,6 +63,10 @@ $quiz_mapper->save($quiz_model);
 $pro_quiz = (int) $quiz_model->getId();
 learndash_update_setting($quiz, 'quiz_pro', $pro_quiz);
 learndash_update_setting($quiz, 'resultGradeEnabled', true);
+$quiz_settings = (array) get_post_meta($quiz, '_sfwd-quiz', true);
+$quiz_settings['sfwd-quiz_quiz_materials_enabled'] = 'on';
+$quiz_settings['sfwd-quiz_quiz_materials'] = '[:en]Read chapter one[:de]Lies Kapitel eins[:es]Lee el capítulo uno[:]';
+update_post_meta($quiz, '_sfwd-quiz', $quiz_settings);
 update_post_meta($quiz, 'quiz_pro_id', $pro_quiz);
 $category = new WpProQuiz_Model_Category();
 $category->setCategoryName('[:en]Weather[:de]Wetter[:es]Tiempo[:]');
@@ -203,6 +207,10 @@ ld_check('statistics leave the stored answers untouched', '[:en]Red[:de]Rot[:es]
 // Course pieces outside the quiz.
 ld_lang('de');
 ld_check('section headings in German', 'Grundlagen', json_decode(get_post_meta($course, 'course_sections', true), true)[0]['post_title']);
+ld_check('quiz materials in German', 'Lies Kapitel eins', learndash_get_setting($quiz, 'quiz_materials'));
+$GLOBALS['qtrad_raw_meta'] = true;
+ld_check('quiz materials stay stored with all languages', true, ld_markers((string) get_post_meta($quiz, '_sfwd-quiz', true)['sfwd-quiz_quiz_materials']));
+unset($GLOBALS['qtrad_raw_meta']);
 ld_lang('es');
 ld_check('[courseinfo] course title in Spanish', 'Astronomía', do_shortcode('[courseinfo show="course_title" course_id="' . $course . '"]'));
 // LearnDash accepts its settings only from its own form; the test writes the stored value directly.
@@ -349,6 +357,9 @@ ld_builder_rename($legacy, 'sfwd-question', 'Hauptstadt');
 ld_check('a plain title renamed in German keeps its English', '<!--:en-->Capital of France<!--:--><!--:de-->Hauptstadt<!--:-->', get_post_field('post_title', $legacy, 'raw'));
 delete_user_meta((int) $admin[0], 'qtrad_edit_language');
 
+$plain_get = rest_do_request(new WP_REST_Request('GET', '/' . LEARNDASH_REST_API_NAMESPACE . '/v1/sfwd-questions/' . $single['post']));
+ld_check('other API clients read questions with every language', true, ld_markers((string) $plain_get->get_data()['_correctMsg']));
+
 // Answers that are empty in the editing language: the key the builder was loaded with keeps them apart.
 $two = $fixture('sfwd-question', '[:en]Two[:de]Zwei[:]', '[:en]Two languages[:de]Zwei Sprachen[:]');
 $two_model = new WpProQuiz_Model_Question();
@@ -409,6 +420,8 @@ $GLOBALS['qtrad_translates_values'] = true;
 ld_lang('es');
 $headings = json_decode((string) get_post_meta($sections_course, 'course_sections', true), true);
 ld_check('section headings with every custom field translated: each one falls back on its own', array('Intro', 'Fin'), is_array($headings) ? array_column($headings, 'post_title') : null);
+// The HTTP checks run with the default settings.
+update_option('qtrad_settings', array('write_format' => 'keep', 'extra_fields' => '', 'translate_meta' => false, 'translate_options' => 'none'));
 
 $failed = array_values(array_filter($cases, function ($case) { return !$case['pass']; }));
 // Paths below the home address, without a language.

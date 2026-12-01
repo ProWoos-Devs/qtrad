@@ -4,7 +4,7 @@ Tags: multilingual, bilingual, language, translation, i18n
 Requires at least: 5.8
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.14.0
+Stable tag: 1.14.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -141,6 +141,12 @@ The bundled flag images are unchanged SVGs from flag-icons 7.3.2 by Panayiotis L
 7. The Advanced tab: custom fields, options and text filters.
 
 == Changelog ==
+
+= 1.14.1 =
+
+* LearnDash LMS: quizzes are checked in the language of the page they are taken on, also when the browser sends no referrer and the student last visited the site in another language or has it open in another tab. Pages tell the background requests of integrations their language.
+* LearnDash LMS: the quiz emails name the quiz and its categories once, in the recipient's language, when the email template has language markers of its own.
+* LearnDash LMS: an image, audio or video added to an answer with its "add media" button goes into the language being edited and is kept on save.
 
 = 1.14.0 =
 

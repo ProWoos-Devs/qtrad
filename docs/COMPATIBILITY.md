@@ -1,4 +1,4 @@
-# Compatibility in 1.14.0
+# Compatibility in 1.14.1
 
 qTrad reads comment, bracket and swirly markers and retains shared `qtranslate_*` options. It does not declare `QTX_VERSION`: it is not a particular qTranslate-X release. URL enum constants keep their historical numeric values. Only one qTranslate implementation may be active; the guard runs before exporting predecessor function names, including network-active and renamed packages.
 

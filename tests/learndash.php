@@ -6,6 +6,7 @@ if (empty($argv[1]) || !is_file($argv[1] . '/.qtrad-disposable')) { fwrite(STDER
 define('WP_CLI', false);
 $_SERVER['HTTP_HOST'] = getenv('QTRAD_TEST_HOST') ?: '127.0.0.1:8931';
 $_SERVER['REQUEST_URI'] = getenv('QTRAD_TEST_URI') ?: '/';
+$_SERVER['HTTP_USER_AGENT'] = 'qTrad tests';
 // No mail leaves a test run; wp_mail filters still run, so the language is checked on the way.
 $GLOBALS['ld_mails'] = array();
 require $argv[1] . '/wp-load.php';
@@ -33,7 +34,7 @@ qtrad_reset_config();
 $GLOBALS['qtrad_translates_values'] = true;
 
 // Fixture: a course with a lesson and a quiz holding one question of each type.
-foreach (get_posts(array('post_type' => array('sfwd-courses', 'sfwd-lessons', 'sfwd-quiz', 'sfwd-question', 'sfwd-essays', 'sfwd-certificates'), 'post_status' => 'any', 'numberposts' => -1, 'meta_key' => '_qtrad_ld_fixture', 'fields' => 'ids')) as $old) { wp_delete_post($old, true); }
+foreach (get_posts(array('post_type' => array('sfwd-courses', 'sfwd-lessons', 'sfwd-quiz', 'sfwd-question', 'sfwd-essays', 'sfwd-certificates', 'post', 'page', 'attachment'), 'post_status' => 'any', 'numberposts' => -1, 'meta_key' => '_qtrad_ld_fixture', 'fields' => 'ids')) as $old) { wp_delete_post($old, true); }
 $admin = get_users(array('role' => 'administrator', 'number' => 1, 'fields' => 'ID'));
 wp_set_current_user((int) $admin[0]);
 $fixture = function ($type, $title, $content = '') {
@@ -44,6 +45,7 @@ $fixture = function ($type, $title, $content = '') {
 $course = $fixture('sfwd-courses', '[:en]Astronomy[:de]Astronomie[:es]Astronomía[:]', '[:en]Course text[:de]Kurstext[:es]Texto del curso[:]');
 learndash_update_setting($course, 'course_price_type', 'open');
 update_post_meta($course, 'course_sections', wp_json_encode(array(array('order' => 0, 'ID' => 1, 'post_title' => '[:en]Basics[:de]Grundlagen[:es]Fundamentos[:]', 'url' => '', 'edit_link' => '', 'tree' => array(), 'expanded' => false, 'type' => 'section-heading'))));
+$profile = $fixture('post', '[:en]Profile[:de]Profil[:es]Perfil[:]', '[ld_profile]');
 $lesson = $fixture('sfwd-lessons', '[:en]The sky[:de]Der Himmel[:es]El cielo[:]');
 learndash_update_setting($lesson, 'course', $course);
 $quiz = $fixture('sfwd-quiz', '[:en]Sky quiz[:de]Himmelsquiz[:es]Prueba del cielo[:]');
@@ -206,10 +208,56 @@ $GLOBALS['qtrad_raw_options'] = true;
 ld_check('custom label stays stored with all languages', '[:en]Test[:de]Prüfung[:es]Examen[:]', get_option('learndash_settings_custom_labels')['quiz']);
 unset($GLOBALS['qtrad_raw_options']);
 
+// Certificates: a legacy (v1) and a block-based (v2) one, each for a course the student completed.
+$certificates = array();
+$cert_text = array('en' => 'Certificate of completion', 'de' => 'Abschlusszertifikat', 'es' => 'Certificado de finalización');
+// Block-based certificates need a background image.
+$upload = wp_upload_bits('qtrad-ld-certificate.png', null, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC'));
+$background = wp_insert_attachment(array('post_mime_type' => 'image/png', 'post_title' => 'Certificate background', 'post_status' => 'inherit'), $upload['file']);
+update_post_meta($background, '_qtrad_ld_fixture', 1);
+$blocks = function ($title) use ($background) { return '<!-- wp:learndash/ld-certificate-builder {"id":' . $background . '} --><div class="wp-block-learndash-ld-certificate-builder"><!-- wp:heading --><h2 class="wp-block-heading">' . $title . '</h2><!-- /wp:heading --><!-- wp:paragraph --><p>[courseinfo show="course_title"]</p><!-- /wp:paragraph --></div><!-- /wp:learndash/ld-certificate-builder -->'; };
+foreach (array('v1' => '[:en]' . $cert_text['en'] . '[:de]' . $cert_text['de'] . '[:es]' . $cert_text['es'] . '[:] [courseinfo show="course_title"]', 'v2' => '[:en]' . $blocks($cert_text['en']) . '[:de]' . $blocks($cert_text['de']) . '[:es]' . $blocks($cert_text['es']) . '[:]') as $engine => $content) {
+    wp_set_current_user((int) $admin[0]);
+    $cert = $fixture('sfwd-certificates', '[:en]Certificate ' . $engine . '[:de]Zertifikat ' . $engine . '[:es]Certificado ' . $engine . '[:]', $content);
+    if ('v2' === $engine) { update_post_meta($cert, 'ld_certificate_builder_on', '1'); }
+    $cert_course = $fixture('sfwd-courses', '[:en]Stars ' . $engine . '[:de]Sterne ' . $engine . '[:es]Estrellas ' . $engine . '[:]');
+    learndash_update_setting($cert_course, 'course_price_type', 'open');
+    learndash_update_setting($cert_course, 'certificate', $cert);
+    $cert_lesson = $fixture('sfwd-lessons', '[:en]Lesson ' . $engine . '[:de]Lektion ' . $engine . '[:es]Lección ' . $engine . '[:]');
+    learndash_update_setting($cert_lesson, 'course', $cert_course);
+    learndash_course_add_child_to_parent($cert_course, $cert_lesson, $cert_course);
+    ld_update_course_access($student, $cert_course);
+    wp_set_current_user($student);
+    learndash_process_mark_complete($student, $cert_lesson, false, $cert_course);
+    $link = learndash_get_course_certificate_link($cert_course, $student);
+    ld_check("student completed the $engine certificate course", true, '' !== $link);
+    $certificates[$engine] = array('course' => $cert_course, 'course_path' => qtrad_strip_path_language(qtrad_relative_path((string) wp_parse_url(get_permalink($cert_course), PHP_URL_PATH))), 'title' => array('en' => 'Stars ' . $engine, 'de' => 'Sterne ' . $engine, 'es' => 'Estrellas ' . $engine), 'path' => qtrad_strip_path_language(qtrad_relative_path((string) wp_parse_url($link, PHP_URL_PATH))) . ((string) wp_parse_url($link, PHP_URL_QUERY) !== '' ? '?' . wp_parse_url($link, PHP_URL_QUERY) : ''));
+}
+require_once QTRAD_DIR . 'includes/learndash-block-parser.php';
+$parser = new Qtrad_LearnDash_Block_Parser();
+ld_lang('de');
+$parsed = $parser->parse('[:en]' . $blocks($cert_text['en']) . '[:de]' . $blocks($cert_text['de']) . '[:]');
+ld_check('block-based certificate content is parsed in German', array(1, 'Abschlusszertifikat'), array(count(array_filter($parsed, function ($b) { return null !== $b['blockName']; })), isset($parsed[0]['innerBlocks'][0]['innerHTML']) ? trim(wp_strip_all_tags($parsed[0]['innerBlocks'][0]['innerHTML'])) : null));
+update_user_meta($student, 'qtrad_language', 'es');
+$context = (object) array('learner' => get_user_by('id', $student));
+ld_check('v3 certificate values are kept in the learner\'s language', array('course.title' => 'Astronomía', 'learner.full_name' => 'Ana'), qtrad_ld_certificate_tokens(array('course.title' => '[:en]Astronomy[:de]Astronomie[:es]Astronomía[:]', 'learner.full_name' => 'Ana'), $context));
+wp_set_current_user($student);
+
 // Editing: the Quiz Builder saves one language through LearnDash's REST API; the other languages are kept.
 wp_set_current_user((int) $admin[0]);
 unset($GLOBALS['qtrad_translates_values']);
-$single = $questions['single'];
+// A question of its own, so the quiz the HTTP checks answer stays as seeded.
+$builder_post = $fixture('sfwd-question', '[:en]Question single[:de]Frage single[:es]Pregunta single[:]', '[:en]Q-single in English[:de]F-single auf Deutsch[:es]P-single en español[:]');
+$builder_model = new WpProQuiz_Model_Question();
+$builder_model->setQuizId($pro_quiz);
+$builder_model->setTitle(get_post_field('post_title', $builder_post, 'raw'));
+$builder_model->setQuestion(get_post_field('post_content', $builder_post, 'raw'));
+$builder_model->setAnswerType('single');
+$builder_model->setCorrectMsg('[:en]Right single[:de]Richtig single[:es]Correcto single[:]');
+$builder_model->setAnswerData($question_specs['single'][0]);
+$builder_model = (new WpProQuiz_Model_QuestionMapper())->save($builder_model);
+update_post_meta($builder_post, 'question_pro_id', $builder_model->getId());
+$single = array('post' => $builder_post, 'pro' => (int) $builder_model->getId());
 function ld_builder_save($post, $lang, $params) {
     $request = new WP_REST_Request('POST', '/' . LEARNDASH_REST_API_NAMESPACE . '/v1/sfwd-questions/' . $post);
     $request->set_param('qtrad_language', $lang);
@@ -255,6 +303,6 @@ $failed = array_values(array_filter($cases, function ($case) { return !$case['pa
 // Paths below the home address, without a language.
 $relative = function ($url) { return qtrad_strip_path_language(qtrad_relative_path((string) wp_parse_url($url, PHP_URL_PATH))); };
 ld_lang('en');
-$fixtures = array('quiz' => $quiz, 'pro_quiz' => $pro_quiz, 'course' => $course, 'quiz_path' => $relative(get_permalink($quiz)), 'course_path' => $relative(get_permalink($course)), 'student' => 'qtrad_ld_student', 'password' => 'qtrad-ld-student-only', 'questions' => array_map(function ($q) { return $q['pro']; }, $questions));
+$fixtures = array('quiz' => $quiz, 'pro_quiz' => $pro_quiz, 'course' => $course, 'quiz_path' => $relative(get_permalink($quiz)), 'course_path' => $relative(get_permalink($course)), 'student' => 'qtrad_ld_student', 'password' => 'qtrad-ld-student-only', 'questions' => array_map(function ($q) { return $q['pro']; }, $questions), 'certificates' => $certificates, 'profile_path' => $relative(get_permalink($profile)));
 echo wp_json_encode(array('passed' => !$failed, 'total' => count($cases), 'failed' => $failed, 'learndash' => LEARNDASH_VERSION, 'fixtures' => $fixtures, 'cases' => $cases), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) . "\n";
 exit($failed ? 1 : 0);

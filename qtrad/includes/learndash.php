@@ -60,6 +60,8 @@ function qtrad_register_learndash_hooks() {
 	// A purchase is often recorded in a payment provider's request; its emails are built in the buyer's language.
 	add_action( 'learndash_transaction_created', 'qtrad_ld_transaction_language_start', 1 );
 	add_action( 'learndash_transaction_created', 'qtrad_ld_transaction_language_end', PHP_INT_MAX );
+	// A v3 certificate stores its values when it is issued, in the learner's language.
+	add_filter( 'learndash_certificate_v3_token_values', 'qtrad_ld_certificate_tokens', 20, 2 );
 	if ( ! qtrad_translates_values() ) {
 		return;
 	}
@@ -74,6 +76,8 @@ function qtrad_register_learndash_hooks() {
 		add_filter( $hook, 'qtrad_ld_text', 20 );
 	}
 	add_filter( 'learndash_course_grid_template_post_attributes', 'qtrad_ld_course_grid_attributes', 20 );
+	// Before LearnDash checks, at priority 5, whether the certificate's first block is its builder block.
+	add_action( 'wp', 'qtrad_ld_certificate_blocks', 1 );
 	add_filter( 'get_post_metadata', 'qtrad_ld_course_sections', 12, 4 );
 	foreach ( qtrad_ld_translated_options() as $name ) {
 		add_filter( 'option_' . $name, 'qtrad_translate_option', 5 );
@@ -239,4 +243,36 @@ function qtrad_ld_transaction_language_end() {
 		restore_previous_locale();
 	}
 	qtrad_set_language( $state['language'] );
+}
+
+/** Titles and names a v3 certificate keeps, in the language of the learner it is issued to. */
+function qtrad_ld_certificate_tokens( $values, $context = null ) {
+	if ( ! is_array( $values ) ) {
+		return $values;
+	}
+	$learner = is_object( $context ) && isset( $context->learner ) && $context->learner instanceof WP_User ? $context->learner : null;
+	$lang    = $learner ? qtrad_user_language( $learner->ID ) : qtrad_current_language();
+	foreach ( $values as $key => $value ) {
+		if ( is_string( $value ) && qtrad_has_lang_tags( $value ) ) {
+			$values[ $key ] = qtrad_use_language( $value, $lang, false, false, false );
+		}
+	}
+	return $values;
+}
+
+/**
+ * Block-based (v2) certificates parse the certificate's stored blocks
+ * themselves, without the_content, also to tell whether a certificate is
+ * block-based at all; on a certificate's own address they are parsed in the
+ * current language.
+ */
+function qtrad_ld_certificate_blocks() {
+	if ( function_exists( 'is_singular' ) && is_singular( 'sfwd-certificates' ) && class_exists( 'WP_Block_Parser' ) ) {
+		require_once QTRAD_DIR . 'includes/learndash-block-parser.php';
+		add_filter( 'block_parser_class', 'qtrad_ld_block_parser_class' );
+	}
+}
+
+function qtrad_ld_block_parser_class() {
+	return 'Qtrad_LearnDash_Block_Parser';
 }

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """LearnDash over HTTP: pages and the quiz's AJAX check in the language of the page that sent it."""
-import html, http.cookiejar, json, os, re, sys, urllib.parse, urllib.request
+import html, http.cookiejar, json, os, re, shutil, subprocess, sys, unicodedata, urllib.parse, urllib.request
 fixtures = json.load(open(sys.argv[1]))['fixtures']
 base = os.environ.get('QTRAD_TEST_BASE', 'http://127.0.0.1:8931').rstrip('/')
 checks = []
@@ -42,6 +42,30 @@ try:
         check(lang + ' AJAX check grades the page language correct', graded == {'single': True, 'free_answer': True, 'cloze_answer': True}, graded)
         answer = result.get(str(q['single']), {}).get('e', {}).get('AnswerMessage', '')
         check(lang + ' AJAX message in the page language', message in answer and marker(answer) is None, answer)
+    for lang, prefix, course in (('de', '/de', 'Astronomie'), ('es', '/es', 'Astronomía')):
+        body = get(prefix + fixtures['profile_path'])
+        text = visible(body)
+        check(lang + ' profile has no language markers', marker(text) is None, marker(text))
+        check(lang + ' profile lists the course in the page language', course in text)
+    # Certificates: the link on the course page, the PDF in the page's language.
+    pdftotext = shutil.which('pdftotext')
+    check('pdftotext is available to read certificates', pdftotext)
+    texts = {'en': 'Certificate of completion', 'de': 'Abschlusszertifikat', 'es': 'Certificado de finalización'}
+    for engine, cert in sorted(fixtures.get('certificates', {}).items()):
+        for lang, prefix in (('de', '/de'), ('es', '/es')):
+            body = get(prefix + cert['course_path'])
+            link = re.search(r'href="([^"]*cert-nonce=[^"]*)"', body)
+            check(lang + ' ' + engine + ' certificate link on the course page', link)
+            if not link or not pdftotext: continue
+            url = html.unescape(link.group(1))
+            check(lang + ' ' + engine + ' certificate link keeps the language', '/' + lang + '/' in url, url)
+            pdf = opener.open(url, timeout=120).read()
+            check(lang + ' ' + engine + ' certificate is a PDF', pdf[:4] == b'%PDF', pdf[:200])
+            if pdf[:4] != b'%PDF': continue
+            text = subprocess.run([pdftotext, '-', '-'], input=pdf, stdout=subprocess.PIPE, check=True).stdout.decode('utf-8', 'replace')
+            # PDF text comes with ligatures such as fi; compatibility normalization undoes them.
+            flat = ' '.join(unicodedata.normalize('NFKC', text).split())
+            check(lang + ' ' + engine + ' certificate text in the page language', texts[lang] in flat and cert['title'][lang] in flat and marker(flat) is None, flat[:300])
 except Exception as error:
     checks.append({'case': 'HTTP execution', 'pass': False, 'error': repr(error)})
 print(json.dumps({'passed': sum(c['pass'] for c in checks), 'total': len(checks), 'cases': checks}, indent=2, ensure_ascii=False))

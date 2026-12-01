@@ -1,4 +1,4 @@
-# Compatibility in 1.13.3
+# Compatibility in 1.14.0
 
 qTrad reads comment, bracket and swirly markers and retains shared `qtranslate_*` options. It does not declare `QTX_VERSION`: it is not a particular qTranslate-X release. URL enum constants keep their historical numeric values. Only one qTranslate implementation may be active; the guard runs before exporting predecessor function names, including network-active and renamed packages.
 
@@ -56,7 +56,7 @@ No automatic activation-time rewrite occurs. Availability metadata is maintained
 
 XML sitemap endpoints remain neutral and are served without language cookies. Core/Yoast/Rank Math entries include available translated post/page/custom-post URLs. Alternate links and metadata share the routing canonical policy. Missing singular translations receive noindex. SEO.md describes overrides, archive policy and adapter limits. Language-specific menus, legacy date-formatting APIs and predecessor extension modules remain outside this release.
 
-The declared minimums remain WordPress 5.8/PHP 7.4. All 12 cells in ../tests/matrix/cells.json passed for 1.13.3 on GitHub Actions (run https://github.com/ProWoos-Devs/qtrad/actions/runs/43527054597): representative compatible pairings through WordPress 7.1.2/PHP 8.5, with MySQL 8.0 and MariaDB 10.11. Actual reports and runtime/test fingerprints live in ../tests/results/matrix/. This samples version boundaries rather than every possible combination. Legacy PHP cells verify migration compatibility, not a production hosting recommendation. The older first-round WordPress 6.8/PHP 8.5 result is retained as historical evidence and is outside core’s official pairing matrix.
+The declared minimums remain WordPress 5.8/PHP 7.4. All 12 cells in ../tests/matrix/cells.json passed for 1.14.0 on GitHub Actions (run https://github.com/ProWoos-Devs/qtrad/actions/runs/46655067370): representative compatible pairings through WordPress 7.1.2/PHP 8.5, with MySQL 8.0 and MariaDB 10.11. Actual reports and runtime/test fingerprints live in ../tests/results/matrix/. This samples version boundaries rather than every possible combination. Legacy PHP cells verify migration compatibility, not a production hosting recommendation. The older first-round WordPress 6.8/PHP 8.5 result is retained as historical evidence and is outside core’s official pairing matrix.
 
 Multisite language/options caches follow each site and restore the caller’s selection after nested switch_to_blog()/restore_current_blog() calls. Site-specific custom blocks, plugins, themes, domain routing and caches still require staging validation.
 
@@ -65,3 +65,5 @@ Multisite language/options caches follow each site and restore the caller’s se
 The plugin entry point is `qtrad/qtrad.php`, with text domain and settings page slug `qtrad`. qTrad's own names use the `qtrad_` prefix: settings in the `qtrad_settings` option, the `qtrad_edit_language` user preference, `_qtrad_*` post and term metadata, the `qtrad_seo_*` filters and the `[qtrad_switcher]` shortcode. Earlier development builds (called qTranslate Unified and qTranslate Next) were never released, so their names are not carried over.
 
 `Qtrad_Widget` is the registered widget class. The `qTranslateWidget` and `qTranslateXWidget` class names from qTranslate and qTranslate-X remain available, and the widget ID base remains `qtranslate`, so sidebars that held either predecessor's widget keep it.
+
+LearnDash LMS is commercial, so CI does not test it. For 1.14.0, LearnDash 5.3.1 was tested locally in the wp71-php85-maria cell with `QTRAD_LEARNDASH_ZIP` (42 PHP and 43 HTTP checks, see ../tests/README.md); its reports are in ../tests/results/learndash/.

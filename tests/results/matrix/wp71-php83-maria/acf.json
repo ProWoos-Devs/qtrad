@@ -1,7 +1,7 @@
 {
     "environment": {
         "wordpress": "7.1.2",
-        "php": "8.3.36",
+        "php": "8.3.37",
         "acf": "6.8.10"
     },
     "passed": 33,

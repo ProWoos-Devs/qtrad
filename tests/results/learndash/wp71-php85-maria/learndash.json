@@ -1,6 +1,6 @@
 {
     "passed": true,
-    "total": 61,
+    "total": 63,
     "failed": [],
     "learndash": "5.3.1",
     "fixtures": {
@@ -555,10 +555,22 @@
             "actual": "Lies Kapitel eins"
         },
         {
-            "case": "quiz materials stay stored with all languages",
+            "case": "a visitor-side save of LearnDash settings keeps every language of the materials",
             "pass": true,
-            "expected": true,
-            "actual": true
+            "expected": [
+                "[:en]Read chapter one[:de]Lies Kapitel eins[:es]Lee el capítulo uno[:]",
+                "3"
+            ],
+            "actual": [
+                "[:en]Read chapter one[:de]Lies Kapitel eins[:es]Lee el capítulo uno[:]",
+                "3"
+            ]
+        },
+        {
+            "case": "a changed material is saved as given",
+            "pass": true,
+            "expected": "Neu",
+            "actual": "Neu"
         },
         {
             "case": "[courseinfo] course title in Spanish",
@@ -880,6 +892,18 @@
             "actual": [
                 "Intro",
                 "Fin"
+            ]
+        },
+        {
+            "case": "with every custom field translated, materials and other settings are both shown in Spanish",
+            "pass": true,
+            "expected": [
+                "Lee el capítulo uno",
+                "Empezar"
+            ],
+            "actual": [
+                "Lee el capítulo uno",
+                "Empezar"
             ]
         }
     ]

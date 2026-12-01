@@ -314,10 +314,21 @@ $placeholder = $fixture('sfwd-question', 'Question');
 ld_builder_rename($placeholder, 'sfwd-question', 'Einführung');
 ld_check('a new step named in German replaces the placeholder title', array('Einführung', 'einfuhrung'), array(get_post_field('post_title', $placeholder, 'raw'), get_post_field('post_name', $placeholder, 'raw')));
 // The builders add their own query to a REST address that carries the language.
-$_GET = array('qtrad_language' => 'de', 'rest_route' => '/ldlms/v1/sfwd-lessons/12?force=true');
-qtrad_ld_split_rest_route();
-ld_check('a builder route with its own query is split', array('/ldlms/v1/sfwd-lessons/12', 'true'), array($_GET['rest_route'], $_GET['force']));
+$split = new WP_REST_Request('DELETE', '/ldlms/v1/sfwd-lessons/12?force=true');
+$split->set_query_params(array('qtrad_language' => 'de'));
+qtrad_ld_rest_route_query(null, rest_get_server(), $split);
+ld_check('a builder route with its own query is split', array('/ldlms/v1/sfwd-lessons/12', 'true'), array($split->get_route(), $split->get_param('force')));
+// A rename follows the language the builder was loaded in, even after the editing language changed elsewhere.
+update_user_meta((int) $admin[0], 'qtrad_edit_language', 'de');
+$_GET = array('qtrad_language' => 'es');
+ld_builder_rename($single['post'], 'sfwd-question', 'Nueva pregunta');
 $_GET = array();
+ld_check('a builder rename uses the builder\'s language', '[:en]Question single[:de]Neue Frage[:es]Nueva pregunta[:]', get_post_field('post_title', $single['post'], 'raw'));
+// A title from before qTrad keeps its text in the default language when it is renamed in another one.
+$legacy = $fixture('sfwd-question', 'Capital of France');
+ld_builder_rename($legacy, 'sfwd-question', 'Hauptstadt');
+ld_check('a plain title renamed in German keeps its English', '<!--:en-->Capital of France<!--:--><!--:de-->Hauptstadt<!--:-->', get_post_field('post_title', $legacy, 'raw'));
+delete_user_meta((int) $admin[0], 'qtrad_edit_language');
 
 // Answers that are empty in the editing language: the key the builder was loaded with keeps them apart.
 $two = $fixture('sfwd-question', '[:en]Two[:de]Zwei[:]', '[:en]Two languages[:de]Zwei Sprachen[:]');

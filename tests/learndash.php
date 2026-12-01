@@ -290,10 +290,34 @@ update_user_meta((int) $admin[0], 'qtrad_edit_language', 'de');
 $outline = array('questions' => array(array('post_title' => '[:en]A[:de]B[:]', 'correctMsg' => '[:en]Yes[:de]Ja[:]', 'answers' => array('single' => array(array('answer' => '[:en]One[:de]Eins[:]', 'sortString' => ''))))));
 $data = qtrad_ld_builder_data(array('rest' => array('root' => rest_url()), 'outline' => $outline));
 ld_check('builder data in the editing language', array('B', 'Ja', 'Eins', true), array($data['outline']['questions'][0]['post_title'], $data['outline']['questions'][0]['correctMsg'], $data['outline']['questions'][0]['answers']['single'][0]['answer'], false !== strpos($data['rest']['root'], 'qtrad_language=de&rest_route=/')));
-$GLOBALS['qtrad_merge_language'] = 'de';
-wp_update_post(array('ID' => $lesson, 'post_title' => 'Der Sternenhimmel', 'post_name' => ''));
-unset($GLOBALS['qtrad_merge_language']);
-ld_check('a step renamed in a builder keeps its other languages', array('[:en]The sky[:de]Der Sternenhimmel[:es]El cielo[:]', 'the-sky'), array(get_post_field('post_title', $lesson, 'raw'), get_post_field('post_name', $lesson, 'raw')));
+// A rename in a builder goes through LearnDash's own handler, which also copies a question's title into its table.
+foreach (array('includes/admin/class-learndash-admin-builder.php', 'includes/admin/classes-builders/class-learndash-admin-quiz-builder-metabox.php') as $file) { require_once LEARNDASH_LMS_PLUGIN_DIR . $file; }
+function ld_builder_rename($post, $type, $title) {
+    global $quiz;
+    $_POST = wp_slash(array('action' => 'learndash_builder_selector_step_title', 'builder_query_args' => array('post_id' => $post, 'post_type' => $type, 'new_title' => $title)));
+    add_filter('wp_doing_ajax', '__return_true');
+    qtrad_ld_builder_title_language();
+    remove_filter('wp_doing_ajax', '__return_true');
+    $builder = Learndash_Admin_Metabox_Quiz_Builder::add_instance();
+    $builder->builder_init($quiz);
+    ob_start();
+    try { $builder->learndash_builder_selector_step_title($_POST['builder_query_args']); } catch (Throwable $e) {}
+    ob_end_clean();
+    $_POST = array();
+}
+add_filter('wp_die_ajax_handler', function () { return function () { throw new RuntimeException('wp_die'); }; });
+add_filter('wp_die_handler', function () { return function () { throw new RuntimeException('wp_die'); }; });
+ld_builder_rename($single['post'], 'sfwd-question', 'Neue Frage');
+ld_check('a question renamed in the builder keeps its other languages, also in LearnDash\'s table', array('[:en]Question single[:de]Neue Frage[:es]Pregunta single[:]', '[:en]Question single[:de]Neue Frage[:es]Pregunta single[:]'), array(get_post_field('post_title', $single['post'], 'raw'), (new WpProQuiz_Model_QuestionMapper())->fetch((int) get_post_meta($single['post'], 'question_pro_id', true))->getTitle()));
+ld_check('the renamed question keeps its slug from the default language', 'question-single', get_post_field('post_name', $single['post'], 'raw'));
+$placeholder = $fixture('sfwd-question', 'Question');
+ld_builder_rename($placeholder, 'sfwd-question', 'Einführung');
+ld_check('a new step named in German replaces the placeholder title', array('Einführung', 'einfuhrung'), array(get_post_field('post_title', $placeholder, 'raw'), get_post_field('post_name', $placeholder, 'raw')));
+// The builders add their own query to a REST address that carries the language.
+$_GET = array('qtrad_language' => 'de', 'rest_route' => '/ldlms/v1/sfwd-lessons/12?force=true');
+qtrad_ld_split_rest_route();
+ld_check('a builder route with its own query is split', array('/ldlms/v1/sfwd-lessons/12', 'true'), array($_GET['rest_route'], $_GET['force']));
+$_GET = array();
 
 // Answers that are empty in the editing language: the key the builder was loaded with keeps them apart.
 $two = $fixture('sfwd-question', '[:en]Two[:de]Zwei[:]', '[:en]Two languages[:de]Zwei Sprachen[:]');

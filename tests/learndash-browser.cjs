@@ -35,6 +35,23 @@ async function quizWithoutReferrer(browser) {
     await route.fulfill({ response, body });
   });
   await page.goto(base + fixtures.quiz_path);
+  // Requests an integration may send another way: a Request object, and a relative address under a base element.
+  const sent = await page.evaluate(async (ajax) => {
+    const form = new FormData();
+    form.append('action', 'qtrad_probe_request');
+    await window.fetch(new Request(ajax, { method: 'POST', body: form }));
+    const baseElement = document.createElement('base');
+    baseElement.href = new URL(ajax, location.href).pathname.replace(/[^/]*$/, '');
+    document.head.appendChild(baseElement);
+    await window.fetch('admin-ajax.php?action=qtrad_probe_relative', { method: 'POST' });
+    baseElement.remove();
+    return true;
+  }, base + '/wp-admin/admin-ajax.php');
+  const probe = (name) => calls.find((c) => c.url.includes(name) || decodeURIComponent(c.post).includes(name));
+  const request = probe('qtrad_probe_request');
+  check('a Request object sent from the English page names it, with its body kept', sent && request && new URL(request.url).searchParams.get('qtrad_page_lang') === 'en' && request.post.includes('qtrad_probe_request'), request || calls.map((c) => c.url));
+  const relative = probe('qtrad_probe_relative');
+  check('a relative address under a base element names the English page', relative && new URL(relative.url).searchParams.get('qtrad_page_lang') === 'en', relative || calls.map((c) => c.url));
   await page.click('input[name="startQuiz"]');
   await page.waitForTimeout(1500);
   let typed = false;

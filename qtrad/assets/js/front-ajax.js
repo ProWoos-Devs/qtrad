@@ -7,11 +7,13 @@
 	'use strict';
 	var cfg = window.qtradFrontAjax;
 	if (!cfg || !cfg.language || !cfg.url || !window.URL) { return; }
+	// Relative addresses resolve against the document base, as the browser resolves them.
+	function base() { return (window.document && window.document.baseURI) || window.location.href; }
 	var target;
-	try { target = new window.URL(cfg.url, window.location.href); } catch (error) { return; }
+	try { target = new window.URL(cfg.url, base()); } catch (error) { return; }
 	function tag(url) {
 		try {
-			var parsed = new window.URL(url, window.location.href);
+			var parsed = new window.URL(url, base());
 			if (parsed.host !== target.host || parsed.pathname !== target.pathname || parsed.searchParams.has(cfg.param)) { return url; }
 			// The address stays as it was written; only the argument is added, before any fragment.
 			// Spaces and control characters around it are dropped, as the browser itself drops them.
@@ -33,8 +35,24 @@
 	}
 	var send = window.fetch;
 	if (send) {
+		var Req = window.Request;
 		window.fetch = function (input, init) {
+			var self = this;
 			if (typeof input === 'string' || input instanceof window.URL) { input = tag(String(input)); }
+			else if (Req && input instanceof Req && !input.bodyUsed && tag(input.url) !== input.url) {
+				// A request's address cannot change, so the same request is built again at the tagged address,
+				// with its body read from a copy and every option kept.
+				var request = input, url = tag(input.url);
+				var rebuild = function (data) {
+					var options = { method: request.method, headers: request.headers, mode: 'navigate' === request.mode ? 'same-origin' : request.mode, credentials: request.credentials, cache: request.cache, redirect: request.redirect, referrer: request.referrer, referrerPolicy: request.referrerPolicy, integrity: request.integrity, keepalive: request.keepalive, signal: request.signal };
+					if (data !== undefined) { options.body = data; }
+					var tagged;
+					try { tagged = new Req(url, options); } catch (error) { tagged = request; }
+					return send.call(self, tagged, init);
+				};
+				if (/^(GET|HEAD)$/i.test(request.method) || request.body === null) { return rebuild(undefined); }
+				return request.clone().arrayBuffer().then(rebuild);
+			}
 			return send.call(this, input, init);
 		};
 	}

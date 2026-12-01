@@ -8,7 +8,9 @@ const opened = [];
 global.window = {
   qtradFrontAjax: { url: 'http://example.test/wp-admin/admin-ajax.php', param: 'qtrad_page_lang', language: 'de' },
   location: { href: 'http://example.test/de/kurs/' },
+  document: { baseURI: 'http://example.test/de/kurs/' },
   URL,
+  Request,
   XMLHttpRequest: function () {},
   fetch: function (input) { return input; },
 };
@@ -38,4 +40,23 @@ for (const [input, expected] of cases) {
 const object = new URL('http://example.test/wp-admin/admin-ajax.php?x=1');
 assert.strictEqual(window.fetch(object), 'http://example.test/wp-admin/admin-ajax.php?x=1&qtrad_page_lang=de', 'fetch URL object');
 passed++;
-console.log(passed + ' front AJAX address cases passed.');
+// A relative address resolves against the document base, as the browser resolves it.
+window.document.baseURI = 'http://example.test/wp-admin/';
+assert.strictEqual(window.fetch('admin-ajax.php'), 'admin-ajax.php?qtrad_page_lang=de', 'relative address with a base element');
+window.document.baseURI = 'http://example.test/de/kurs/';
+assert.strictEqual(window.fetch('admin-ajax.php'), 'admin-ajax.php', 'relative address elsewhere');
+passed += 2;
+// A Request is built again at the tagged address with its method, headers and body.
+(async () => {
+  const body = new URLSearchParams({ action: 'wp_pro_quiz_admin_ajax', func: 'checkAnswers' });
+  const sent = await window.fetch(new Request('http://example.test/wp-admin/admin-ajax.php?x=1', { method: 'POST', body, headers: { 'X-Test': 'kept' }, credentials: 'include' }));
+  assert.strictEqual(sent.url, 'http://example.test/wp-admin/admin-ajax.php?x=1&qtrad_page_lang=de', 'Request address');
+  assert.deepStrictEqual([sent.method, sent.headers.get('x-test'), sent.credentials, await sent.text()], ['POST', 'kept', 'include', body.toString()], 'Request keeps its options and body');
+  assert.ok(/^application\/x-www-form-urlencoded/.test(sent.headers.get('content-type')), 'Request keeps its content type');
+  const get = await window.fetch(new Request('http://example.test/wp-admin/admin-ajax.php?action=a'));
+  assert.strictEqual(get.url, 'http://example.test/wp-admin/admin-ajax.php?action=a&qtrad_page_lang=de', 'GET Request address');
+  const other = new Request('http://example.test/wp-json/wp/v2/posts', { method: 'POST', body: 'x' });
+  assert.strictEqual(await window.fetch(other), other, 'other Request unchanged');
+  passed += 3;
+  console.log(passed + ' front AJAX address cases passed.');
+})().catch((error) => { console.error(error); process.exit(1); });

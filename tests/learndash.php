@@ -462,6 +462,16 @@ foreach ($email_cases as $label => $email_case) {
         ld_check('quiz email category names in the student\'s language', array(true, false), array(false !== strpos($body, 'Tiempo'), false !== strpos($body, 'Wetter') || false !== strpos($body, 'Weather')));
     }
 }
+// A category name that contains the whole stored quiz name is still replaced whole.
+$overlap_quiz = clone $email_quiz;
+$overlap_quiz->setName('[:en]Sky[:de]Himmel[:]');
+$overlap_category = new WpProQuiz_Model_Category();
+$overlap_category->setCategoryName('[:en]Sky[:de]Himmel[:][:es]Cielo[:]');
+$overlap_message = qtrad_ld_quiz_email_message('[:en]Category: ' . $overlap_category->getCategoryName() . '[:es]Categoría: ' . $overlap_category->getCategoryName() . '[:]', array(), $overlap_quiz, null, array($overlap_category));
+$overlap_params = qtrad_ld_quiz_email(array('email' => get_userdata($student)->user_email, 'subject' => 'x', 'msg' => $overlap_message), $overlap_quiz, 'user_mail_html');
+$GLOBALS['ld_mails'] = array();
+wp_mail($overlap_params['email'], $overlap_params['subject'], $overlap_params['msg']);
+ld_check('quiz email with a category name containing the quiz name', 'Categoría: Cielo', isset($GLOBALS['ld_mails'][0]) ? $GLOBALS['ld_mails'][0]['message'] : null);
 ld_check('quiz email settings keep their markers when read', true, qtrad_option_is_raw('learndash_settings_quizzes_email') && qtrad_option_is_raw('learndash_settings_emails_course_purchase_success') && !qtrad_option_is_raw('learndash_settings_custom_labels'));
 
 // With every custom field translated, section headings still fall back one by one.

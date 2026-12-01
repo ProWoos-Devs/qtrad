@@ -158,11 +158,14 @@ function qtrad_ld_quiz_email_message( $message, $values = array(), $quiz = null,
 	if ( ! is_string( $message ) ) {
 		return $message;
 	}
+	$map = array();
 	foreach ( qtrad_ld_quiz_email_names( $quiz, $categories ) as $name ) {
-		$message = str_replace( $name, qtrad_ld_quiz_email_placeholder( $name ), $message );
+		$map[ $name ] = qtrad_ld_quiz_email_placeholder( $name );
 		// Kept for the email filter, which gets the quiz but not these categories.
 		$GLOBALS['qtrad_ld_quiz_email_names'][ $name ] = true;
 	}
+	// One pass, longest name first, so a name that contains another is replaced whole.
+	$message = $map ? strtr( $message, $map ) : $message;
 	return preg_replace( array( '/<!--:([a-z]{2,3})-->/i', '/<!--:-->/' ), array( '[:$1]', '[:]' ), $message );
 }
 

@@ -94,8 +94,7 @@ function qtrad_enqueue_editor( $hook ) {
 	}
 	if ( $hook !== 'settings_page_qtrad' ) {
 		$screen = get_current_screen();
-		$type = $screen ? get_post_type_object( $screen->post_type ) : null;
-		if ( ! $type || ! $type->public ) { return; }
+		if ( ! $screen || ! in_array( $screen->post_type, qtrad_editor_post_types(), true ) ) { return; }
 	}
 	wp_enqueue_script( 'qtrad-settings', plugins_url( 'assets/js/settings.js', QTRAD_FILE ), array( 'common' ), QTRAD_VERSION, true );
 	wp_enqueue_style( 'qtrad-admin', plugins_url( 'assets/css/admin.css', QTRAD_FILE ), array(), QTRAD_VERSION );
@@ -148,8 +147,18 @@ function qtrad_enqueue_editor( $hook ) {
 	);
 }
 
+/** Post types whose editor gets the language switcher: public ones and those integrations add. */
+function qtrad_editor_post_types() {
+	/**
+	 * Post types edited with one language at a time.
+	 *
+	 * @param string[] $types Public post type names.
+	 */
+	return array_values( array_unique( (array) apply_filters( 'qtrad_editor_post_types', array_values( get_post_types( array( 'public' => true ), 'names' ) ) ) ) );
+}
+
 function qtrad_add_meta_boxes() {
-	$types = get_post_types( array( 'public' => true ), 'names' );
+	$types = qtrad_editor_post_types();
 	foreach ( $types as $type ) {
 		add_meta_box(
 			'qtrad-languages',

@@ -98,6 +98,7 @@ function qtrad_boot() {
 	qtrad_register_migration_hooks();
 	qtrad_register_overview_hooks();
 	qtrad_register_admin_field_hooks();
+	qtrad_register_learndash_admin_hooks();
 	qtrad_register_widget();
 	qtrad_register_menu_hooks();
 	qtrad_register_block_hooks();

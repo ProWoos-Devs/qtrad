@@ -206,6 +206,43 @@ $GLOBALS['qtrad_raw_options'] = true;
 ld_check('custom label stays stored with all languages', '[:en]Test[:de]Prüfung[:es]Examen[:]', get_option('learndash_settings_custom_labels')['quiz']);
 unset($GLOBALS['qtrad_raw_options']);
 
+// Editing: the Quiz Builder saves one language through LearnDash's REST API; the other languages are kept.
+wp_set_current_user((int) $admin[0]);
+unset($GLOBALS['qtrad_translates_values']);
+$single = $questions['single'];
+function ld_builder_save($post, $lang, $params) {
+    $request = new WP_REST_Request('POST', '/' . LEARNDASH_REST_API_NAMESPACE . '/v1/sfwd-questions/' . $post);
+    $request->set_param('qtrad_language', $lang);
+    foreach ($params as $key => $value) { $request->set_param($key, $value); }
+    return rest_do_request($request);
+}
+function ld_builder_answer($text) { return array('_answer' => $text, '_html' => false, '_points' => 1, '_correct' => false, '_sortString' => '', '_sortStringHtml' => false, '_graded' => false, '_gradingProgression' => 'not-graded-none', '_gradedType' => 'text', '_type' => 'answer'); }
+$response = ld_builder_save($single['post'], 'de', array('_correctMsg' => 'Richtig, gut gemacht'));
+ld_check('builder saves a message in German only', '[:en]Right single[:de]Richtig, gut gemacht[:es]Correcto single[:]', ld_raw_rows(array($single['pro']))[$single['pro']]['correct_msg']);
+ld_check('builder reads back the German message', 'Richtig, gut gemacht', $response->get_data()['_correctMsg']);
+$moved = array(ld_builder_answer('Grün'), ld_builder_answer('Rot'), ld_builder_answer('Dunkelblau'));
+$moved[2]['_correct'] = true;
+$response = ld_builder_save($single['post'], 'de', array('_answerData' => $moved));
+$saved = array_map(function ($answer) { return $answer->getAnswer(); }, (new WpProQuiz_Model_QuestionMapper())->fetch($single['pro'])->getAnswerData());
+ld_check('builder answers moved and edited in German keep the other languages', array('[:en]Green[:de]Grün[:es]Verde[:]', '[:en]Red[:de]Rot[:es]Rojo[:]', '[:en]Blue[:de]Dunkelblau[:es]Azul[:]'), $saved);
+ld_check('builder reads back German answers', array('Grün', 'Rot', 'Dunkelblau'), array_map(function ($a) { return $a['_answer']; }, $response->get_data()['_answerData']));
+$response = ld_builder_save($single['post'], 'es', array('_answerData' => array(ld_builder_answer('Verde'), ld_builder_answer('Azul'))));
+$saved = array_map(function ($answer) { return $answer->getAnswer(); }, (new WpProQuiz_Model_QuestionMapper())->fetch($single['pro'])->getAnswerData());
+ld_check('builder deletes an answer in Spanish', array('[:en]Green[:de]Grün[:es]Verde[:]', '[:en]Blue[:de]Dunkelblau[:es]Azul[:]'), $saved);
+$response = ld_builder_save($single['post'], 'es', array('_question' => 'P-single editada'));
+ld_check('builder question text in Spanish keeps the other languages', '[:en]Q-single in English[:de]F-single auf Deutsch[:es]P-single editada[:]', get_post_field('post_content', $single['post'], 'raw'));
+update_user_meta((int) $admin[0], 'qtrad_edit_language', 'de');
+$outline = array('questions' => array(array('post_title' => '[:en]A[:de]B[:]', 'correctMsg' => '[:en]Yes[:de]Ja[:]', 'answers' => array('single' => array(array('answer' => '[:en]One[:de]Eins[:]', 'sortString' => ''))))));
+$data = qtrad_ld_builder_data(array('rest' => array('root' => rest_url()), 'outline' => $outline));
+ld_check('builder data in the editing language', array('B', 'Ja', 'Eins', true), array($data['outline']['questions'][0]['post_title'], $data['outline']['questions'][0]['correctMsg'], $data['outline']['questions'][0]['answers']['single'][0]['answer'], false !== strpos($data['rest']['root'], 'qtrad_language=de&rest_route=/')));
+$GLOBALS['qtrad_merge_language'] = 'de';
+wp_update_post(array('ID' => $lesson, 'post_title' => 'Der Sternenhimmel', 'post_name' => ''));
+unset($GLOBALS['qtrad_merge_language']);
+ld_check('a step renamed in a builder keeps its other languages', array('[:en]The sky[:de]Der Sternenhimmel[:es]El cielo[:]', 'the-sky'), array(get_post_field('post_title', $lesson, 'raw'), get_post_field('post_name', $lesson, 'raw')));
+delete_user_meta((int) $admin[0], 'qtrad_edit_language');
+$GLOBALS['qtrad_translates_values'] = true;
+wp_set_current_user($student);
+
 // Emails go out in the recipient's language.
 update_user_meta($student, 'qtrad_language', 'es');
 ld_lang('de');

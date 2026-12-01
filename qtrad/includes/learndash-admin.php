@@ -1,9 +1,317 @@
 <?php
 /**
- * LearnDash editing: per-language inputs on the question and quiz screens and
- * in the Quiz Builder, and a notice where quiz questions cannot be translated.
+ * LearnDash editing. Questions, answers, messages, hints and result texts are
+ * edited one language at a time, the one chosen in the editor's language
+ * switcher, on the question and quiz screens and in the Quiz Builder. Every
+ * save merges into the stored value, so the other languages are kept.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
+}
+
+function qtrad_register_learndash_admin_hooks() {
+	if ( ! qtrad_learndash_active() ) {
+		return;
+	}
+	add_filter( 'qtrad_editor_post_types', 'qtrad_ld_editor_post_types' );
+	add_filter( 'learndash_header_data', 'qtrad_ld_builder_data', 200 );
+	add_filter( 'rest_request_before_callbacks', 'qtrad_ld_rest_question_merge', 20, 3 );
+	add_filter( 'rest_request_after_callbacks', 'qtrad_ld_rest_question_response', 5, 3 );
+	add_action( 'admin_init', 'qtrad_ld_builder_title_language' );
+	add_filter( 'qtrad_admin_field_rules', 'qtrad_ld_admin_field_rules', 10, 2 );
+	if ( is_admin() && ! wp_doing_ajax() ) {
+		add_action( 'admin_enqueue_scripts', 'qtrad_ld_admin_enqueue', 20 );
+		add_action( 'admin_notices', 'qtrad_ld_legacy_quiz_notice' );
+		qtrad_ld_admin_labels();
+	}
+}
+
+/** Questions and notifications are not public, but their texts are shown to students. */
+function qtrad_ld_editor_post_types( $types ) {
+	foreach ( array( 'sfwd-question', 'ld-notification' ) as $type ) {
+		if ( post_type_exists( $type ) ) {
+			$types[] = $type;
+		}
+	}
+	return $types;
+}
+
+/** The text of $value in $lang, empty when it has none: editors see what is missing. */
+function qtrad_ld_edit_text( $value, $lang ) {
+	if ( ! is_string( $value ) || ! qtrad_has_lang_tags( $value ) ) {
+		return $value;
+	}
+	$texts = qtrad_split( $value, null, false );
+	return isset( $texts[ $lang ] ) ? $texts[ $lang ] : '';
+}
+
+/**
+ * The Quiz Builder gets its questions in the editing language, and its REST
+ * address carries that language, so each save merges into it even when the
+ * language is switched on the screen before the builder is reloaded.
+ */
+function qtrad_ld_builder_data( $data ) {
+	if ( ! is_array( $data ) || qtrad_setting( 'editor_mode', 'lsb' ) === 'raw' ) {
+		return $data;
+	}
+	$lang = qtrad_admin_language();
+	if ( isset( $data['rest']['root'] ) && is_string( $data['rest']['root'] ) ) {
+		$data['rest']['root'] = home_url( '/index.php' ) . '?qtrad_language=' . rawurlencode( $lang ) . '&rest_route=/';
+	}
+	if ( isset( $data['outline']['questions'] ) && is_array( $data['outline']['questions'] ) ) {
+		foreach ( $data['outline']['questions'] as $index => $question ) {
+			foreach ( array( 'post_title', 'post_content', 'correctMsg', 'incorrectMsg', 'tipMsg' ) as $key ) {
+				if ( isset( $question[ $key ] ) ) {
+					$question[ $key ] = qtrad_ld_edit_text( $question[ $key ], $lang );
+				}
+			}
+			if ( isset( $question['answers'] ) && is_array( $question['answers'] ) ) {
+				foreach ( $question['answers'] as $type => $answers ) {
+					foreach ( (array) $answers as $position => $answer ) {
+						foreach ( array( 'answer', 'sortString' ) as $key ) {
+							if ( isset( $answer[ $key ] ) ) {
+								$question['answers'][ $type ][ $position ][ $key ] = qtrad_ld_edit_text( $answer[ $key ], $lang );
+							}
+						}
+					}
+				}
+			}
+			$data['outline']['questions'][ $index ] = $question;
+		}
+	}
+	$data['qtrad_language'] = $lang;
+	return $data;
+}
+
+/** Route of a single question in LearnDash's REST API version 1, which the Quiz Builder uses. */
+function qtrad_ld_question_route_id( $request ) {
+	if ( ! $request instanceof WP_REST_Request || ! defined( 'LEARNDASH_REST_API_NAMESPACE' ) ) {
+		return 0;
+	}
+	$pattern = '#^/' . preg_quote( LEARNDASH_REST_API_NAMESPACE, '#' ) . '/v1/sfwd-questions/(\d+)$#';
+	return preg_match( $pattern, $request->get_route(), $match ) ? (int) $match[1] : 0;
+}
+
+function qtrad_ld_request_language( $request ) {
+	$lang = $request->get_param( 'qtrad_language' );
+	return is_string( $lang ) && qtrad_is_enabled( $lang ) ? strtolower( $lang ) : qtrad_admin_language();
+}
+
+/** The stored question behind a question post, as LearnDash's own tables hold it. */
+function qtrad_ld_stored_question( $post_id ) {
+	$pro_id = (int) get_post_meta( (int) $post_id, 'question_pro_id', true );
+	if ( ! $pro_id || ! class_exists( 'WpProQuiz_Model_QuestionMapper' ) ) {
+		return null;
+	}
+	$question = ( new WpProQuiz_Model_QuestionMapper() )->fetch( $pro_id );
+	return $question instanceof WpProQuiz_Model_Question && $question->getId() ? $question : null;
+}
+
+/** A Quiz Builder save carries one language; it is merged into the stored texts. */
+function qtrad_ld_rest_question_merge( $response, $handler, $request ) {
+	$id = qtrad_ld_question_route_id( $request );
+	if ( ! $id || ! in_array( $request->get_method(), array( 'POST', 'PUT', 'PATCH' ), true ) || qtrad_setting( 'editor_mode', 'lsb' ) === 'raw' ) {
+		return $response;
+	}
+	$stored = qtrad_ld_stored_question( $id );
+	if ( ! $stored ) {
+		return $response;
+	}
+	$lang = qtrad_ld_request_language( $request );
+	$map  = array(
+		'_title'        => $stored->getTitle(),
+		'_question'     => $stored->getQuestion(),
+		'_correctMsg'   => $stored->getCorrectMsg(),
+		'_incorrectMsg' => $stored->getIncorrectMsg(),
+		'_tipMsg'       => $stored->getTipMsg(),
+	);
+	foreach ( $map as $param => $previous ) {
+		$value = $request->get_param( $param );
+		if ( is_string( $value ) ) {
+			$request->set_param( $param, qtrad_merge_field( $value, (string) $previous, $lang, '_question' === $param ? 'content' : 'text' ) );
+		}
+	}
+	$answers = $request->get_param( '_answerData' );
+	if ( is_string( $answers ) ) {
+		$answers = json_decode( $answers, true );
+	}
+	if ( is_array( $answers ) ) {
+		$request->set_param( '_answerData', qtrad_ld_merge_answers( $answers, $stored->getAnswerData(), $lang ) );
+	}
+	return $response;
+}
+
+/**
+ * The builder sends every answer of a question after each change: an edit, a
+ * new answer, a deletion or a move. Each one is matched with its stored answer
+ * by its text in the editing language; an edited text pairs with the stored
+ * answer left over. The other languages stay with the right answer.
+ */
+function qtrad_ld_merge_answers( $incoming, $stored, $lang ) {
+	$stored = is_array( $stored ) ? array_values( $stored ) : array();
+	$texts  = array();
+	foreach ( $stored as $index => $answer ) {
+		$texts[ $index ] = $answer instanceof WpProQuiz_Model_AnswerTypes
+			? array( 'answer' => (string) $answer->getAnswer(), 'sort' => (string) $answer->getSortString() )
+			: array( 'answer' => '', 'sort' => '' );
+	}
+	$keys  = array_keys( $incoming );
+	$match = array();
+	$used  = array();
+	foreach ( $keys as $position => $key ) {
+		$item = $incoming[ $key ];
+		if ( ! is_array( $item ) ) {
+			continue;
+		}
+		foreach ( $texts as $index => $text ) {
+			if ( ! isset( $used[ $index ] ) && qtrad_ld_edit_text( $text['answer'], $lang ) === ( isset( $item['_answer'] ) ? (string) $item['_answer'] : '' )
+				&& qtrad_ld_edit_text( $text['sort'], $lang ) === ( isset( $item['_sortString'] ) ? (string) $item['_sortString'] : '' ) ) {
+				$match[ $position ] = $index;
+				$used[ $index ]     = true;
+				break;
+			}
+		}
+	}
+	// The builder sends one change at a time, so what is left is an edited answer and its stored one.
+	$unused = array_values( array_diff( array_keys( $texts ), array_keys( $used ) ) );
+	foreach ( $keys as $position => $key ) {
+		if ( ! isset( $match[ $position ] ) && is_array( $incoming[ $key ] ) && $unused ) {
+			$match[ $position ] = array_shift( $unused );
+		}
+	}
+	foreach ( $keys as $position => $key ) {
+		if ( ! is_array( $incoming[ $key ] ) ) {
+			continue;
+		}
+		$previous = isset( $match[ $position ] ) ? $texts[ $match[ $position ] ] : array( 'answer' => '', 'sort' => '' );
+		foreach ( array( '_answer' => 'answer', '_sortString' => 'sort' ) as $param => $field ) {
+			if ( isset( $incoming[ $key ][ $param ] ) && is_string( $incoming[ $key ][ $param ] ) ) {
+				$incoming[ $key ][ $param ] = qtrad_merge_field( $incoming[ $key ][ $param ], $previous[ $field ], $lang );
+			}
+		}
+	}
+	return $incoming;
+}
+
+/** What the builder reads back after a save is shown in the language it edits. */
+function qtrad_ld_rest_question_response( $response, $handler, $request ) {
+	if ( ! qtrad_ld_question_route_id( $request ) || ! $response instanceof WP_REST_Response || qtrad_setting( 'editor_mode', 'lsb' ) === 'raw' ) {
+		return $response;
+	}
+	$lang = qtrad_ld_request_language( $request );
+	$data = $response->get_data();
+	if ( ! is_array( $data ) ) {
+		return $response;
+	}
+	foreach ( array( '_title', '_question', '_correctMsg', '_incorrectMsg', '_tipMsg' ) as $key ) {
+		if ( isset( $data[ $key ] ) ) {
+			$data[ $key ] = qtrad_ld_edit_text( $data[ $key ], $lang );
+		}
+	}
+	if ( isset( $data['_answerData'] ) && is_array( $data['_answerData'] ) ) {
+		foreach ( $data['_answerData'] as $index => $answer ) {
+			foreach ( array( '_answer', '_sortString' ) as $key ) {
+				if ( is_array( $answer ) && isset( $answer[ $key ] ) ) {
+					$data['_answerData'][ $index ][ $key ] = qtrad_ld_edit_text( $answer[ $key ], $lang );
+				}
+			}
+		}
+	}
+	$response->set_data( $data );
+	return $response;
+}
+
+/** A step renamed in a builder keeps its other languages. */
+function qtrad_ld_builder_title_language() {
+	// phpcs:ignore WordPress.Security.NonceVerification.Missing -- LearnDash checks the nonce of its own action; this only picks the language to merge into.
+	$action = isset( $_POST['action'] ) && is_string( $_POST['action'] ) ? sanitize_key( wp_unslash( $_POST['action'] ) ) : '';
+	if ( wp_doing_ajax() && 'learndash_builder_selector_step_title' === $action && qtrad_setting( 'editor_mode', 'lsb' ) !== 'raw' ) {
+		$GLOBALS['qtrad_merge_language'] = qtrad_admin_language();
+	}
+}
+
+/** One input per language for LearnDash's custom labels, registration labels and email subjects. */
+function qtrad_ld_admin_field_rules( $rules, $screen_id ) {
+	$rules['admin_page_learndash_lms_advanced']     = array(
+		'selector'    => 'input[type="text"][name^="learndash_settings_custom_labels["]',
+		'namePattern' => '',
+		'always'      => true,
+	);
+	$rules['admin_page_learndash_lms_registration'] = array(
+		'selector'    => 'input[type="text"][name^="learndash_settings_registration_fields["]',
+		'namePattern' => '_label\]$',
+		'always'      => false,
+	);
+	$rules['admin_page_learndash_lms_emails']       = array(
+		'selector'    => 'input[type="text"][name$="[subject]"]',
+		'namePattern' => '\[subject\]$',
+		'always'      => false,
+	);
+	return $rules;
+}
+
+/**
+ * LearnDash builds its menus and screen titles from the custom labels, which
+ * wp-admin shows in the editing language. The settings screen that edits
+ * them reads what is stored.
+ */
+function qtrad_ld_admin_labels() {
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check.
+	$page = isset( $_GET['page'] ) && is_string( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
+	if ( in_array( $page, array( 'learndash_lms_advanced', 'learndash_lms_registration' ), true ) || 'options.php' === $GLOBALS['pagenow'] ) {
+		return;
+	}
+	foreach ( qtrad_ld_translated_options() as $name ) {
+		add_filter( 'option_' . $name, 'qtrad_translate_option', 5 );
+		add_filter( 'pre_update_option_' . $name, 'qtrad_filter_update_option', 5, 3 );
+	}
+}
+
+/** Answers, messages, hints and result texts follow the editor's language switcher. */
+function qtrad_ld_admin_enqueue() {
+	$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+	if ( ! $screen || 'post' !== $screen->base || ! in_array( $screen->post_type, array( 'sfwd-question', 'sfwd-quiz' ), true ) || ! wp_script_is( 'qtrad-editor', 'enqueued' ) ) {
+		return;
+	}
+	wp_enqueue_script( 'qtrad-learndash', plugins_url( 'assets/js/learndash.js', QTRAD_FILE ), array( 'qtrad-codec', 'qtrad-editor' ), QTRAD_VERSION, true );
+	$names = array();
+	foreach ( qtrad_enabled_languages() as $lang ) {
+		$names[ $lang ] = qtrad_language_name( $lang );
+	}
+	wp_localize_script(
+		'qtrad-learndash',
+		'qtradLearnDashConfig',
+		array(
+			'enabled'      => qtrad_enabled_languages(),
+			'names'        => $names,
+			'editLang'     => qtrad_admin_language(),
+			'forceMarkers' => (bool) qtrad_setting( 'force_markers', false ),
+			'builderLang'  => qtrad_admin_language(),
+			'reloadUrl'    => wp_nonce_url( add_query_arg( 'qtrad_lang', '__LANG__' ), 'qtrad_language' ),
+			/* translators: 1: language the Quiz Builder shows, 2: language now selected */
+			'builderNote'  => __( 'The questions in the Quiz Builder are shown in %1$s. Save your changes, then reload this screen to edit them in %2$s.', 'qtrad' ),
+			/* translators: %s: language name */
+			'reloadLabel'  => __( 'Reload in %s', 'qtrad' ),
+			/* translators: 1: field label, 2: language name */
+			'fieldLabel'   => __( '%1$s (%2$s)', 'qtrad' ),
+		)
+	);
+}
+
+/**
+ * LearnDash loads quiz questions through a hook only with the Quiz Builder on
+ * and its question data upgraded. Without both, questions show every language.
+ */
+function qtrad_ld_legacy_quiz_notice() {
+	$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+	if ( ! $screen || ! current_user_can( 'manage_options' ) || ( 'sfwd-quiz' !== $screen->post_type && false === strpos( (string) $screen->id, 'learndash_lms' ) ) ) {
+		return;
+	}
+	$builder  = class_exists( 'LearnDash_Settings_Section' ) && 'yes' === LearnDash_Settings_Section::get_section_setting( 'LearnDash_Settings_Quizzes_Builder', 'enabled' );
+	$upgraded = function_exists( 'learndash_is_data_upgrade_quiz_questions_updated' ) && true === learndash_is_data_upgrade_quiz_questions_updated();
+	if ( $builder && $upgraded ) {
+		return;
+	}
+	echo '<div class="notice notice-warning"><p>' . esc_html__( 'qTrad shows quiz questions and answers in the visitor\'s language only when the LearnDash Quiz Builder is enabled and LearnDash\'s question data upgrade has run (LearnDash LMS > Settings > Advanced > Data Upgrades). Until then, quizzes show every language.', 'qtrad' ) . '</p></div>';
 }

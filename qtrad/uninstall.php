@@ -13,6 +13,7 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 }
 
 delete_metadata( 'user', 0, 'qtrad_edit_language', '', true );
+delete_metadata( 'user', 0, 'qtrad_language', '', true );
 
 $qtrad_sites = is_multisite() ? get_sites( array( 'fields' => 'ids', 'number' => 0 ) ) : array( get_current_blog_id() );
 foreach ( $qtrad_sites as $qtrad_site ) {

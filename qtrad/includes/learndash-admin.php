@@ -18,7 +18,7 @@ function qtrad_register_learndash_admin_hooks() {
 	add_filter( 'learndash_header_data', 'qtrad_ld_builder_data', 200 );
 	add_filter( 'rest_request_before_callbacks', 'qtrad_ld_rest_question_merge', 20, 3 );
 	add_filter( 'rest_request_after_callbacks', 'qtrad_ld_rest_question_response', 5, 3 );
-	add_action( 'admin_init', 'qtrad_ld_builder_title_language' );
+	add_action( 'admin_init', 'qtrad_ld_builder_title_language', 1 );
 	// Before LearnDash, at priority 50, copies the posted title and text into its question table.
 	add_action( 'save_post', 'qtrad_ld_question_post_fields', 20, 2 );
 	add_filter( 'qtrad_admin_field_rules', 'qtrad_ld_admin_field_rules', 10, 2 );
@@ -294,13 +294,31 @@ function qtrad_ld_question_post_fields( $post_id, $post ) {
 	$_POST['content']      = wp_slash( $post->post_content );
 }
 
-/** A step renamed in a builder keeps its other languages. */
+/**
+ * A step renamed in a builder keeps its other languages. LearnDash saves the
+ * posted title to the post and, for a question, to its question table, so
+ * the posted title becomes the merged one before LearnDash reads it. A title
+ * without languages yet, such as the label a new step starts with, is
+ * replaced as before.
+ */
 function qtrad_ld_builder_title_language() {
-	// phpcs:ignore WordPress.Security.NonceVerification.Missing -- LearnDash checks the nonce of its own action; this only picks the language to merge into.
+	// phpcs:ignore WordPress.Security.NonceVerification.Missing -- LearnDash checks its own request; this only completes the posted title for the user who may edit the post.
 	$action = isset( $_POST['action'] ) && is_string( $_POST['action'] ) ? sanitize_key( wp_unslash( $_POST['action'] ) ) : '';
-	if ( wp_doing_ajax() && 'learndash_builder_selector_step_title' === $action && qtrad_setting( 'editor_mode', 'lsb' ) !== 'raw' ) {
-		$GLOBALS['qtrad_merge_language'] = qtrad_admin_language();
+	if ( ! wp_doing_ajax() || 'learndash_builder_selector_step_title' !== $action || qtrad_setting( 'editor_mode', 'lsb' ) === 'raw' ) {
+		return;
 	}
+	// phpcs:ignore WordPress.Security.NonceVerification.Missing -- As above.
+	$args = isset( $_POST['builder_query_args'] ) && is_array( $_POST['builder_query_args'] ) ? wp_unslash( $_POST['builder_query_args'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- The title is sanitized below; LearnDash sanitizes it again.
+	$post_id = isset( $args['post_id'] ) ? absint( $args['post_id'] ) : 0;
+	$title   = isset( $args['new_title'] ) && is_string( $args['new_title'] ) ? sanitize_text_field( $args['new_title'] ) : '';
+	if ( ! $post_id || '' === $title || qtrad_has_lang_tags( $title ) || ! current_user_can( 'edit_post', $post_id ) ) {
+		return;
+	}
+	$stored = (string) get_post_field( 'post_title', $post_id, 'raw' );
+	if ( ! qtrad_has_lang_tags( $stored ) ) {
+		return;
+	}
+	$_POST['builder_query_args']['new_title'] = wp_slash( qtrad_merge_field( $title, $stored, qtrad_admin_language() ) );
 }
 
 /** One input per language for LearnDash's custom labels, registration labels and email subjects. */

@@ -147,6 +147,32 @@
 		entries.forEach(present);
 		builderNote();
 	});
+	/*
+	 * LearnDash's "add graduation" finds a result text box by its field name, empties it and moves it into place.
+	 * For that moment the boxes carry their names again; a result LearnDash empties starts empty in every language.
+	 */
+	document.addEventListener('click', function (event) {
+		if (!event.target.closest || !event.target.closest('.addResult')) { return; }
+		var results = entries.filter(function (entry) { return entry.id && entry.id.indexOf('resultText_') === 0; });
+		var hidden = results.map(function (entry) { var item = entry.area.closest('li'); return !!(item && item.style.display === 'none'); });
+		results.forEach(function (entry) {
+			capture(entry);
+			entry.area.setAttribute('name', entry.store.name);
+			entry.store.removeAttribute('name');
+		});
+		window.setTimeout(function () {
+			results.forEach(function (entry, index) {
+				entry.store.setAttribute('name', entry.area.getAttribute('name'));
+				entry.area.removeAttribute('name');
+				var item = entry.area.closest('li');
+				if (hidden[index] && item && item.style.display !== 'none') {
+					langs.forEach(function (lang) { entry.texts[lang] = ''; });
+					write(entry);
+					present(entry);
+				}
+			});
+		}, 0);
+	}, true);
 	document.addEventListener('submit', function () {
 		entries.forEach(capture);
 		// LearnDash empties the incorrect message of an essay question, which shows only the correct one.

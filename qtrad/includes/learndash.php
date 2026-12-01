@@ -21,7 +21,32 @@ function qtrad_register_learndash_ajax() {
 	if ( qtrad_learndash_active() ) {
 		add_filter( 'qtrad_front_ajax_actions', 'qtrad_ld_front_ajax_actions' );
 		add_filter( 'qtrad_option_is_raw', 'qtrad_ld_option_is_raw', 10, 2 );
+		qtrad_ld_split_rest_route();
 	}
+}
+
+/**
+ * The builders' REST address carries the editing language as a query
+ * argument (see qtrad_ld_builder_data()), so a route the builder extends with
+ * its own query, such as ?force=true, arrives inside rest_route. It is split
+ * back before WordPress routes the request.
+ */
+function qtrad_ld_split_rest_route() {
+	// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Routing only; the REST API authenticates the request.
+	if ( ! isset( $_GET['qtrad_language'], $_GET['rest_route'] ) || ! is_string( $_GET['rest_route'] ) || false === strpos( $_GET['rest_route'], '?' ) ) {
+		return;
+	}
+	list( $route, $query ) = explode( '?', $_GET['rest_route'], 2 ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- WordPress reads rest_route the same way.
+	$_GET['rest_route']     = $route;
+	$_REQUEST['rest_route'] = $route;
+	parse_str( $query, $args );
+	foreach ( $args as $key => $value ) {
+		if ( ! isset( $_GET[ $key ] ) ) {
+			$_GET[ $key ]     = $value;
+			$_REQUEST[ $key ] = $value;
+		}
+	}
+	// phpcs:enable
 }
 
 /** LearnDash AJAX actions that render for a student: quizzes, statistics, pagers, course grid and essays. */

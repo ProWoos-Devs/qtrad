@@ -92,8 +92,6 @@ function qtrad_filter_insert_post( $data, $postarr ) {
 		&& ! empty( $_POST['qtrad_field'] ) && is_array( $_POST['qtrad_field'] )
 		&& ( ! isset( $data['post_type'] ) || $data['post_type'] !== 'revision' );
 	$raw = wp_unslash( $data );
-	$incoming_title = isset( $raw['post_title'] ) ? $raw['post_title'] : null;
-	$merge = isset( $GLOBALS['qtrad_merge_language'] ) && is_string( $GLOBALS['qtrad_merge_language'] ) ? $GLOBALS['qtrad_merge_language'] : '';
 	$map = array( 'post_title' => 'title', 'post_content' => 'content', 'post_excerpt' => 'excerpt' );
 	foreach ( $map as $column => $key ) {
 		if ( ! isset( $raw[ $column ] ) || ! is_string( $raw[ $column ] ) ) { continue; }
@@ -122,9 +120,8 @@ function qtrad_filter_insert_post( $data, $postarr ) {
 		} else {
 			// Ordinary programmatic updates and revision restores replace the supplied
 			// fields. Callers can request a partial language update explicitly.
-			// Integrations that rename a post in one language set qtrad_merge_language for that request.
-			$lang = isset( $postarr['qtrad_language'] ) ? $postarr['qtrad_language'] : ( '' !== $merge ? $merge : qtrad_request_edit_lang() );
-			$context = isset( $postarr['qtrad_language'] ) || ( '' !== $merge && $existing ) || ( $existing && (
+			$lang = isset( $postarr['qtrad_language'] ) ? $postarr['qtrad_language'] : qtrad_request_edit_lang();
+			$context = isset( $postarr['qtrad_language'] ) || ( $existing && (
 				( isset( $_POST['post_ID'] ) && (int) $_POST['post_ID'] === (int) $existing->ID )
 				|| ( $id && $id === (int) $existing->ID )
 			) );
@@ -136,9 +133,7 @@ function qtrad_filter_insert_post( $data, $postarr ) {
 	if ( isset( $raw['post_title'] ) && qtrad_has_lang_tags( $raw['post_title'] ) ) {
 		$plain = qtrad_use_language( $raw['post_title'], qtrad_default_language(), false, true );
 		$name = isset( $raw['post_name'] ) ? $raw['post_name'] : '';
-		// A rename merged into one language: WordPress built the slug from that language's title before this filter.
-		$renamed = '' !== $merge && is_string( $incoming_title ) && $name === sanitize_title( $incoming_title );
-		if ( $plain !== '' && ( $name === '' || $renamed || $name === sanitize_title( $raw['post_title'] ) ) ) { $raw['post_name'] = sanitize_title( $plain ); }
+		if ( $plain !== '' && ( $name === '' || $name === sanitize_title( $raw['post_title'] ) ) ) { $raw['post_name'] = sanitize_title( $plain ); }
 	}
 	return wp_slash( $raw );
 }

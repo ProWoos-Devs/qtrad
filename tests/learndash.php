@@ -431,6 +431,13 @@ $GLOBALS['qtrad_translates_values'] = true;
 ld_lang('es');
 $headings = json_decode((string) get_post_meta($sections_course, 'course_sections', true), true);
 ld_check('section headings with every custom field translated: each one falls back on its own', array('Intro', 'Fin'), is_array($headings) ? array_column($headings, 'post_title') : null);
+$GLOBALS['qtrad_raw_meta'] = true;
+$with_other = get_post_meta($quiz, '_sfwd-quiz', true);
+unset($GLOBALS['qtrad_raw_meta']);
+$with_other['sfwd-quiz_qtrad_test_label'] = '[:en]Start[:de]Starten[:es]Empezar[:]';
+update_post_meta($quiz, '_sfwd-quiz', $with_other);
+$read = get_post_meta($quiz, '_sfwd-quiz', true);
+ld_check('with every custom field translated, materials and other settings are both shown in Spanish', array('Lee el capítulo uno', 'Empezar'), array($read['sfwd-quiz_quiz_materials'], $read['sfwd-quiz_qtrad_test_label']));
 // The HTTP checks run with the default settings.
 update_option('qtrad_settings', array('write_format' => 'keep', 'extra_fields' => '', 'translate_meta' => false, 'translate_options' => 'none'));
 

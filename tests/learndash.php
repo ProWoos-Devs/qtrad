@@ -313,6 +313,17 @@ ld_check('the renamed question keeps its slug from the default language', 'quest
 $placeholder = $fixture('sfwd-question', 'Question');
 ld_builder_rename($placeholder, 'sfwd-question', 'Einführung');
 ld_check('a new step named in German replaces the placeholder title, in German', array('<!--:de-->Einführung<!--:-->', 'einfuhrung'), array(get_post_field('post_title', $placeholder, 'raw'), get_post_field('post_name', $placeholder, 'raw')));
+// A label missing in the editing language is shown as "(English) Task"; that is a new step's label too.
+$GLOBALS['qtrad_raw_options'] = true;
+$raw_labels = get_option('learndash_settings_custom_labels');
+unset($GLOBALS['qtrad_raw_options']);
+update_option('learndash_settings_custom_labels', array_merge((array) $raw_labels, array('question' => '[:en]Task[:de]Aufgabe[:]')));
+$prefixed = $fixture('sfwd-question', '(English) Task');
+$_GET = array('qtrad_language' => 'es');
+ld_builder_rename($prefixed, 'sfwd-question', 'Tarea uno');
+$_GET = array();
+ld_check('a new step named with a prefixed label is replaced, in Spanish', '<!--:es-->Tarea uno<!--:-->', get_post_field('post_title', $prefixed, 'raw'));
+update_option('learndash_settings_custom_labels', $raw_labels);
 $placeholder_en = $fixture('sfwd-question', 'Question');
 $_GET = array('qtrad_language' => 'en');
 ld_builder_rename($placeholder_en, 'sfwd-question', 'Introduction');
@@ -387,6 +398,17 @@ $GLOBALS['ld_mails'] = array();
 wp_mail('student@example.invalid', '[:en]Results[:de]Ergebnisse[:es]Resultados[:]', '[:en]Your quiz[:de]Dein Quiz[:es]Tu prueba[:]');
 ld_check('email to a student goes out in their language', array('Resultados', 'Tu prueba'), isset($GLOBALS['ld_mails'][0]) ? array($GLOBALS['ld_mails'][0]['subject'], $GLOBALS['ld_mails'][0]['message']) : null);
 ld_check('quiz email settings keep their markers when read', true, qtrad_option_is_raw('learndash_settings_quizzes_email') && qtrad_option_is_raw('learndash_settings_emails_course_purchase_success') && !qtrad_option_is_raw('learndash_settings_custom_labels'));
+
+// With every custom field translated, section headings still fall back one by one.
+update_option('qtrad_settings', array('write_format' => 'keep', 'extra_fields' => '', 'translate_meta' => true, 'translate_options' => 'none'));
+qtrad_reset_config();
+qtrad_register_value_hooks();
+$sections_course = $fixture('sfwd-courses', 'Sections');
+update_post_meta($sections_course, 'course_sections', wp_json_encode(array(array('order' => 0, 'ID' => 1, 'post_title' => '[:en]Intro[:de]Einführung[:]', 'type' => 'section-heading'), array('order' => 1, 'ID' => 2, 'post_title' => '[:en]End[:de]Ende[:es]Fin[:]', 'type' => 'section-heading'))));
+$GLOBALS['qtrad_translates_values'] = true;
+ld_lang('es');
+$headings = json_decode((string) get_post_meta($sections_course, 'course_sections', true), true);
+ld_check('section headings with every custom field translated: each one falls back on its own', array('Intro', 'Fin'), is_array($headings) ? array_column($headings, 'post_title') : null);
 
 $failed = array_values(array_filter($cases, function ($case) { return !$case['pass']; }));
 // Paths below the home address, without a language.

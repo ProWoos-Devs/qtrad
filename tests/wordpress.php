@@ -836,6 +836,15 @@ if (in_array('--prepare-browser', $argv, true)) {
     flush_rewrite_rules(false);
 }
 
+// A script that loads WordPress without an HTTP request runs to its end: no language redirect, no exit.
+foreach (array('no request address' => null, 'empty request address' => '') as $label => $request_uri) {
+    $script = tempnam(sys_get_temp_dir(), 'qtrad-cli');
+    file_put_contents($script, '<?php ' . ($request_uri === null ? '' : '$_SERVER["REQUEST_URI"] = "";') . ' unset($_SERVER["HTTP_HOST"]); define("WP_PLUGIN_DIR", ' . var_export(WP_PLUGIN_DIR, true) . '); require ' . var_export($argv[1] . '/wp-load.php', true) . '; require_once ' . var_export(QTRAD_FILE, true) . '; qtrad_boot(); echo "reached the end in " . qtrad_current_language();');
+    $output = shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($script) . ' 2>/dev/null');
+    unlink($script);
+    check_case("Script loading WordPress with $label is not redirected", 'reached the end in ' . qtrad_default_language(), substr(trim((string) $output), -strlen('reached the end in ' . qtrad_default_language())));
+}
+
 echo json_encode(array('environment' => array('wordpress' => get_bloginfo('version'), 'php' => PHP_VERSION), 'browser_post_id' => $browser_id ?? null, 'browser_post_slug' => isset($browser_id) ? get_post($browser_id)->post_name : null, 'passed' => count(array_filter($results, fn($r) => $r['pass'])), 'total' => count($results), 'cases' => $results), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n";
 
 exit(count(array_filter($results, fn($r) => !$r['pass'])) ? 1 : 0);

@@ -405,6 +405,9 @@ function qtrad_convert_url( $url = '', $lang = '', $forceadmin = false, $show_de
 function qtrad_normalize_request() {
 	if ( is_admin() ) { qtrad_set_language( qtrad_default_language() ); return; }
 	if ( wp_doing_ajax() || wp_doing_cron() || ( defined( 'WP_CLI' ) && WP_CLI ) ) { qtrad_set_language( qtrad_default_language() ); return; }
+	// A script that loads WordPress without an HTTP request (a command-line script, a sandbox
+	// such as WordPress Playground) has no address to send to a language: never redirect it.
+	if ( ! isset( $_SERVER['REQUEST_URI'] ) || '' === $_SERVER['REQUEST_URI'] ) { qtrad_set_language( qtrad_default_language() ); return; }
 	$uri = qtrad_request_uri();
 	$GLOBALS['qtrad_original_uri'] = $uri;
 	$parts = qtrad_parse_local_url( '' );

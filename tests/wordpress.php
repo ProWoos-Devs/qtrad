@@ -837,9 +837,9 @@ if (in_array('--prepare-browser', $argv, true)) {
 }
 
 // A script that loads WordPress without an HTTP request runs to its end: no language redirect, no exit.
-foreach (array('no request address' => null, 'empty request address' => '') as $label => $request_uri) {
+foreach (array('no request address' => null, 'empty request address' => '', 'an address but no host' => '/') as $label => $request_uri) {
     $script = tempnam(sys_get_temp_dir(), 'qtrad-cli');
-    file_put_contents($script, '<?php ' . ($request_uri === null ? '' : '$_SERVER["REQUEST_URI"] = "";') . ' unset($_SERVER["HTTP_HOST"]); define("WP_PLUGIN_DIR", ' . var_export(WP_PLUGIN_DIR, true) . '); require ' . var_export($argv[1] . '/wp-load.php', true) . '; require_once ' . var_export(QTRAD_FILE, true) . '; qtrad_boot(); echo "reached the end in " . qtrad_current_language();');
+    file_put_contents($script, '<?php ' . ($request_uri === null ? '' : '$_SERVER["REQUEST_URI"] = ' . var_export($request_uri, true) . ';') . ' unset($_SERVER["HTTP_HOST"]); define("WP_PLUGIN_DIR", ' . var_export(WP_PLUGIN_DIR, true) . '); require ' . var_export($argv[1] . '/wp-load.php', true) . '; require_once ' . var_export(QTRAD_FILE, true) . '; qtrad_boot(); echo "reached the end in " . qtrad_current_language();');
     $output = shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($script) . ' 2>/dev/null');
     unlink($script);
     check_case("Script loading WordPress with $label is not redirected", 'reached the end in ' . qtrad_default_language(), substr(trim((string) $output), -strlen('reached the end in ' . qtrad_default_language())));

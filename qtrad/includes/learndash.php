@@ -268,7 +268,7 @@ function qtrad_ld_certificate_tokens( $values, $context = null ) {
  */
 function qtrad_ld_certificate_blocks() {
 	if ( function_exists( 'is_singular' ) && is_singular( 'sfwd-certificates' ) && class_exists( 'WP_Block_Parser' ) ) {
-		require_once QTRAD_DIR . 'includes/learndash-block-parser.php';
+		require_once QTRAD_DIR . 'includes/class-qtrad-learndash-block-parser.php';
 		add_filter( 'block_parser_class', 'qtrad_ld_block_parser_class' );
 	}
 }

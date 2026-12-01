@@ -293,8 +293,6 @@ function qtrad_ld_admin_enqueue() {
 			'builderNote'  => __( 'The questions in the Quiz Builder are shown in %1$s. Save your changes, then reload this screen to edit them in %2$s.', 'qtrad' ),
 			/* translators: %s: language name */
 			'reloadLabel'  => __( 'Reload in %s', 'qtrad' ),
-			/* translators: 1: field label, 2: language name */
-			'fieldLabel'   => __( '%1$s (%2$s)', 'qtrad' ),
 		)
 	);
 }

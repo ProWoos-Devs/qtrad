@@ -147,7 +147,7 @@ The bundled flag images are unchanged SVGs from flag-icons 7.3.2 by Panayiotis L
 * LearnDash LMS: quiz questions, answers, messages, hints and result texts in the student's language, with grading against the text the student saw; quiz checks, statistics, pagers and the course grid in the language of the page; section headings, custom labels, certificates and LearnDash emails in the student's language.
 * LearnDash LMS: answers, messages, hints and result texts are edited one language at a time on the question and quiz screens and in the Quiz Builder.
 * Emails that still carry language markers are sent in the recipient's language.
-* Integrations can let their visitor-facing AJAX requests take the language of the page that sent them (qtrad_front_ajax_actions), and add post types to the editor's language buttons (qtrad_editor_post_types).
+* Integrations can let their visitor-facing AJAX requests take the language of the page that sent them (qtrad_front_ajax_actions, and qtrad_front_ajax_shared_actions for actions wp-admin sends too), keep options with their language markers when read (qtrad_option_is_raw), and add post types to the editor's language buttons (qtrad_editor_post_types).
 
 = 1.13.3 =
 

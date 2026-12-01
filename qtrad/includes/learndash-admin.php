@@ -59,7 +59,7 @@ function qtrad_ld_builder_data( $data ) {
 	}
 	$lang = qtrad_admin_language();
 	if ( isset( $data['rest']['root'] ) && is_string( $data['rest']['root'] ) ) {
-		$data['rest']['root'] = home_url( '/index.php' ) . '?qtrad_language=' . rawurlencode( $lang ) . '&rest_route=/';
+		$data['rest']['root'] = qtrad_ld_rest_root( $data['rest']['root'], $lang );
 	}
 	// Renames go through admin-ajax.php; they carry the language too.
 	if ( isset( $data['ajaxurl'] ) && is_string( $data['ajaxurl'] ) ) {
@@ -93,6 +93,22 @@ function qtrad_ld_builder_data( $data ) {
 	}
 	$data['qtrad_language'] = $lang;
 	return $data;
+}
+
+/**
+ * The REST address with the language as a query argument, on the scheme and
+ * host of the address WordPress gave (which may force HTTPS for wp-admin).
+ * An address a filter moved to another host is left as it is; its saves then
+ * merge into the user's editing language.
+ */
+function qtrad_ld_rest_root( $root, $lang ) {
+	$given = wp_parse_url( $root );
+	$home  = wp_parse_url( home_url( '/' ) );
+	if ( ! is_array( $given ) || ! is_array( $home ) || empty( $given['host'] ) || empty( $home['host'] ) || 0 !== strcasecmp( $given['host'], $home['host'] ) ) {
+		return $root;
+	}
+	$base = set_url_scheme( home_url( '/index.php' ), isset( $given['scheme'] ) ? $given['scheme'] : null );
+	return $base . '?qtrad_language=' . rawurlencode( $lang ) . '&rest_route=/';
 }
 
 /** Route of a single question in LearnDash's REST API version 1, which the Quiz Builder uses. */
@@ -302,8 +318,8 @@ function qtrad_ld_question_post_fields( $post_id, $post ) {
  * A step renamed in a builder keeps its other languages. LearnDash saves the
  * posted title to the post and, for a question, to its question table, so
  * the posted title becomes the merged one before LearnDash reads it, in the
- * language the builder was loaded in. Only the label a new step starts with
- * is replaced as it is.
+ * language the builder was loaded in. The label a new step starts with is
+ * not kept; the typed title takes its place in that language.
  */
 function qtrad_ld_builder_title_language() {
 	// phpcs:disable WordPress.Security.NonceVerification -- LearnDash checks its own request; this only completes the posted title for a user who may edit the post.
@@ -321,7 +337,8 @@ function qtrad_ld_builder_title_language() {
 	}
 	$stored = (string) get_post_field( 'post_title', $post_id, 'raw' );
 	if ( '' === $stored || ( ! qtrad_has_lang_tags( $stored ) && qtrad_ld_is_step_placeholder( $stored, $type ) ) ) {
-		return;
+		// A new step's first title belongs to the language it is typed in.
+		$stored = '';
 	}
 	$_POST['builder_query_args']['new_title'] = wp_slash( qtrad_merge_field( $title, $stored, qtrad_is_enabled( $lang ) ? $lang : qtrad_admin_language() ) );
 }

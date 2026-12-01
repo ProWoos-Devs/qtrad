@@ -294,6 +294,45 @@ $GLOBALS['qtrad_merge_language'] = 'de';
 wp_update_post(array('ID' => $lesson, 'post_title' => 'Der Sternenhimmel', 'post_name' => ''));
 unset($GLOBALS['qtrad_merge_language']);
 ld_check('a step renamed in a builder keeps its other languages', array('[:en]The sky[:de]Der Sternenhimmel[:es]El cielo[:]', 'the-sky'), array(get_post_field('post_title', $lesson, 'raw'), get_post_field('post_name', $lesson, 'raw')));
+
+// Answers that are empty in the editing language: the key the builder was loaded with keeps them apart.
+$two = $fixture('sfwd-question', '[:en]Two[:de]Zwei[:]', '[:en]Two languages[:de]Zwei Sprachen[:]');
+$two_model = new WpProQuiz_Model_Question();
+$two_model->setQuizId($pro_quiz);
+$two_model->setAnswerType('single');
+$two_model->setAnswerData(array(ld_answer('[:en]A[:de]A1[:]'), ld_answer('[:en]B[:de]B1[:]', true), ld_answer('[:en]C[:de]C1[:]')));
+$two_model = (new WpProQuiz_Model_QuestionMapper())->save($two_model);
+update_post_meta($two, 'question_pro_id', $two_model->getId());
+$keyed = function ($stored, $spanish) {
+    $out = array();
+    foreach ($spanish as $index => $text) { $item = ld_builder_answer($text); $item['_qtradKey'] = qtrad_ld_answer_key($stored[$index], '', 'es'); $out[] = $item; }
+    return $out;
+};
+$stored_two = array('[:en]A[:de]A1[:]', '[:en]B[:de]B1[:]', '[:en]C[:de]C1[:]');
+ld_builder_save($two, 'es', array('_answerData' => $keyed($stored_two, array('', 'B-es', ''))));
+$two_answers = function () use ($two_model) { return array_map(function ($a) { return $a->getAnswer(); }, (new WpProQuiz_Model_QuestionMapper())->fetch($two_model->getId())->getAnswerData()); };
+ld_check('a Spanish answer typed where the others have no Spanish stays with its answer', array('[:en]A[:de]A1[:]', '[:en]B[:de]B1[:es]B-es[:]', '[:en]C[:de]C1[:]'), $two_answers());
+$stored_two = $two_answers();
+ld_builder_save($two, 'es', array('_answerData' => array_values(array_slice($keyed($stored_two, array('', 'B-es', '')), 1))));
+ld_check('deleting the first of answers without Spanish deletes that one', array('[:en]B[:de]B1[:es]B-es[:]', '[:en]C[:de]C1[:]'), $two_answers());
+ld_builder_save($two, 'es', array('_answerData' => array(ld_builder_answer('B-es'), ld_builder_answer('C-es'))));
+ld_check('without keys an edit pairs by position', array('[:en]B[:de]B1[:es]B-es[:]', '[:en]C[:de]C1[:es]C-es[:]'), $two_answers());
+
+// The question screen posts one language; LearnDash copies what was posted into its table.
+$_POST = array('post_ID' => (string) $single['post'], 'post_title' => 'F', 'post_content' => 'F', 'content' => 'F');
+qtrad_ld_question_post_fields($single['post'], get_post($single['post']));
+ld_check('LearnDash gets the saved question with every language', array(get_post_field('post_title', $single['post'], 'raw'), get_post_field('post_content', $single['post'], 'raw')), array(wp_unslash($_POST['post_title']), wp_unslash($_POST['post_content'])));
+$_POST = array();
+// Even if LearnDash's table holds one language, a builder edit merges into the post's text.
+$wpdb->update(ld_table('quiz_question'), array('question' => 'P-single editada'), array('id' => $single['pro']));
+ld_builder_save($single['post'], 'en', array('_question' => 'Q-single edited'));
+ld_check('builder question edit merges into the post, not LearnDash\'s copy', '[:en]Q-single edited[:de]F-single auf Deutsch[:es]P-single editada[:]', get_post_field('post_content', $single['post'], 'raw'));
+
+// Cloze points count the blanks of one language.
+$cloze_post = $questions['cloze_answer']['post'];
+ld_builder_save($cloze_post, 'en', array('_answerPointsActivated' => true, '_answerData' => array(array_merge(ld_builder_answer('The sky is {blue}.'), array('_answerType' => 'cloze_answer')))));
+$cloze_model = (new WpProQuiz_Model_QuestionMapper())->fetch($questions['cloze_answer']['pro']);
+ld_check('cloze points count the blanks of one language', array(1.0, true), array((float) $cloze_model->getPoints(), false !== strpos($cloze_model->getAnswerData()[0]->getAnswer(), '{blau}')));
 delete_user_meta((int) $admin[0], 'qtrad_edit_language');
 $GLOBALS['qtrad_translates_values'] = true;
 wp_set_current_user($student);

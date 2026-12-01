@@ -14,7 +14,9 @@ jar = http.cookiejar.CookieJar()
 opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
 def get(path): return opener.open(base + path, timeout=60).read().decode('utf-8')
 def post(path, data, referer):
-    request = urllib.request.Request(base + path, data=urllib.parse.urlencode(data).encode(), headers={'Referer': referer, 'X-Requested-With': 'XMLHttpRequest'})
+    headers = {'X-Requested-With': 'XMLHttpRequest'}
+    if referer: headers['Referer'] = referer
+    request = urllib.request.Request(base + path, data=urllib.parse.urlencode(data).encode(), headers=headers)
     return opener.open(request, timeout=60).read().decode('utf-8')
 try:
     opener.open(base + '/wp-login.php', timeout=30).read()
@@ -42,6 +44,15 @@ try:
         check(lang + ' AJAX check grades the page language correct', graded == {'single': True, 'free_answer': True, 'cloze_answer': True}, graded)
         answer = result.get(str(q['single']), {}).get('e', {}).get('AnswerMessage', '')
         check(lang + ' AJAX message in the page language', message in answer and marker(answer) is None, answer)
+    # A browser may send no Referer, or only the origin; the language cookie of the last page (Spanish) tells.
+    body = get('/es' + fixtures['quiz_path'])
+    nonce = re.search(r"quiz_nonce\s*:\s*['\"]([0-9a-f]+)['\"]", body)
+    origin = urllib.parse.urlsplit(base)
+    for name, referer in (('no referrer', None), ('origin-only referrer', origin.scheme + '://' + origin.netloc + '/')):
+        if not nonce: break
+        result = json.loads(post('/wp-admin/admin-ajax.php', {'action': 'ld_adv_quiz_pro_ajax', 'func': 'checkAnswers', 'data[quizId]': fixtures['pro_quiz'], 'data[quiz]': fixtures['quiz'], 'data[course_id]': fixtures['course'], 'data[quiz_nonce]': nonce.group(1), 'data[quiz_started]': '0', 'data[responses]': json.dumps({str(q['free_answer']): {'response': 'azul'}, str(q['single']): {'response': [False, True, False]}})}, referer))
+        answer = result.get(str(q['single']), {}).get('e', {}).get('AnswerMessage', '')
+        check('AJAX check with ' + name + ' uses the language cookie', bool(result.get(str(q['free_answer']), {}).get('c')) and 'Correcto single' in answer, answer)
     for lang, prefix, course in (('de', '/de', 'Astronomie'), ('es', '/es', 'Astronomía')):
         body = get(prefix + fixtures['profile_path'])
         text = visible(body)

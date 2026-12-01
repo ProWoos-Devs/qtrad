@@ -1,6 +1,6 @@
 {
     "passed": true,
-    "total": 42,
+    "total": 48,
     "failed": [],
     "learndash": "5.3.1",
     "fixtures": {
@@ -692,6 +692,74 @@
             "actual": [
                 "[:en]The sky[:de]Der Sternenhimmel[:es]El cielo[:]",
                 "the-sky"
+            ]
+        },
+        {
+            "case": "a Spanish answer typed where the others have no Spanish stays with its answer",
+            "pass": true,
+            "expected": [
+                "[:en]A[:de]A1[:]",
+                "[:en]B[:de]B1[:es]B-es[:]",
+                "[:en]C[:de]C1[:]"
+            ],
+            "actual": [
+                "[:en]A[:de]A1[:]",
+                "[:en]B[:de]B1[:es]B-es[:]",
+                "[:en]C[:de]C1[:]"
+            ]
+        },
+        {
+            "case": "deleting the first of answers without Spanish deletes that one",
+            "pass": true,
+            "expected": [
+                "[:en]B[:de]B1[:es]B-es[:]",
+                "[:en]C[:de]C1[:]"
+            ],
+            "actual": [
+                "[:en]B[:de]B1[:es]B-es[:]",
+                "[:en]C[:de]C1[:]"
+            ]
+        },
+        {
+            "case": "without keys an edit pairs by position",
+            "pass": true,
+            "expected": [
+                "[:en]B[:de]B1[:es]B-es[:]",
+                "[:en]C[:de]C1[:es]C-es[:]"
+            ],
+            "actual": [
+                "[:en]B[:de]B1[:es]B-es[:]",
+                "[:en]C[:de]C1[:es]C-es[:]"
+            ]
+        },
+        {
+            "case": "LearnDash gets the saved question with every language",
+            "pass": true,
+            "expected": [
+                "[:en]Question single[:de]Frage single[:es]Pregunta single[:]",
+                "[:en]Q-single in English[:de]F-single auf Deutsch[:es]P-single editada[:]"
+            ],
+            "actual": [
+                "[:en]Question single[:de]Frage single[:es]Pregunta single[:]",
+                "[:en]Q-single in English[:de]F-single auf Deutsch[:es]P-single editada[:]"
+            ]
+        },
+        {
+            "case": "builder question edit merges into the post, not LearnDash's copy",
+            "pass": true,
+            "expected": "[:en]Q-single edited[:de]F-single auf Deutsch[:es]P-single editada[:]",
+            "actual": "[:en]Q-single edited[:de]F-single auf Deutsch[:es]P-single editada[:]"
+        },
+        {
+            "case": "cloze points count the blanks of one language",
+            "pass": true,
+            "expected": [
+                1,
+                true
+            ],
+            "actual": [
+                1,
+                true
             ]
         },
         {

@@ -1,6 +1,6 @@
 {
-  "passed": 43,
-  "total": 43,
+  "passed": 45,
+  "total": 45,
   "cases": [
     {
       "case": "student is logged in",
@@ -88,6 +88,14 @@
     },
     {
       "case": "es AJAX message in the page language",
+      "pass": true
+    },
+    {
+      "case": "AJAX check with no referrer uses the language cookie",
+      "pass": true
+    },
+    {
+      "case": "AJAX check with origin-only referrer uses the language cookie",
       "pass": true
     },
     {

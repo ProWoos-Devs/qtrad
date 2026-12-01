@@ -160,6 +160,8 @@ function qtrad_ld_quiz_email_message( $message, $values = array(), $quiz = null,
 	}
 	foreach ( qtrad_ld_quiz_email_names( $quiz, $categories ) as $name ) {
 		$message = str_replace( $name, qtrad_ld_quiz_email_placeholder( $name ), $message );
+		// Kept for the email filter, which gets the quiz but not these categories.
+		$GLOBALS['qtrad_ld_quiz_email_names'][ $name ] = true;
 	}
 	return preg_replace( array( '/<!--:([a-z]{2,3})-->/i', '/<!--:-->/' ), array( '[:$1]', '[:]' ), $message );
 }
@@ -176,7 +178,7 @@ function qtrad_ld_quiz_email( $params, $quiz = null, $html_setting = '' ) {
 	if ( ! is_array( $params ) ) {
 		return $params;
 	}
-	$names = qtrad_ld_quiz_email_names( $quiz );
+	$names = array_keys( array_merge( array_fill_keys( qtrad_ld_quiz_email_names( $quiz ), true ), isset( $GLOBALS['qtrad_ld_quiz_email_names'] ) ? (array) $GLOBALS['qtrad_ld_quiz_email_names'] : array() ) );
 	if ( ! $names ) {
 		return $params;
 	}

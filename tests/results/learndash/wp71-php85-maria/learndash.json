@@ -1,6 +1,6 @@
 {
     "passed": true,
-    "total": 53,
+    "total": 56,
     "failed": [],
     "learndash": "5.3.1",
     "fixtures": {
@@ -701,16 +701,40 @@
             "actual": "question-single"
         },
         {
-            "case": "a new step named in German replaces the placeholder title",
+            "case": "a new step named in German replaces the placeholder title, in German",
             "pass": true,
             "expected": [
-                "Einführung",
+                "<!--:de-->Einführung<!--:-->",
                 "einfuhrung"
             ],
             "actual": [
-                "Einführung",
+                "<!--:de-->Einführung<!--:-->",
                 "einfuhrung"
             ]
+        },
+        {
+            "case": "a new step named in the default language gets a plain title",
+            "pass": true,
+            "expected": [
+                "Introduction",
+                "introduction"
+            ],
+            "actual": [
+                "Introduction",
+                "introduction"
+            ]
+        },
+        {
+            "case": "the builder REST address keeps the scheme WordPress gave",
+            "pass": true,
+            "expected": 0,
+            "actual": 0
+        },
+        {
+            "case": "a REST address on another host is left alone",
+            "pass": true,
+            "expected": "https:\/\/api.example.invalid\/wp-json\/",
+            "actual": "https:\/\/api.example.invalid\/wp-json\/"
         },
         {
             "case": "a builder route with its own query is split",

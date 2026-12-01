@@ -333,11 +333,13 @@ function qtrad_ld_settings_meta_keys() {
 }
 
 function qtrad_ld_materials( $value, $object_id, $meta_key, $single ) {
-	if ( null !== $value || ! empty( $GLOBALS['qtrad_raw_meta'] ) || ! in_array( $meta_key, qtrad_ld_settings_meta_keys(), true ) ) {
+	// With every custom field translated, qTrad's general filter translates the whole settings array.
+	if ( null !== $value || ! empty( $GLOBALS['qtrad_raw_meta'] ) || qtrad_setting( 'translate_meta', false ) || ! in_array( $meta_key, qtrad_ld_settings_meta_keys(), true ) ) {
 		return $value;
 	}
 	$stored = qtrad_raw_post_meta( $object_id, $meta_key );
-	if ( ! is_array( $stored ) || ! isset( $stored[0] ) || ! is_array( $stored[0] ) ) {
+	// One row, as the save below expects.
+	if ( ! is_array( $stored ) || 1 !== count( $stored ) || ! is_array( $stored[0] ) ) {
 		return $value;
 	}
 	$changed = false;

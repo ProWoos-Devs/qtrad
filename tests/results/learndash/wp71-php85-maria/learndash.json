@@ -1,6 +1,6 @@
 {
     "passed": true,
-    "total": 63,
+    "total": 68,
     "failed": [],
     "learndash": "5.3.1",
     "fixtures": {
@@ -23,31 +23,49 @@
         },
         "certificates": {
             "v1": {
-                "course": 92,
+                "course": 93,
                 "course_path": "\/courses\/stars-v1\/",
                 "title": {
                     "en": "Stars v1",
                     "de": "Sterne v1",
                     "es": "Estrellas v1"
                 },
-                "path": "\/certificates\/certificate-v1\/?course_id=92&cert-nonce=3c88aae512"
+                "path": "\/certificates\/certificate-v1\/?course_id=93&cert-nonce=0a8508e7ff"
             },
             "v2": {
-                "course": 95,
+                "course": 96,
                 "course_path": "\/courses\/stars-v2\/",
                 "title": {
                     "en": "Stars v2",
                     "de": "Sterne v2",
                     "es": "Estrellas v2"
                 },
-                "path": "\/certificates\/certificate-v2\/?course_id=95&cert-nonce=3df7e371c7"
+                "path": "\/certificates\/certificate-v2\/?course_id=96&cert-nonce=34f303d71b"
             }
         },
-        "profile_path": "\/profile\/"
+        "profile_path": "\/profile\/",
+        "editor": "qtrad_ld_editor",
+        "editor_password": "qtrad-ld-editor-only",
+        "question_posts": {
+            "single": 82,
+            "multiple": 83,
+            "free_answer": 84,
+            "sort_answer": 85,
+            "matrix_sort_answer": 86,
+            "cloze_answer": 87,
+            "assessment_answer": 88,
+            "essay": 89
+        }
     },
     "cases": [
         {
             "case": "questions are stored with all languages",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "media library has an image for the answer media button",
             "pass": true,
             "expected": true,
             "actual": true
@@ -874,6 +892,72 @@
             "actual": [
                 "Resultados",
                 "Tu prueba"
+            ]
+        },
+        {
+            "case": "quiz email (HTML) names the quiz once, in the student's language",
+            "pass": true,
+            "expected": [
+                "Terminado: Prueba del cielo",
+                1,
+                false,
+                false,
+                true
+            ],
+            "actual": [
+                "Terminado: Prueba del cielo",
+                1,
+                false,
+                false,
+                true
+            ]
+        },
+        {
+            "case": "quiz email category names in the student's language",
+            "pass": true,
+            "expected": [
+                true,
+                false
+            ],
+            "actual": [
+                true,
+                false
+            ]
+        },
+        {
+            "case": "quiz email (plain text) names the quiz once, in the student's language",
+            "pass": true,
+            "expected": [
+                "Terminado: Prueba del cielo",
+                1,
+                false,
+                false,
+                true
+            ],
+            "actual": [
+                "Terminado: Prueba del cielo",
+                1,
+                false,
+                false,
+                true
+            ]
+        },
+        {
+            "case": "quiz email (plain text with comment markers) names the quiz once, in the student's language",
+            "pass": true,
+            "expected": [
+                "Terminado: Prueba del cielo",
+                1,
+                false,
+                false,
+                true
+            ],
+            "actual": [
+                "Terminado: Prueba del cielo",
+                1,
+                false,
+                false,
+                true
             ]
         },
         {

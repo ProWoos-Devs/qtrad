@@ -412,6 +412,15 @@ $wpdb->update(ld_table('quiz_question'), array('question' => 'P-single editada')
 ld_builder_save($single['post'], 'en', array('_question' => 'Q-single edited'));
 ld_check('builder question edit merges into the post, not LearnDash\'s copy', '[:en]Q-single edited[:de]F-single auf Deutsch[:es]P-single editada[:]', get_post_field('post_content', $single['post'], 'raw'));
 
+// The builder's list of existing questions comes in the builder's language, each answer with its key.
+$picker = (new Learndash_Admin_Metabox_Quiz_Builder())->build_selector_rows_json(new WP_Query(array('post_type' => 'sfwd-question', 'p' => $single['post'], 'post_status' => 'any')));
+$_GET['qtrad_language'] = 'es';
+$picked = json_decode(qtrad_ld_selector_reply(wp_json_encode(array('selector_pager' => array(), 'selector_rows' => $picker))), true);
+unset($_GET['qtrad_language']);
+$picked_row = isset($picked['selector_rows'][0]) ? $picked['selector_rows'][0] : array();
+ld_check('builder picker rows are in the builder language with answer keys', array(false, 'Azul', true),
+    array(ld_markers(wp_json_encode($picked_row)), isset($picked_row['answers']['classic_answer'][1]['answer']) ? $picked_row['answers']['classic_answer'][1]['answer'] : null, !empty($picked_row['answers']['classic_answer'][1]['qtradKey'])));
+
 // Cloze points count the blanks of one language.
 $cloze_post = $questions['cloze_answer']['post'];
 ld_builder_save($cloze_post, 'en', array('_answerPointsActivated' => true, '_answerData' => array(array_merge(ld_builder_answer('The sky is {blue}.'), array('_answerType' => 'cloze_answer')))));

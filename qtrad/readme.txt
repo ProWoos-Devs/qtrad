@@ -147,6 +147,7 @@ The bundled flag images are unchanged SVGs from flag-icons 7.3.2 by Panayiotis L
 * LearnDash LMS: quizzes are checked in the language of the page they are taken on, also when the browser sends no referrer and the student last visited the site in another language or has it open in another tab. Pages tell the background requests of integrations their language.
 * LearnDash LMS: the quiz emails name the quiz and its categories once, in the recipient's language, when the email template has language markers of its own.
 * LearnDash LMS: an image, audio or video added to an answer with its "add media" button goes into the language being edited and is kept on save.
+* LearnDash LMS: the Quiz Builder's list of existing questions and its search show them in the editing language, like the questions already in the quiz.
 
 = 1.14.0 =
 

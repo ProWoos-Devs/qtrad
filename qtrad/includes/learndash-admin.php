@@ -16,6 +16,9 @@ function qtrad_register_learndash_admin_hooks() {
 	}
 	add_filter( 'qtrad_editor_post_types', 'qtrad_ld_editor_post_types' );
 	add_filter( 'learndash_header_data', 'qtrad_ld_builder_data', 200 );
+	// Before LearnDash answers them, at priority 10.
+	add_action( 'wp_ajax_learndash_builder_selector_pager', 'qtrad_ld_selector_buffer', 0 );
+	add_action( 'wp_ajax_learndash_builder_selector_search', 'qtrad_ld_selector_buffer', 0 );
 	add_filter( 'rest_request_before_callbacks', 'qtrad_ld_rest_question_merge', 20, 3 );
 	add_filter( 'rest_request_after_callbacks', 'qtrad_ld_rest_question_response', 5, 3 );
 	add_action( 'admin_init', 'qtrad_ld_builder_title_language', 1 );
@@ -67,32 +70,68 @@ function qtrad_ld_builder_data( $data ) {
 	}
 	if ( isset( $data['outline']['questions'] ) && is_array( $data['outline']['questions'] ) ) {
 		foreach ( $data['outline']['questions'] as $index => $question ) {
-			foreach ( array( 'post_title', 'post_content', 'correctMsg', 'incorrectMsg', 'tipMsg' ) as $key ) {
-				if ( isset( $question[ $key ] ) ) {
-					$question[ $key ] = qtrad_ld_edit_text( $question[ $key ], $lang );
-				}
-			}
-			if ( isset( $question['answers'] ) && is_array( $question['answers'] ) ) {
-				foreach ( $question['answers'] as $type => $answers ) {
-					foreach ( (array) $answers as $position => $answer ) {
-						if ( ! is_array( $answer ) ) {
-							continue;
-						}
-						// The builder keeps this key with the answer and sends it back with every save.
-						$question['answers'][ $type ][ $position ]['qtradKey'] = qtrad_ld_answer_key( isset( $answer['answer'] ) ? $answer['answer'] : '', isset( $answer['sortString'] ) ? $answer['sortString'] : '', $lang );
-						foreach ( array( 'answer', 'sortString' ) as $key ) {
-							if ( isset( $answer[ $key ] ) ) {
-								$question['answers'][ $type ][ $position ][ $key ] = qtrad_ld_edit_text( $answer[ $key ], $lang );
-							}
-						}
-					}
-				}
-			}
-			$data['outline']['questions'][ $index ] = $question;
+			$data['outline']['questions'][ $index ] = qtrad_ld_builder_question( $question, $lang );
 		}
 	}
 	$data['qtrad_language'] = $lang;
 	return $data;
+}
+
+/** A question as the Quiz Builder holds it, in the editing language, each answer with its key. */
+function qtrad_ld_builder_question( $question, $lang ) {
+	if ( ! is_array( $question ) ) {
+		return $question;
+	}
+	foreach ( array( 'post_title', 'post_content', 'correctMsg', 'incorrectMsg', 'tipMsg' ) as $key ) {
+		if ( isset( $question[ $key ] ) ) {
+			$question[ $key ] = qtrad_ld_edit_text( $question[ $key ], $lang );
+		}
+	}
+	if ( isset( $question['answers'] ) && is_array( $question['answers'] ) ) {
+		foreach ( $question['answers'] as $type => $answers ) {
+			foreach ( (array) $answers as $position => $answer ) {
+				if ( ! is_array( $answer ) ) {
+					continue;
+				}
+				// The builder keeps this key with the answer and sends it back with every save.
+				$question['answers'][ $type ][ $position ]['qtradKey'] = qtrad_ld_answer_key( isset( $answer['answer'] ) ? $answer['answer'] : '', isset( $answer['sortString'] ) ? $answer['sortString'] : '', $lang );
+				foreach ( array( 'answer', 'sortString' ) as $key ) {
+					if ( isset( $answer[ $key ] ) ) {
+						$question['answers'][ $type ][ $position ][ $key ] = qtrad_ld_edit_text( $answer[ $key ], $lang );
+					}
+				}
+			}
+		}
+	}
+	return $question;
+}
+
+/**
+ * The builder's list of existing questions, and its search, come from
+ * admin-ajax.php with the builder's language; LearnDash prints them as JSON
+ * without a filter, so the reply is put in that language the same way.
+ */
+function qtrad_ld_selector_buffer() {
+	if ( qtrad_setting( 'editor_mode', 'lsb' ) !== 'raw' ) {
+		ob_start( 'qtrad_ld_selector_reply' );
+	}
+}
+
+function qtrad_ld_selector_reply( $output ) {
+	$data = json_decode( (string) $output, true );
+	if ( ! is_array( $data ) || ! isset( $data['selector_rows'] ) || ! is_array( $data['selector_rows'] ) ) {
+		return $output;
+	}
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- LearnDash checks its own request; this only picks the language of its reply.
+	$lang = isset( $_GET['qtrad_language'] ) && is_string( $_GET['qtrad_language'] ) ? sanitize_key( wp_unslash( $_GET['qtrad_language'] ) ) : '';
+	$lang = qtrad_is_enabled( $lang ) ? $lang : qtrad_admin_language();
+	foreach ( $data['selector_rows'] as $index => $row ) {
+		if ( is_array( $row ) && isset( $row['type'] ) && 'sfwd-question' === $row['type'] ) {
+			$data['selector_rows'][ $index ] = qtrad_ld_builder_question( $row, $lang );
+		}
+	}
+	$json = wp_json_encode( $data );
+	return false === $json ? $output : $json;
 }
 
 /**

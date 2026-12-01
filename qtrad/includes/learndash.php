@@ -48,7 +48,7 @@ function qtrad_ld_rest_route_query( $result, $server, $request ) {
 
 /** LearnDash AJAX actions that wp-admin uses as well, such as its quiz statistics screens. */
 function qtrad_ld_shared_ajax_actions( $actions ) {
-	return array_merge( (array) $actions, array( 'wp_pro_quiz_admin_ajax', 'wp_pro_quiz_admin_ajax_load_data', 'wp_pro_quiz_admin_ajax_statistic_load_user' ) );
+	return array_merge( (array) $actions, array( 'wp_pro_quiz_admin_ajax', 'wp_pro_quiz_admin_ajax_statistic_load_user' ) );
 }
 
 /** LearnDash AJAX actions that render for a student: quizzes, statistics, pagers, course grid and essays. */
@@ -108,6 +108,7 @@ function qtrad_register_learndash_hooks() {
 	// Before LearnDash checks, at priority 5, whether the certificate's first block is its builder block.
 	add_action( 'wp', 'qtrad_ld_certificate_blocks', 1 );
 	add_filter( 'get_post_metadata', 'qtrad_ld_course_sections', 9, 4 );
+	add_filter( 'get_post_metadata', 'qtrad_ld_materials', 9, 4 );
 	foreach ( qtrad_ld_translated_options() as $name ) {
 		add_filter( 'option_' . $name, 'qtrad_translate_option', 5 );
 		add_filter( 'pre_update_option_' . $name, 'qtrad_filter_update_option', 5, 3 );
@@ -319,4 +320,26 @@ function qtrad_ld_certificate_blocks() {
 
 function qtrad_ld_block_parser_class() {
 	return 'Qtrad_LearnDash_Block_Parser';
+}
+
+/**
+ * Course, lesson, topic, quiz and group materials live in LearnDash's settings
+ * meta (_sfwd-quiz and so on), which LearnDash prints without the_content.
+ */
+function qtrad_ld_materials( $value, $object_id, $meta_key, $single ) {
+	if ( null !== $value || ! empty( $GLOBALS['qtrad_raw_meta'] ) || ! in_array( $meta_key, array( '_sfwd-courses', '_sfwd-lessons', '_sfwd-topic', '_sfwd-quiz', '_groups' ), true ) ) {
+		return $value;
+	}
+	$stored = qtrad_raw_post_meta( $object_id, $meta_key );
+	if ( ! is_array( $stored ) || ! isset( $stored[0] ) || ! is_array( $stored[0] ) ) {
+		return $value;
+	}
+	$changed = false;
+	foreach ( $stored[0] as $key => $setting ) {
+		if ( is_string( $key ) && '_materials' === substr( $key, -10 ) && is_string( $setting ) && qtrad_has_lang_tags( $setting ) ) {
+			$stored[0][ $key ] = qtrad_use_current( $setting );
+			$changed           = true;
+		}
+	}
+	return $changed ? ( $single ? array( $stored[0] ) : $stored ) : $value;
 }

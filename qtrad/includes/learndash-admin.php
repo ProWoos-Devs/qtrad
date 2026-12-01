@@ -271,9 +271,9 @@ function qtrad_ld_merge_answers( $incoming, $stored, $lang ) {
 	return $incoming;
 }
 
-/** What the builder reads back after a save is shown in the language it edits. */
+/** What the Quiz Builder reads back is shown in the language it edits; other API clients get the stored texts. */
 function qtrad_ld_rest_question_response( $response, $handler, $request ) {
-	if ( ! qtrad_ld_question_route_id( $request ) || ! $response instanceof WP_REST_Response || qtrad_setting( 'editor_mode', 'lsb' ) === 'raw' ) {
+	if ( ! qtrad_ld_question_route_id( $request ) || ! $response instanceof WP_REST_Response || null === $request->get_param( 'qtrad_language' ) || qtrad_setting( 'editor_mode', 'lsb' ) === 'raw' ) {
 		return $response;
 	}
 	$lang = qtrad_ld_request_language( $request );

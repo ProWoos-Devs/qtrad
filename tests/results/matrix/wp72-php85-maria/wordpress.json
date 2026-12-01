@@ -1,0 +1,2134 @@
+{
+    "environment": {
+        "wordpress": "7.2-RC4",
+        "php": "8.5.13"
+    },
+    "browser_post_id": 117,
+    "browser_post_slug": "qtrad-audit-browser-2",
+    "passed": 264,
+    "total": 264,
+    "cases": [
+        {
+            "case": "Canonical activation file is qtrad.php",
+            "pass": true,
+            "expected": "qtrad.php",
+            "actual": "qtrad.php"
+        },
+        {
+            "case": "WordPress discovers only one activatable entry",
+            "pass": true,
+            "expected": {
+                "qtrad.php": "qTrad"
+            },
+            "actual": {
+                "qtrad.php": "qTrad"
+            }
+        },
+        {
+            "case": "codec round trip bracket",
+            "pass": true,
+            "expected": {
+                "en": "Hello",
+                "de": "Hallo"
+            },
+            "actual": {
+                "en": "Hello",
+                "de": "Hallo"
+            }
+        },
+        {
+            "case": "codec round trip comment",
+            "pass": true,
+            "expected": {
+                "en": "Hello",
+                "de": "Hallo"
+            },
+            "actual": {
+                "en": "Hello",
+                "de": "Hallo"
+            }
+        },
+        {
+            "case": "codec round trip swirly",
+            "pass": true,
+            "expected": {
+                "en": "Hello",
+                "de": "Hallo"
+            },
+            "actual": {
+                "en": "Hello",
+                "de": "Hallo"
+            }
+        },
+        {
+            "case": "plain language merge preserves existing translation",
+            "pass": true,
+            "expected": "[:en]Hello[:de]Neu[:]",
+            "actual": "[:en]Hello[:de]Neu[:]"
+        },
+        {
+            "case": "classic save retains disabled Spanish translation",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "classic save preserves JSON escaping and backslashes",
+            "pass": true,
+            "expected": "<!-- wp:paragraph {\"metadata\":{\"name\":\"a\\\\b\"}} --><p>C:\\temp</p><!-- /wp:paragraph -->",
+            "actual": "<!-- wp:paragraph {\"metadata\":{\"name\":\"a\\\\b\"}} --><p>C:\\temp</p><!-- /wp:paragraph -->"
+        },
+        {
+            "case": "plain merge preserves backslash in untouched English",
+            "pass": true,
+            "expected": "<p>C:\\temp</p>",
+            "actual": "<p>C:\\temp</p>"
+        },
+        {
+            "case": "posted edit language without nonce is ignored",
+            "pass": true,
+            "expected": {
+                "en": "Neu",
+                "de": "Alt"
+            },
+            "actual": {
+                "en": "Neu",
+                "de": "Alt"
+            }
+        },
+        {
+            "case": "secondary insert does not inherit main form payload",
+            "pass": true,
+            "expected": "Secondary page",
+            "actual": "Secondary page"
+        },
+        {
+            "case": "WP-CLI reads a listed custom field as stored",
+            "pass": true,
+            "expected": "[:en]Hello[:de]Hallo[:]",
+            "actual": "[:en]Hello[:de]Hallo[:]"
+        },
+        {
+            "case": "REST and cron read a listed custom field as stored",
+            "pass": true,
+            "expected": [
+                "[:en]Hello[:de]Hallo[:]"
+            ],
+            "actual": [
+                "[:en]Hello[:de]Hallo[:]"
+            ]
+        },
+        {
+            "case": "metadata display uses selected German",
+            "pass": true,
+            "expected": "Hallo",
+            "actual": "Hallo"
+        },
+        {
+            "case": "metadata update retains both languages",
+            "pass": true,
+            "expected": {
+                "en": "Hello",
+                "de": "Neu"
+            },
+            "actual": {
+                "en": "Hello",
+                "de": "Neu"
+            }
+        },
+        {
+            "case": "metadata respects previous value condition",
+            "pass": true,
+            "expected": "[:en]Hello[:de]Hallo[:]",
+            "actual": "[:en]Hello[:de]Hallo[:]"
+        },
+        {
+            "case": "metadata reports rejected conditional update",
+            "pass": true,
+            "expected": false,
+            "actual": false
+        },
+        {
+            "case": "metadata non-single read returns every row",
+            "pass": true,
+            "expected": [
+                "Hello",
+                "Second"
+            ],
+            "actual": [
+                "Hello",
+                "Second"
+            ]
+        },
+        {
+            "case": "metadata existence is false for absent configured field",
+            "pass": true,
+            "expected": false,
+            "actual": false
+        },
+        {
+            "case": "legacy term library translates string",
+            "pass": true,
+            "expected": "Nachrichten",
+            "actual": "Nachrichten"
+        },
+        {
+            "case": "legacy term library translates array",
+            "pass": true,
+            "expected": [
+                "Nachrichten"
+            ],
+            "actual": [
+                "Nachrichten"
+            ]
+        },
+        {
+            "case": "term rename removes obsolete library key",
+            "pass": true,
+            "expected": false,
+            "actual": false
+        },
+        {
+            "case": "term rename retains disabled Spanish",
+            "pass": true,
+            "expected": "Antiguo",
+            "actual": "Antiguo"
+        },
+        {
+            "case": "AJAX-style term save keeps default-language database name",
+            "pass": true,
+            "expected": "News",
+            "actual": "News"
+        },
+        {
+            "case": "settings retain custom legacy language, default first",
+            "pass": true,
+            "expected": [
+                "xx",
+                "en"
+            ],
+            "actual": [
+                "xx",
+                "en"
+            ]
+        },
+        {
+            "case": "languages show default first, then A to Z by native name",
+            "pass": true,
+            "expected": [
+                "en",
+                "de",
+                "es"
+            ],
+            "actual": [
+                "en",
+                "de",
+                "es"
+            ]
+        },
+        {
+            "case": "qTranslate-XT built-in Lithuanian has its locale",
+            "pass": true,
+            "expected": "lt_LT",
+            "actual": "lt_LT"
+        },
+        {
+            "case": "unchanged qTranslate-XT editor mode 2 is kept",
+            "pass": true,
+            "expected": 2,
+            "actual": 2
+        },
+        {
+            "case": "unchanged language names and locales are not written",
+            "pass": true,
+            "expected": [
+                [],
+                []
+            ],
+            "actual": [
+                [],
+                []
+            ]
+        },
+        {
+            "case": "changed editor mode is written",
+            "pass": true,
+            "expected": 1,
+            "actual": 1
+        },
+        {
+            "case": "only the changed language name is written",
+            "pass": true,
+            "expected": {
+                "lt": "Lithuanian"
+            },
+            "actual": {
+                "lt": "Lithuanian"
+            }
+        },
+        {
+            "case": "legacy chooser echoes output",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "URL conversion leaves external host unchanged",
+            "pass": true,
+            "expected": "https://other.example/path?x=1",
+            "actual": "https://other.example/path?x=1"
+        },
+        {
+            "case": "URL conversion leaves mailto unchanged",
+            "pass": true,
+            "expected": "mailto:user@example.test",
+            "actual": "mailto:user@example.test"
+        },
+        {
+            "case": "neutral path /wp-comments-post.php",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "neutral path /wp-cron.php",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "neutral path /wp-signup.php",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "neutral path /wp-activate.php",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "neutral path /oauth/authorize",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "neutral path /media/clip.mp4",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "neutral path /files/archive.7z",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "ordinary page is not neutral",
+            "pass": true,
+            "expected": false,
+            "actual": false
+        },
+        {
+            "case": "core path /wp-admin/",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "core path /wp-includes/js/jquery/jquery.min.js",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "core path /wp-content/uploads/report",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "core path /wp-json/wp/v2/posts",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "core path /xmlrpc.php",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "core path /wp-login.php",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "front controller is not neutral",
+            "pass": true,
+            "expected": false,
+            "actual": false
+        },
+        {
+            "case": "PHP name outside the WordPress directory is not neutral",
+            "pass": true,
+            "expected": false,
+            "actual": false
+        },
+        {
+            "case": "moved content directory is neutral",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "former content path is not neutral once moved back",
+            "pass": true,
+            "expected": false,
+            "actual": false
+        },
+        {
+            "case": "REST stays under home with WordPress in a subdirectory",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "admin path follows the WordPress subdirectory",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "admin path at the home root stays neutral with WordPress in a subdirectory",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "login file at the home root stays neutral with WordPress in a subdirectory",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "front controller stays routed with WordPress in a subdirectory",
+            "pass": true,
+            "expected": false,
+            "actual": false
+        },
+        {
+            "case": "ordinary page stays routed with WordPress in a subdirectory",
+            "pass": true,
+            "expected": false,
+            "actual": false
+        },
+        {
+            "case": "conflict notice on edit-post is not shown",
+            "pass": true,
+            "expected": false,
+            "actual": false
+        },
+        {
+            "case": "conflict notice on plugins is shown",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "conflict notice on dashboard is shown",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "URL filters that call home_url() do not recurse into the core paths",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "REST prefix filtered after the paths were cached is neutral",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "default REST prefix is neutral again",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "index.php permalinks get query URLs",
+            "pass": true,
+            "expected": "http://127.0.0.1:8931/index.php/hello/?lang=de",
+            "actual": "http://127.0.0.1:8931/index.php/hello/?lang=de"
+        },
+        {
+            "case": "pretty permalinks keep path URLs",
+            "pass": true,
+            "expected": "http://127.0.0.1:8931/de/hello/",
+            "actual": "http://127.0.0.1:8931/de/hello/"
+        },
+        {
+            "case": "content directory on another host leaves the same local path routed",
+            "pass": true,
+            "expected": false,
+            "actual": false
+        },
+        {
+            "case": "content directory on another host keeps its local directory neutral",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "core path that comes back with a language segment is stored without it",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "settings page does not mention query fallback with pretty permalinks",
+            "pass": true,
+            "expected": false,
+            "actual": false
+        },
+        {
+            "case": "settings page has four tabs, one form and the Languages tab open",
+            "pass": true,
+            "expected": [
+                4,
+                1,
+                1
+            ],
+            "actual": [
+                4,
+                1,
+                1
+            ]
+        },
+        {
+            "case": "every settings section has its own table in the one form",
+            "pass": true,
+            "expected": 4,
+            "actual": 4
+        },
+        {
+            "case": "settings page says Path mode uses query URLs with plain permalinks",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "moved login page is neutral",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "XMLHttpRequest is recognized as a script request",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "ordinary request is not a script request",
+            "pass": true,
+            "expected": false,
+            "actual": false
+        },
+        {
+            "case": "home_url is localized outside request parsing",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "home_url stays unlocalized while core parses the request (subdirectory installs)",
+            "pass": true,
+            "expected": "http://127.0.0.1:8931",
+            "actual": "http://127.0.0.1:8931"
+        },
+        {
+            "case": "home_url is localized again after parsing",
+            "pass": true,
+            "expected": "http://127.0.0.1:8931/de/",
+            "actual": "http://127.0.0.1:8931/de/"
+        },
+        {
+            "case": "three-letter code is an enabled language",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "three-letter path prefix is stripped",
+            "pass": true,
+            "expected": "/sample/",
+            "actual": "/sample/"
+        },
+        {
+            "case": "three-letter path prefix leaves look-alike segments",
+            "pass": true,
+            "expected": "/space/",
+            "actual": "/space/"
+        },
+        {
+            "case": "URL conversion adds three-letter prefix",
+            "pass": true,
+            "expected": "http://127.0.0.1:8931/spa/sample/",
+            "actual": "http://127.0.0.1:8931/spa/sample/"
+        },
+        {
+            "case": "three-letter title is displayed",
+            "pass": true,
+            "expected": "Hola",
+            "actual": "Hola"
+        },
+        {
+            "case": "URL conversion leaves anchor unchanged",
+            "pass": true,
+            "expected": "#section",
+            "actual": "#section"
+        },
+        {
+            "case": "URL conversion preserves signed/repeated query bytes",
+            "pass": true,
+            "expected": "http://127.0.0.1:8931/de/path?a=1&a=2&v=a%20b",
+            "actual": "http://127.0.0.1:8931/de/path?a=1&a=2&v=a%20b"
+        },
+        {
+            "case": "qtrans URL wrapper respects visible default setting",
+            "pass": true,
+            "expected": "http://127.0.0.1:8931/en/page/",
+            "actual": "http://127.0.0.1:8931/en/page/"
+        },
+        {
+            "case": "neutral paths work with WordPress in subdirectory",
+            "pass": true,
+            "expected": "https://site.example/blog/wp-login.php",
+            "actual": "https://site.example/blog/wp-login.php"
+        },
+        {
+            "case": "home prefix needs path segment boundary",
+            "pass": true,
+            "expected": "/blogger/post",
+            "actual": "/blogger/post"
+        },
+        {
+            "case": "browser detection rejects q=0 languages",
+            "pass": true,
+            "expected": "",
+            "actual": ""
+        },
+        {
+            "case": "browser detection respects regional preference weights",
+            "pass": true,
+            "expected": "pt",
+            "actual": "pt"
+        },
+        {
+            "case": "zero survives joining",
+            "pass": true,
+            "expected": "0",
+            "actual": "0"
+        },
+        {
+            "case": "empty tagged translation honors show_empty",
+            "pass": true,
+            "expected": "",
+            "actual": ""
+        },
+        {
+            "case": "selected legacy public APIs exist",
+            "pass": true,
+            "expected": [],
+            "actual": []
+        },
+        {
+            "case": "Catalan missing flag has visible text fallback",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "qTranslate-X plain text availability contract",
+            "pass": true,
+            "expected": false,
+            "actual": false
+        },
+        {
+            "case": "qTranslate plain text availability contract",
+            "pass": true,
+            "expected": [
+                "en",
+                "de"
+            ],
+            "actual": [
+                "en",
+                "de"
+            ]
+        },
+        {
+            "case": "legacy join accepts string input",
+            "pass": true,
+            "expected": "<!--:en-->Hello<!--:--><!--:de-->Hallo<!--:-->",
+            "actual": "<!--:en-->Hello<!--:--><!--:de-->Hallo<!--:-->"
+        },
+        {
+            "case": "legacy force_markers option is respected",
+            "pass": true,
+            "expected": "[:en]Same[:de]Same[:]",
+            "actual": "[:en]Same[:de]Same[:]"
+        },
+        {
+            "case": "author classic save strips script and event handlers",
+            "pass": true,
+            "expected": false,
+            "actual": false
+        },
+        {
+            "case": "hide_untranslated excludes empty tagged language",
+            "pass": true,
+            "expected": [],
+            "actual": []
+        },
+        {
+            "case": "quicktags=false keeps bracket markers literal",
+            "pass": true,
+            "expected": {
+                "en": "[:en]Hello[:de]Hallo[:]",
+                "de": "[:en]Hello[:de]Hallo[:]"
+            },
+            "actual": {
+                "en": "[:en]Hello[:de]Hallo[:]",
+                "de": "[:en]Hello[:de]Hallo[:]"
+            }
+        },
+        {
+            "case": "use disabled language leaves complete source intact",
+            "pass": true,
+            "expected": "[:en]Hello[:es]Hola[:]",
+            "actual": "[:en]Hello[:es]Hola[:]"
+        },
+        {
+            "case": "shared footer survives in disabled language",
+            "pass": true,
+            "expected": "Hola footer",
+            "actual": "Hola footer"
+        },
+        {
+            "case": "new translated field uses original-compatible comments",
+            "pass": true,
+            "expected": "<!--:en-->Hello<!--:--><!--:de-->Hallo<!--:-->",
+            "actual": "<!--:en-->Hello<!--:--><!--:de-->Hallo<!--:-->"
+        },
+        {
+            "case": "more separator survives disabled language",
+            "pass": true,
+            "expected": {
+                "en": "Intro<!--more-->End",
+                "de": "Anfang<!--more-->Ende",
+                "es": "Inicio<!--more-->Fin"
+            },
+            "actual": {
+                "en": "Intro<!--more-->End",
+                "de": "Anfang<!--more-->Ende",
+                "es": "Inicio<!--more-->Fin"
+            }
+        },
+        {
+            "case": "chooser supports legacy options array",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "chooser boolean requests flags",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "qTrad widget preserves existing sidebar identity",
+            "pass": true,
+            "expected": "qtranslate",
+            "actual": "qtranslate"
+        },
+        {
+            "case": "qTranslate-X widget class preserves sidebar identity",
+            "pass": true,
+            "expected": "qtranslate",
+            "actual": "qtranslate"
+        },
+        {
+            "case": "widget retains unimplemented legacy options for rollback",
+            "pass": true,
+            "expected": "legacy-format",
+            "actual": "legacy-format"
+        },
+        {
+            "case": "widget updates hide-title",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "programmatic full replacement remains plain",
+            "pass": true,
+            "expected": "Full replacement",
+            "actual": "Full replacement"
+        },
+        {
+            "case": "programmatic partial update requires explicit context",
+            "pass": true,
+            "expected": {
+                "en": "Full replacement",
+                "de": "Neu"
+            },
+            "actual": {
+                "en": "Full replacement",
+                "de": "Neu"
+            }
+        },
+        {
+            "case": "wrong form identity cannot overwrite target",
+            "pass": true,
+            "expected": "Full value",
+            "actual": "Full value"
+        },
+        {
+            "case": "metadata conditional update selects one raw row",
+            "pass": true,
+            "expected": [
+                "[:en]First[:de]Erste[:]",
+                "[:en]Second[:de]C:\\temp[:]"
+            ],
+            "actual": [
+                "[:en]First[:de]Erste[:]",
+                "[:en]Second[:de]C:\\temp[:]"
+            ]
+        },
+        {
+            "case": "zero metadata exists",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "zero metadata is displayed",
+            "pass": true,
+            "expected": "0",
+            "actual": "0"
+        },
+        {
+            "case": "metadata respects earlier provider",
+            "pass": true,
+            "expected": "Provider value",
+            "actual": "Provider value"
+        },
+        {
+            "case": "legacy missing-translation message is retained",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "legacy policy does not append alternative content",
+            "pass": true,
+            "expected": false,
+            "actual": false
+        },
+        {
+            "case": "legacy alternative content policy is honored",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "invalid custom language returns an error",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "invalid settings do not change enabled languages",
+            "pass": true,
+            "expected": [
+                "en",
+                "de"
+            ],
+            "actual": [
+                "en",
+                "de"
+            ]
+        },
+        {
+            "case": "invalid mapped domain returns an error",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "invalid domains do not partially save",
+            "pass": true,
+            "expected": [
+                "en",
+                "de"
+            ],
+            "actual": [
+                "en",
+                "de"
+            ]
+        },
+        {
+            "case": "domain map switches configured language origins",
+            "pass": true,
+            "expected": "http://de.example:8931/path?x=1",
+            "actual": "http://de.example:8931/path?x=1"
+        },
+        {
+            "case": "mapped default always uses its mapped origin",
+            "pass": true,
+            "expected": "http://en.example:8931/path",
+            "actual": "http://en.example:8931/path"
+        },
+        {
+            "case": "different port is an external origin",
+            "pass": true,
+            "expected": "http://127.0.0.1:9999/path",
+            "actual": "http://127.0.0.1:9999/path"
+        },
+        {
+            "case": "credential-bearing URL is preserved",
+            "pass": true,
+            "expected": "http://user:pass@127.0.0.1:8931/path",
+            "actual": "http://user:pass@127.0.0.1:8931/path"
+        },
+        {
+            "case": "tel URL is preserved",
+            "pass": true,
+            "expected": "tel:+34000000000",
+            "actual": "tel:+34000000000"
+        },
+        {
+            "case": "language query removal preserves duplicate bytes",
+            "pass": true,
+            "expected": "x=1&x=2&v=a%20b",
+            "actual": "x=1&x=2&v=a%20b"
+        },
+        {
+            "case": "unindexed legacy empty translation is excluded",
+            "pass": true,
+            "expected": [],
+            "actual": []
+        },
+        {
+            "case": "indexed zero translation remains visible",
+            "pass": true,
+            "expected": [
+                99
+            ],
+            "actual": [
+                99
+            ]
+        },
+        {
+            "case": "legacy zero translation remains visible",
+            "pass": true,
+            "expected": [
+                99
+            ],
+            "actual": [
+                99
+            ]
+        },
+        {
+            "case": "custom post type REST update succeeds",
+            "pass": true,
+            "expected": 200,
+            "actual": 200
+        },
+        {
+            "case": "custom post type REST preserves disabled language",
+            "pass": true,
+            "expected": "[:en]Hello[:de]REST title[:es]Hola[:]",
+            "actual": "[:en]Hello[:de]REST title[:es]Hola[:]"
+        },
+        {
+            "case": "custom post type REST autosave succeeds",
+            "pass": true,
+            "expected": 200,
+            "actual": 200
+        },
+        {
+            "case": "autosave retains multilingual title",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "raw mode REST permits full plain replacement",
+            "pass": true,
+            "expected": "Raw replacement",
+            "actual": "Raw replacement"
+        },
+        {
+            "case": "deleting a displayed translation cleans the raw library key",
+            "pass": true,
+            "expected": false,
+            "actual": false
+        },
+        {
+            "case": "root custom language attribute survives",
+            "pass": true,
+            "expected": "data-lang=\"custom\" lang=\"de-DE\" dir=\"ltr\"",
+            "actual": "data-lang=\"custom\" lang=\"de-DE\" dir=\"ltr\""
+        },
+        {
+            "case": "root language attributes retain unrelated and XHTML attributes",
+            "pass": true,
+            "expected": "data-test=\"kept\" lang=\"de-DE\" xml:lang=\"de-DE\" dir=\"ltr\"",
+            "actual": "data-test=\"kept\" lang=\"de-DE\" xml:lang=\"de-DE\" dir=\"ltr\""
+        },
+        {
+            "case": "language menu lists every enabled language under its item",
+            "pass": true,
+            "expected": [
+                "#",
+                "http://127.0.0.1:8931/contact/",
+                "http://127.0.0.1:8931/en/sample/?x=1",
+                "http://127.0.0.1:8931/de/sample/?x=1",
+                "http://127.0.0.1:8931/es/sample/?x=1"
+            ],
+            "actual": [
+                "#",
+                "http://127.0.0.1:8931/contact/",
+                "http://127.0.0.1:8931/en/sample/?x=1",
+                "http://127.0.0.1:8931/de/sample/?x=1",
+                "http://127.0.0.1:8931/es/sample/?x=1"
+            ]
+        },
+        {
+            "case": "language menu children belong to the switcher item",
+            "pass": true,
+            "expected": [
+                "501",
+                "501",
+                "501"
+            ],
+            "actual": [
+                "501",
+                "501",
+                "501"
+            ]
+        },
+        {
+            "case": "language menu children sort after the stored items",
+            "pass": true,
+            "expected": [
+                3,
+                4,
+                5
+            ],
+            "actual": [
+                3,
+                4,
+                5
+            ]
+        },
+        {
+            "case": "language menu item keeps the default title and shows the current flag",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "language menu keeps qTranslate-X classes",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "language menu is not expanded twice",
+            "pass": true,
+            "expected": 5,
+            "actual": 5
+        },
+        {
+            "case": "current language item is marked for assistive technology",
+            "pass": true,
+            "expected": [
+                "de-DE",
+                "de-DE",
+                "true"
+            ],
+            "actual": [
+                "de-DE",
+                "de-DE",
+                "true"
+            ]
+        },
+        {
+            "case": "ordinary menu items get no language attributes",
+            "pass": true,
+            "expected": {
+                "href": "/x"
+            },
+            "actual": {
+                "href": "/x"
+            }
+        },
+        {
+            "case": "alternative language item links to the first other language",
+            "pass": true,
+            "expected": [
+                "http://127.0.0.1:8931/en/sample/?x=1",
+                "http://127.0.0.1:8931/es/sample/?x=1"
+            ],
+            "actual": [
+                "http://127.0.0.1:8931/en/sample/?x=1",
+                "http://127.0.0.1:8931/es/sample/?x=1"
+            ]
+        },
+        {
+            "case": "alternative language item is named after its language",
+            "pass": true,
+            "expected": [
+                "English",
+                "Español"
+            ],
+            "actual": [
+                "English",
+                "Español"
+            ]
+        },
+        {
+            "case": "hidden current language is left out of the language menu",
+            "pass": true,
+            "expected": [
+                "#",
+                "http://127.0.0.1:8931/en/sample/?x=1",
+                "http://127.0.0.1:8931/es/sample/?x=1"
+            ],
+            "actual": [
+                "#",
+                "http://127.0.0.1:8931/en/sample/?x=1",
+                "http://127.0.0.1:8931/es/sample/?x=1"
+            ]
+        },
+        {
+            "case": "flag-only language items carry the name as text alternative",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "translated switcher title is used without the top flag",
+            "pass": true,
+            "expected": "Sprachen",
+            "actual": "Sprachen"
+        },
+        {
+            "case": "custom links follow the current language",
+            "pass": true,
+            "expected": [
+                "http://127.0.0.1:8931/de/contact/",
+                "/contact/",
+                "http://127.0.0.1:8931/es/sample/?x=1",
+                "https://example.org/contact/",
+                "#top",
+                "http://127.0.0.1:8931/wp-content/uploads/a.pdf"
+            ],
+            "actual": [
+                "http://127.0.0.1:8931/de/contact/",
+                "/contact/",
+                "http://127.0.0.1:8931/es/sample/?x=1",
+                "https://example.org/contact/",
+                "#top",
+                "http://127.0.0.1:8931/wp-content/uploads/a.pdf"
+            ]
+        },
+        {
+            "case": "link to another language declares it without claiming the text language",
+            "pass": true,
+            "expected": {
+                "hreflang": "es-ES"
+            },
+            "actual": {
+                "hreflang": "es-ES"
+            }
+        },
+        {
+            "case": "only custom links are converted",
+            "pass": true,
+            "expected": [
+                "http://127.0.0.1:8931/de/contact/"
+            ],
+            "actual": [
+                "http://127.0.0.1:8931/de/contact/"
+            ]
+        },
+        {
+            "case": "language switcher block is registered with its display setting",
+            "pass": true,
+            "expected": [
+                true,
+                "text"
+            ],
+            "actual": [
+                true,
+                "text"
+            ]
+        },
+        {
+            "case": "block renders the accessible chooser for the current page",
+            "pass": true,
+            "expected": [
+                true,
+                true,
+                true,
+                true
+            ],
+            "actual": [
+                true,
+                true,
+                true,
+                true
+            ]
+        },
+        {
+            "case": "an unknown display falls back to text",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "storing a translated slug turns slug handling on",
+            "pass": true,
+            "expected": [
+                true,
+                "1"
+            ],
+            "actual": [
+                true,
+                "1"
+            ]
+        },
+        {
+            "case": "post link takes the slug of its language",
+            "pass": true,
+            "expected": "http://127.0.0.1:8931/s6b0f5ded73414-hallo/",
+            "actual": "http://127.0.0.1:8931/s6b0f5ded73414-hallo/"
+        },
+        {
+            "case": "qTranslate Slug meta is read",
+            "pass": true,
+            "expected": "http://127.0.0.1:8931/s6b0f5ded73414-hola/",
+            "actual": "http://127.0.0.1:8931/s6b0f5ded73414-hola/"
+        },
+        {
+            "case": "language without a translated slug keeps the stored one",
+            "pass": true,
+            "expected": "http://127.0.0.1:8931/s6b0f5ded73414-hello/",
+            "actual": "http://127.0.0.1:8931/s6b0f5ded73414-hello/"
+        },
+        {
+            "case": "links follow the current language",
+            "pass": true,
+            "expected": "http://127.0.0.1:8931/s6b0f5ded73414-hallo/",
+            "actual": "http://127.0.0.1:8931/s6b0f5ded73414-hallo/"
+        },
+        {
+            "case": "language-neutral links keep the stored slug",
+            "pass": true,
+            "expected": "http://127.0.0.1:8931/s6b0f5ded73414-hello/",
+            "actual": "http://127.0.0.1:8931/s6b0f5ded73414-hello/"
+        },
+        {
+            "case": "SEO URL of another language uses its slug",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "child page link uses the translated slug of its parent",
+            "pass": true,
+            "expected": "http://127.0.0.1:8931/s6b0f5ded73414-eltern/s6b0f5ded73414-child/",
+            "actual": "http://127.0.0.1:8931/s6b0f5ded73414-eltern/s6b0f5ded73414-child/"
+        },
+        {
+            "case": "page link translates every level",
+            "pass": true,
+            "expected": "http://127.0.0.1:8931/s6b0f5ded73414-eltern/s6b0f5ded73414-kind/",
+            "actual": "http://127.0.0.1:8931/s6b0f5ded73414-eltern/s6b0f5ded73414-kind/"
+        },
+        {
+            "case": "category link uses the translated slug of its parent",
+            "pass": true,
+            "expected": "http://127.0.0.1:8931/category/s6b0f5ded73414-kategorie/s6b0f5ded73414-sub/",
+            "actual": "http://127.0.0.1:8931/category/s6b0f5ded73414-kategorie/s6b0f5ded73414-sub/"
+        },
+        {
+            "case": "category link without a translation is unchanged",
+            "pass": true,
+            "expected": "http://127.0.0.1:8931/category/s6b0f5ded73414-cat/s6b0f5ded73414-sub/",
+            "actual": "http://127.0.0.1:8931/category/s6b0f5ded73414-cat/s6b0f5ded73414-sub/"
+        },
+        {
+            "case": "path swap leaves host and query alone",
+            "pass": true,
+            "expected": "http://news.example/x/nachrichten/?news=1",
+            "actual": "http://news.example/x/nachrichten/?news=1"
+        },
+        {
+            "case": "translated post address maps to the stored one",
+            "pass": true,
+            "expected": "/s6b0f5ded73414-hello/",
+            "actual": "/s6b0f5ded73414-hello/"
+        },
+        {
+            "case": "page number and query string survive the mapping",
+            "pass": true,
+            "expected": "/s6b0f5ded73414-hello/2/?x=1",
+            "actual": "/s6b0f5ded73414-hello/2/?x=1"
+        },
+        {
+            "case": "slug of another language is not mapped",
+            "pass": true,
+            "expected": "/s6b0f5ded73414-hallo/",
+            "actual": "/s6b0f5ded73414-hallo/"
+        },
+        {
+            "case": "stored address is left alone",
+            "pass": true,
+            "expected": "/s6b0f5ded73414-hello/",
+            "actual": "/s6b0f5ded73414-hello/"
+        },
+        {
+            "case": "translated page path maps to the stored path",
+            "pass": true,
+            "expected": "/s6b0f5ded73414-parent/s6b0f5ded73414-child/",
+            "actual": "/s6b0f5ded73414-parent/s6b0f5ded73414-child/"
+        },
+        {
+            "case": "translated parent with a stored child maps",
+            "pass": true,
+            "expected": "/s6b0f5ded73414-parent/s6b0f5ded73414-child/",
+            "actual": "/s6b0f5ded73414-parent/s6b0f5ded73414-child/"
+        },
+        {
+            "case": "translated category feed maps to the stored path",
+            "pass": true,
+            "expected": "/category/s6b0f5ded73414-cat/s6b0f5ded73414-sub/feed/",
+            "actual": "/category/s6b0f5ded73414-cat/s6b0f5ded73414-sub/feed/"
+        },
+        {
+            "case": "PATH_INFO and PHP_SELF follow the mapped path",
+            "pass": true,
+            "expected": [
+                "/s6b0f5ded73414-hello/",
+                "/index.php/s6b0f5ded73414-hello/"
+            ],
+            "actual": [
+                "/s6b0f5ded73414-hello/",
+                "/index.php/s6b0f5ded73414-hello/"
+            ]
+        },
+        {
+            "case": "category in the post address is translated",
+            "pass": true,
+            "expected": "http://127.0.0.1:8931/s6b0f5ded73414-kategorie/s6b0f5ded73414-sub/s6b0f5ded73414-hallo/",
+            "actual": "http://127.0.0.1:8931/s6b0f5ded73414-kategorie/s6b0f5ded73414-sub/s6b0f5ded73414-hallo/"
+        },
+        {
+            "case": "post under a translated category maps to the stored address",
+            "pass": true,
+            "expected": "/s6b0f5ded73414-cat/s6b0f5ded73414-sub/s6b0f5ded73414-plain/",
+            "actual": "/s6b0f5ded73414-cat/s6b0f5ded73414-sub/s6b0f5ded73414-plain/"
+        },
+        {
+            "case": "post slug stays stored where a request could not be mapped back",
+            "pass": true,
+            "expected": "http://127.0.0.1:8931/s6b0f5ded73414-hello-102/",
+            "actual": "http://127.0.0.1:8931/s6b0f5ded73414-hello-102/"
+        },
+        {
+            "case": "post name with an extension is translated",
+            "pass": true,
+            "expected": "http://127.0.0.1:8931/s6b0f5ded73414-hallo.html",
+            "actual": "http://127.0.0.1:8931/s6b0f5ded73414-hallo.html"
+        },
+        {
+            "case": "post name with an extension maps to the stored address",
+            "pass": true,
+            "expected": "/s6b0f5ded73414-hello.html",
+            "actual": "/s6b0f5ded73414-hello.html"
+        },
+        {
+            "case": "new translated slug is stored in the qTranslate-XT key",
+            "pass": true,
+            "expected": [
+                "s6b0f5ded73414-neu",
+                "s6b0f5ded73414-neu"
+            ],
+            "actual": [
+                "s6b0f5ded73414-neu",
+                "s6b0f5ded73414-neu"
+            ]
+        },
+        {
+            "case": "slug taken by a translation in that language gets a suffix",
+            "pass": true,
+            "expected": "s6b0f5ded73414-hallo-2",
+            "actual": "s6b0f5ded73414-hallo-2"
+        },
+        {
+            "case": "slug taken by a stored slug gets a suffix",
+            "pass": true,
+            "expected": "s6b0f5ded73414-plain-2",
+            "actual": "s6b0f5ded73414-plain-2"
+        },
+        {
+            "case": "same slug is free in another language",
+            "pass": true,
+            "expected": "s6b0f5ded73414-hallo",
+            "actual": "s6b0f5ded73414-hallo"
+        },
+        {
+            "case": "unchanged slug keeps its value",
+            "pass": true,
+            "expected": "s6b0f5ded73414-plain-2",
+            "actual": "s6b0f5ded73414-plain-2"
+        },
+        {
+            "case": "feed names are not usable as slugs",
+            "pass": true,
+            "expected": "feed-2",
+            "actual": "feed-2"
+        },
+        {
+            "case": "empty slug removes the translation",
+            "pass": true,
+            "expected": false,
+            "actual": false
+        },
+        {
+            "case": "slug equal to the stored one is not kept",
+            "pass": true,
+            "expected": false,
+            "actual": false
+        },
+        {
+            "case": "clearing hides an older qTranslate Slug value without deleting it",
+            "pass": true,
+            "expected": [
+                "",
+                "s6b0f5ded73414-hola",
+                "http://127.0.0.1:8931/s6b0f5ded73414-hello/"
+            ],
+            "actual": [
+                "",
+                "s6b0f5ded73414-hola",
+                "http://127.0.0.1:8931/s6b0f5ded73414-hello/"
+            ]
+        },
+        {
+            "case": "page slug is unique among pages with the same parent",
+            "pass": true,
+            "expected": "s6b0f5ded73414-kind-2",
+            "actual": "s6b0f5ded73414-kind-2"
+        },
+        {
+            "case": "page slug may repeat under another parent",
+            "pass": true,
+            "expected": "s6b0f5ded73414-kind",
+            "actual": "s6b0f5ded73414-kind"
+        },
+        {
+            "case": "term slug is unique within its taxonomy",
+            "pass": true,
+            "expected": "s6b0f5ded73414-kategorie-2",
+            "actual": "s6b0f5ded73414-kategorie-2"
+        },
+        {
+            "case": "meta box saves a sanitized slug",
+            "pass": true,
+            "expected": "s6b0f5ded73414-uber-uns",
+            "actual": "s6b0f5ded73414-uber-uns"
+        },
+        {
+            "case": "meta box ignores a wrong nonce or another post",
+            "pass": true,
+            "expected": "s6b0f5ded73414-uber-uns",
+            "actual": "s6b0f5ded73414-uber-uns"
+        },
+        {
+            "case": "term form saves a sanitized slug",
+            "pass": true,
+            "expected": "s6b0f5ded73414-unter",
+            "actual": "s6b0f5ded73414-unter"
+        },
+        {
+            "case": "bases are saved sanitized, next to settings qTrad does not own",
+            "pass": true,
+            "expected": {
+                "other_setting": "kept",
+                "taxonomy_category": {
+                    "de": "rubrik/thema"
+                },
+                "post_type_qtrad_slugbook": {
+                    "de": "bucher"
+                }
+            },
+            "actual": {
+                "other_setting": "kept",
+                "taxonomy_category": {
+                    "de": "rubrik/thema"
+                },
+                "post_type_qtrad_slugbook": {
+                    "de": "bucher"
+                }
+            }
+        },
+        {
+            "case": "category link uses the translated base",
+            "pass": true,
+            "expected": "http://127.0.0.1:8931/rubrik/thema/s6b0f5ded73414-kategorie/s6b0f5ded73414-sub/",
+            "actual": "http://127.0.0.1:8931/rubrik/thema/s6b0f5ded73414-kategorie/s6b0f5ded73414-sub/"
+        },
+        {
+            "case": "language without a translated base keeps the stored one",
+            "pass": true,
+            "expected": "http://127.0.0.1:8931/category/s6b0f5ded73414-cat/s6b0f5ded73414-sub/",
+            "actual": "http://127.0.0.1:8931/category/s6b0f5ded73414-cat/s6b0f5ded73414-sub/"
+        },
+        {
+            "case": "address under a translated base maps to the stored one",
+            "pass": true,
+            "expected": "/category/s6b0f5ded73414-cat/s6b0f5ded73414-sub/",
+            "actual": "/category/s6b0f5ded73414-cat/s6b0f5ded73414-sub/"
+        },
+        {
+            "case": "address from before the base was translated still maps",
+            "pass": true,
+            "expected": "/category/s6b0f5ded73414-cat/s6b0f5ded73414-sub/page/2/",
+            "actual": "/category/s6b0f5ded73414-cat/s6b0f5ded73414-sub/page/2/"
+        },
+        {
+            "case": "term without a translated slug maps under a translated base",
+            "pass": true,
+            "expected": "/category/s6b0f5ded73414-plaincat/",
+            "actual": "/category/s6b0f5ded73414-plaincat/"
+        },
+        {
+            "case": "custom post type link uses the translated base",
+            "pass": true,
+            "expected": "http://127.0.0.1:8931/bucher/s6b0f5ded73414-book/",
+            "actual": "http://127.0.0.1:8931/bucher/s6b0f5ded73414-book/"
+        },
+        {
+            "case": "custom post type address under a translated base maps to the stored one",
+            "pass": true,
+            "expected": "/slugbooks/s6b0f5ded73414-book/",
+            "actual": "/slugbooks/s6b0f5ded73414-book/"
+        },
+        {
+            "case": "custom post type address with translated base and slug maps",
+            "pass": true,
+            "expected": "/slugbooks/s6b0f5ded73414-book/",
+            "actual": "/slugbooks/s6b0f5ded73414-book/"
+        },
+        {
+            "case": "custom field with markers is read in the current language",
+            "pass": true,
+            "expected": [
+                "Unter"
+            ],
+            "actual": [
+                "Unter"
+            ]
+        },
+        {
+            "case": "nested custom field values are translated",
+            "pass": true,
+            "expected": [
+                {
+                    "label": "Eins",
+                    "n": 3,
+                    "deep": [
+                        "Zwei"
+                    ]
+                }
+            ],
+            "actual": [
+                {
+                    "label": "Eins",
+                    "n": 3,
+                    "deep": [
+                        "Zwei"
+                    ]
+                }
+            ]
+        },
+        {
+            "case": "custom field without markers is left to WordPress",
+            "pass": true,
+            "expected": null,
+            "actual": null
+        },
+        {
+            "case": "all custom fields at once come translated, as stored rows",
+            "pass": true,
+            "expected": [
+                "Unter",
+                "a:3:{s:5:\"label\";s:4:\"Eins\";s:1:\"n\";i:3;s:4:\"deep\";a:1:{i:0;s:4:\"Zwei\";}}",
+                "Plain"
+            ],
+            "actual": [
+                "Unter",
+                "a:3:{s:5:\"label\";s:4:\"Eins\";s:1:\"n\";i:3;s:4:\"deep\";a:1:{i:0;s:4:\"Zwei\";}}",
+                "Plain"
+            ]
+        },
+        {
+            "case": "value of an earlier metadata provider is kept",
+            "pass": true,
+            "expected": "given",
+            "actual": "given"
+        },
+        {
+            "case": "wp-admin, REST and cron read custom fields as stored",
+            "pass": true,
+            "expected": null,
+            "actual": null
+        },
+        {
+            "case": "get_post_meta returns the current language",
+            "pass": true,
+            "expected": "Unter",
+            "actual": "Unter"
+        },
+        {
+            "case": "raw reads still see every language",
+            "pass": true,
+            "expected": [
+                "[:en]Sub[:de]Unter[:]"
+            ],
+            "actual": [
+                "[:en]Sub[:de]Unter[:]"
+            ]
+        },
+        {
+            "case": "writing back a translated custom field keeps the other languages",
+            "pass": true,
+            "expected": [
+                "[:en]Sub[:de]Unter[:]"
+            ],
+            "actual": [
+                "[:en]Sub[:de]Unter[:]"
+            ]
+        },
+        {
+            "case": "changing one part of a nested custom field keeps the stored rest",
+            "pass": true,
+            "expected": [
+                {
+                    "label": "[:en]One[:de]Eins[:]",
+                    "n": 4,
+                    "deep": [
+                        "<!--:en-->Two<!--:--><!--:de-->Zwei<!--:-->"
+                    ]
+                }
+            ],
+            "actual": [
+                {
+                    "label": "[:en]One[:de]Eins[:]",
+                    "n": 4,
+                    "deep": [
+                        "<!--:en-->Two<!--:--><!--:de-->Zwei<!--:-->"
+                    ]
+                }
+            ]
+        },
+        {
+            "case": "a changed custom field is stored as given",
+            "pass": true,
+            "expected": [
+                "C:\\neu"
+            ],
+            "actual": [
+                "C:\\neu"
+            ]
+        },
+        {
+            "case": "user profile field is read in the current language",
+            "pass": true,
+            "expected": "Biografie",
+            "actual": "Biografie"
+        },
+        {
+            "case": "writing back a translated profile field keeps the other languages",
+            "pass": true,
+            "expected": "[:en]Bio[:de]Biografie[:]",
+            "actual": "[:en]Bio[:de]Biografie[:]"
+        },
+        {
+            "case": "every option with markers is translated, except the ones qTrad reads itself",
+            "pass": true,
+            "expected": [
+                true,
+                false,
+                false
+            ],
+            "actual": [
+                true,
+                false,
+                false
+            ]
+        },
+        {
+            "case": "options holding credentials are never translated",
+            "pass": true,
+            "expected": [
+                false,
+                false
+            ],
+            "actual": [
+                false,
+                false
+            ]
+        },
+        {
+            "case": "listed options are matched by name and by pattern",
+            "pass": true,
+            "expected": [
+                "value_exact",
+                "value_test_mods",
+                "value_test_plain"
+            ],
+            "actual": [
+                "value_exact",
+                "value_test_mods",
+                "value_test_plain"
+            ]
+        },
+        {
+            "case": "options stay as stored unless translation is turned on",
+            "pass": true,
+            "expected": [],
+            "actual": []
+        },
+        {
+            "case": "translated option is read in the current language",
+            "pass": true,
+            "expected": {
+                "note": "Danke",
+                "n": 1
+            },
+            "actual": {
+                "note": "Danke",
+                "n": 1
+            }
+        },
+        {
+            "case": "saving a translated option keeps the other languages of what did not change",
+            "pass": true,
+            "expected": {
+                "note": "[:en]Thanks[:de]Danke[:]",
+                "n": 2
+            },
+            "actual": {
+                "note": "[:en]Thanks[:de]Danke[:]",
+                "n": 2
+            }
+        },
+        {
+            "case": "an option that is not autoloaded is translated in all mode",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "an option saved later joins the index",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "a listed pattern matches options that are not autoloaded",
+            "pass": true,
+            "expected": [
+                "value_test_lazy",
+                "value_test_lazy_late"
+            ],
+            "actual": [
+                "value_test_lazy",
+                "value_test_lazy_late"
+            ]
+        },
+        {
+            "case": "an option that is not autoloaded is read in the current language",
+            "pass": true,
+            "expected": "Sichtbar",
+            "actual": "Sichtbar"
+        },
+        {
+            "case": "text filter names are validated",
+            "pass": true,
+            "expected": [
+                "value_test_filter"
+            ],
+            "actual": [
+                "value_test_filter"
+            ]
+        },
+        {
+            "case": "extra text filter shows the current language",
+            "pass": true,
+            "expected": "B",
+            "actual": "B"
+        },
+        {
+            "case": "settings form saves the value translation choices",
+            "pass": true,
+            "expected": [
+                true,
+                "all",
+                [
+                    "widget_%",
+                    "my_option"
+                ],
+                [
+                    "my_filter"
+                ]
+            ],
+            "actual": [
+                true,
+                "all",
+                [
+                    "widget_%",
+                    "my_option"
+                ],
+                [
+                    "my_filter"
+                ]
+            ]
+        },
+        {
+            "case": "a partial settings save keeps the value translation choices",
+            "pass": true,
+            "expected": [
+                true,
+                "all"
+            ],
+            "actual": [
+                true,
+                "all"
+            ]
+        },
+        {
+            "case": "first scan turns value translation on where such data exists",
+            "pass": true,
+            "expected": [
+                true,
+                "all"
+            ],
+            "actual": [
+                true,
+                "all"
+            ]
+        },
+        {
+            "case": "scan leaves a choice the admin made",
+            "pass": true,
+            "expected": {
+                "translate_meta": false,
+                "translate_options": "none"
+            },
+            "actual": {
+                "translate_meta": false,
+                "translate_options": "none"
+            }
+        },
+        {
+            "case": "strftime formats of qTranslate-X become PHP date formats",
+            "pass": true,
+            "expected": [
+                "l, \\d\\e\\r j. F Y",
+                "l F jS, Y",
+                "h:i A",
+                "d \\d\\e F \\d\\e Y",
+                "Y-m-d \\a\\t H:i",
+                "j. F Y"
+            ],
+            "actual": [
+                "l, \\d\\e\\r j. F Y",
+                "l F jS, Y",
+                "h:i A",
+                "d \\d\\e F \\d\\e Y",
+                "Y-m-d \\a\\t H:i",
+                "j. F Y"
+            ]
+        },
+        {
+            "case": "site date and time formats follow the current language",
+            "pass": true,
+            "expected": [
+                "j. F Y",
+                "H:i"
+            ],
+            "actual": [
+                "j. F Y",
+                "H:i"
+            ]
+        },
+        {
+            "case": "a language without a format keeps the site format",
+            "pass": true,
+            "expected": [
+                "F j, Y",
+                "g:i a"
+            ],
+            "actual": [
+                "F j, Y",
+                "g:i a"
+            ]
+        },
+        {
+            "case": "wp-admin keeps the site formats",
+            "pass": true,
+            "expected": "F j, Y",
+            "actual": "F j, Y"
+        },
+        {
+            "case": "settings save formats per enabled language, empty removes one",
+            "pass": true,
+            "expected": [
+                {
+                    "de": "d.m.Y",
+                    "es": "j \\d\\e F"
+                },
+                []
+            ],
+            "actual": [
+                {
+                    "de": "d.m.Y",
+                    "es": "j \\d\\e F"
+                },
+                []
+            ]
+        },
+        {
+            "case": "qtranxf_use_language takes the language first",
+            "pass": true,
+            "expected": "Hallo",
+            "actual": "Hallo"
+        },
+        {
+            "case": "qtranxf_split_languages builds the language map from blocks",
+            "pass": true,
+            "expected": {
+                "en": "Hello",
+                "de": "Hallo"
+            },
+            "actual": {
+                "en": "Hello",
+                "de": "Hallo"
+            }
+        },
+        {
+            "case": "qtranxf_translate_deep handles nested arrays",
+            "pass": true,
+            "expected": {
+                "a": [
+                    "Hallo"
+                ]
+            },
+            "actual": {
+                "a": [
+                    "Hallo"
+                ]
+            }
+        },
+        {
+            "case": "qtranxf_translate_post translates the object in place",
+            "pass": true,
+            "expected": [
+                "Hallo",
+                "Inhalt"
+            ],
+            "actual": [
+                "Hallo",
+                "Inhalt"
+            ]
+        },
+        {
+            "case": "qtranxf_get_url_for_language",
+            "pass": true,
+            "expected": "http://127.0.0.1:8931/es/sample/",
+            "actual": "http://127.0.0.1:8931/es/sample/"
+        },
+        {
+            "case": "qtranxf_term_use reads markers and the term library",
+            "pass": true,
+            "expected": [
+                "Bücher",
+                "Rot"
+            ],
+            "actual": [
+                "Bücher",
+                "Rot"
+            ]
+        },
+        {
+            "case": "translate_text filter",
+            "pass": true,
+            "expected": [
+                "Hallo",
+                "Hola",
+                ""
+            ],
+            "actual": [
+                "Hallo",
+                "Hola",
+                ""
+            ]
+        },
+        {
+            "case": "translate_term and translate_url filters",
+            "pass": true,
+            "expected": [
+                "Bücher",
+                "http://127.0.0.1:8931/es/sample/"
+            ],
+            "actual": [
+                "Bücher",
+                "http://127.0.0.1:8931/es/sample/"
+            ]
+        },
+        {
+            "case": "get_language and set_language filters",
+            "pass": true,
+            "expected": [
+                "de",
+                "de",
+                "es"
+            ],
+            "actual": [
+                "de",
+                "de",
+                "es"
+            ]
+        },
+        {
+            "case": "overview counts published items missing each language",
+            "pass": true,
+            "expected": {
+                "total": 4,
+                "missing": {
+                    "en": 0,
+                    "de": 2,
+                    "es": 1
+                }
+            },
+            "actual": {
+                "total": 4,
+                "missing": {
+                    "en": 0,
+                    "de": 2,
+                    "es": 1
+                }
+            }
+        },
+        {
+            "case": "missing-translation filter lists the posts without German",
+            "pass": true,
+            "expected": [
+                113,
+                115
+            ],
+            "actual": [
+                113,
+                115
+            ]
+        },
+        {
+            "case": "an unknown language in the filter is ignored",
+            "pass": true,
+            "expected": "",
+            "actual": ""
+        },
+        {
+            "case": "WooCommerce text settings get language inputs, addresses do not",
+            "pass": true,
+            "expected": [
+                1,
+                1,
+                1,
+                1,
+                0,
+                0
+            ],
+            "actual": [
+                1,
+                1,
+                1,
+                1,
+                0,
+                0
+            ]
+        },
+        {
+            "case": "purchase notes and attribute labels always get language inputs",
+            "pass": true,
+            "expected": [
+                "#_purchase_note",
+                true,
+                "#attribute_label"
+            ],
+            "actual": [
+                "#_purchase_note",
+                true,
+                "#attribute_label"
+            ]
+        },
+        {
+            "case": "other screens get none",
+            "pass": true,
+            "expected": null,
+            "actual": null
+        },
+        {
+            "case": "integrations can add screens",
+            "pass": true,
+            "expected": "#example",
+            "actual": "#example"
+        },
+        {
+            "case": "Script loading WordPress with no request address is not redirected",
+            "pass": true,
+            "expected": "reached the end in en",
+            "actual": "reached the end in en"
+        },
+        {
+            "case": "Script loading WordPress with empty request address is not redirected",
+            "pass": true,
+            "expected": "reached the end in en",
+            "actual": "reached the end in en"
+        },
+        {
+            "case": "Script loading WordPress with an address but no host is not redirected",
+            "pass": true,
+            "expected": "reached the end in en",
+            "actual": "reached the end in en"
+        }
+    ]
+}

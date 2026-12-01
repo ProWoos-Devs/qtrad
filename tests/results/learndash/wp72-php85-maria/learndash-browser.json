@@ -1,0 +1,46 @@
+{
+  "passed": 10,
+  "total": 10,
+  "cases": [
+    {
+      "case": "a Request object sent from the English page names it, with its body kept",
+      "pass": true
+    },
+    {
+      "case": "a relative address under a base element names the English page",
+      "pass": true
+    },
+    {
+      "case": "English quiz page reaches the free text question",
+      "pass": true
+    },
+    {
+      "case": "quiz answer check sent",
+      "pass": true
+    },
+    {
+      "case": "quiz answer check names the English page",
+      "pass": true
+    },
+    {
+      "case": "\"blue\" is accepted on the English page after a Spanish visit, without referrer",
+      "pass": true
+    },
+    {
+      "case": "media goes into the answer in the language being edited",
+      "pass": true
+    },
+    {
+      "case": "the other languages of the answer keep their text",
+      "pass": true
+    },
+    {
+      "case": "saved answer keeps the media in the edited language only",
+      "pass": true
+    },
+    {
+      "case": "question screen has no script errors",
+      "pass": true
+    }
+  ]
+}

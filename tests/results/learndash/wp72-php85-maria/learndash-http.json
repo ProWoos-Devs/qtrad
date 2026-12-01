@@ -1,0 +1,210 @@
+{
+  "passed": 51,
+  "total": 51,
+  "cases": [
+    {
+      "case": "student is logged in",
+      "pass": true
+    },
+    {
+      "case": "en course page has no language markers",
+      "pass": true
+    },
+    {
+      "case": "en quiz page has no language markers",
+      "pass": true
+    },
+    {
+      "case": "en quiz page shows its question",
+      "pass": true
+    },
+    {
+      "case": "en quiz page title",
+      "pass": true
+    },
+    {
+      "case": "en quiz materials in the page language",
+      "pass": true
+    },
+    {
+      "case": "en quiz nonce found",
+      "pass": true
+    },
+    {
+      "case": "en AJAX check grades the page language correct",
+      "pass": true
+    },
+    {
+      "case": "en AJAX message in the page language",
+      "pass": true
+    },
+    {
+      "case": "de course page has no language markers",
+      "pass": true
+    },
+    {
+      "case": "de quiz page has no language markers",
+      "pass": true
+    },
+    {
+      "case": "de quiz page shows its question",
+      "pass": true
+    },
+    {
+      "case": "de quiz page title",
+      "pass": true
+    },
+    {
+      "case": "de quiz materials in the page language",
+      "pass": true
+    },
+    {
+      "case": "de quiz nonce found",
+      "pass": true
+    },
+    {
+      "case": "de AJAX check grades the page language correct",
+      "pass": true
+    },
+    {
+      "case": "de AJAX message in the page language",
+      "pass": true
+    },
+    {
+      "case": "es course page has no language markers",
+      "pass": true
+    },
+    {
+      "case": "es quiz page has no language markers",
+      "pass": true
+    },
+    {
+      "case": "es quiz page shows its question",
+      "pass": true
+    },
+    {
+      "case": "es quiz page title",
+      "pass": true
+    },
+    {
+      "case": "es quiz materials in the page language",
+      "pass": true
+    },
+    {
+      "case": "es quiz nonce found",
+      "pass": true
+    },
+    {
+      "case": "es AJAX check grades the page language correct",
+      "pass": true
+    },
+    {
+      "case": "es AJAX message in the page language",
+      "pass": true
+    },
+    {
+      "case": "AJAX check with no referrer uses the language cookie",
+      "pass": true
+    },
+    {
+      "case": "AJAX check with origin-only referrer uses the language cookie",
+      "pass": true
+    },
+    {
+      "case": "English quiz page names its language for its AJAX requests",
+      "pass": true
+    },
+    {
+      "case": "language cookie still holds the Spanish visit",
+      "pass": true
+    },
+    {
+      "case": "AJAX check without referrer from the English page grades English",
+      "pass": true
+    },
+    {
+      "case": "de profile has no language markers",
+      "pass": true
+    },
+    {
+      "case": "de profile lists the course in the page language",
+      "pass": true
+    },
+    {
+      "case": "es profile has no language markers",
+      "pass": true
+    },
+    {
+      "case": "es profile lists the course in the page language",
+      "pass": true
+    },
+    {
+      "case": "pdftotext is available to read certificates",
+      "pass": true
+    },
+    {
+      "case": "de v1 certificate link on the course page",
+      "pass": true
+    },
+    {
+      "case": "de v1 certificate link keeps the language",
+      "pass": true
+    },
+    {
+      "case": "de v1 certificate is a PDF",
+      "pass": true
+    },
+    {
+      "case": "de v1 certificate text in the page language",
+      "pass": true
+    },
+    {
+      "case": "es v1 certificate link on the course page",
+      "pass": true
+    },
+    {
+      "case": "es v1 certificate link keeps the language",
+      "pass": true
+    },
+    {
+      "case": "es v1 certificate is a PDF",
+      "pass": true
+    },
+    {
+      "case": "es v1 certificate text in the page language",
+      "pass": true
+    },
+    {
+      "case": "de v2 certificate link on the course page",
+      "pass": true
+    },
+    {
+      "case": "de v2 certificate link keeps the language",
+      "pass": true
+    },
+    {
+      "case": "de v2 certificate is a PDF",
+      "pass": true
+    },
+    {
+      "case": "de v2 certificate text in the page language",
+      "pass": true
+    },
+    {
+      "case": "es v2 certificate link on the course page",
+      "pass": true
+    },
+    {
+      "case": "es v2 certificate link keeps the language",
+      "pass": true
+    },
+    {
+      "case": "es v2 certificate is a PDF",
+      "pass": true
+    },
+    {
+      "case": "es v2 certificate text in the page language",
+      "pass": true
+    }
+  ]
+}

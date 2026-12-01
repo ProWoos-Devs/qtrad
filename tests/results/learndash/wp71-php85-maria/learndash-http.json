@@ -1,6 +1,6 @@
 {
-  "passed": 51,
-  "total": 51,
+  "passed": 48,
+  "total": 48,
   "cases": [
     {
       "case": "student is logged in",
@@ -108,18 +108,6 @@
     },
     {
       "case": "AJAX check with origin-only referrer uses the language cookie",
-      "pass": true
-    },
-    {
-      "case": "English quiz page names its language for its AJAX requests",
-      "pass": true
-    },
-    {
-      "case": "language cookie still holds the Spanish visit",
-      "pass": true
-    },
-    {
-      "case": "AJAX check without referrer from the English page grades English",
       "pass": true
     },
     {

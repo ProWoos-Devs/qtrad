@@ -18,7 +18,7 @@ def post(path, data, referer):
     return opener.open(request, timeout=60).read().decode('utf-8')
 try:
     opener.open(base + '/wp-login.php', timeout=30).read()
-    opener.open(urllib.request.Request(base + '/wp-login.php', data=urllib.parse.urlencode({'log': fixtures['student'], 'pwd': fixtures['password'], 'wp-submit': 'Log In', 'testcookie': '1'}).encode()), timeout=60).read()
+    opener.open(urllib.request.Request(base + '/wp-login.php', data=urllib.parse.urlencode({'log': fixtures['student'], 'pwd': fixtures['password'], 'wp-submit': 'Log In', 'testcookie': '1', 'redirect_to': base + '/'}).encode()), timeout=60).read()
     check('student is logged in', any(cookie.name.startswith('wordpress_logged_in') for cookie in jar))
     q = fixtures['questions']
     for lang, prefix, title, question, free, cloze, message in (

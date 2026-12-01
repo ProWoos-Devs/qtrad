@@ -54,6 +54,7 @@ def run_learndash(cell, site, php, wp_version):
     result = command(['python3', str(ROOT / 'tests/learndash-http.py'), str(output / 'learndash.json')], check=False)
     (output / 'learndash-http.json').write_text(result.stdout)
     (output / 'learndash-http.stderr.log').write_text(result.stderr)
+    if (site / 'debug.log').exists(): shutil.copy(site / 'debug.log', output / 'wp-debug.log')
     if result.returncode: raise RuntimeError('LearnDash HTTP checks failed')
     shutil.rmtree(site / 'wp-content/plugins/sfwd-lms', ignore_errors=True)
 

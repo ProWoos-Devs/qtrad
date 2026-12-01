@@ -1,6 +1,6 @@
 {
     "passed": true,
-    "total": 56,
+    "total": 58,
     "failed": [],
     "learndash": "5.3.1",
     "fixtures": {
@@ -713,6 +713,12 @@
             ]
         },
         {
+            "case": "a new step named with a prefixed label is replaced, in Spanish",
+            "pass": true,
+            "expected": "<!--:es-->Tarea uno<!--:-->",
+            "actual": "<!--:es-->Tarea uno<!--:-->"
+        },
+        {
             "case": "a new step named in the default language gets a plain title",
             "pass": true,
             "expected": [
@@ -845,6 +851,18 @@
             "pass": true,
             "expected": true,
             "actual": true
+        },
+        {
+            "case": "section headings with every custom field translated: each one falls back on its own",
+            "pass": true,
+            "expected": [
+                "Intro",
+                "Fin"
+            ],
+            "actual": [
+                "Intro",
+                "Fin"
+            ]
         }
     ]
 }

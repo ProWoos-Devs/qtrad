@@ -4,7 +4,7 @@ Tags: multilingual, bilingual, language, translation, i18n
 Requires at least: 5.8
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.13.3
+Stable tag: 1.14.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -35,6 +35,12 @@ qTrad offers content compatibility and a documented subset of the qtrans_* and q
 = Read and write compatibility =
 
 The "Keep" format preserves whichever marker style each field already uses, and new translated post fields use comment markers. Choose comments if a site may need to return to the original qTranslate, which cannot read qTranslate-X closing brackets or swirly markers. The site title and tagline always use brackets because WordPress strips comments from those settings, so returning those two to the original qTranslate needs a deliberate conversion. Activation never rewrites posts.
+
+= LearnDash LMS =
+
+Courses, lessons, topics and quizzes are posts and follow the language like any other post. Quiz questions, answers, correct and incorrect messages, hints, result texts and category names, which LearnDash keeps in its own tables, are shown in the student's language, and the quiz is graded against the text the student saw: a free text or fill-in-the-blank answer is checked against the accepted answers of the current language. The answers LearnDash checks in the background, quiz statistics, pagers and the course grid follow the language of the page. Course section headings, custom labels, registration field labels, [courseinfo], [groupinfo] and [quizinfo] follow it as well. Legacy and block-based certificates are produced in the language of the page they are opened from, and certificates from the new certificate builder keep the course or quiz title in the learner's language. LearnDash emails go out in each recipient's language. Enrollment, progress, quiz attempts and certificates are shared by all languages: one course and one record per student.
+
+On the question and quiz screens, answers, messages, hints, result texts and quiz materials follow the editor's language buttons, and the Quiz Builder shows its questions in the editing language; saving keeps every other language. Custom labels, registration labels and email subjects get one input per language on LearnDash's settings screens. Quiz questions are translated only with LearnDash's Quiz Builder enabled and its question data upgrade done, which is the default on current installations; otherwise a notice says so. Text typed into a template of the new certificate builder is printed as written.
 
 = Date and time formats =
 
@@ -116,7 +122,7 @@ Language markers are reserved syntax. To show an example such as `[:en]` in a po
 
 == Privacy ==
 
-qTrad sends no data anywhere and loads nothing from other sites. It stores the language a visitor chose in the cookie qtrans_front_language, and the language an administrator edits in, in the cookie qtrans_admin_language, under the names qTranslate used, so a site that switches plugins keeps them.
+qTrad sends no data anywhere and loads nothing from other sites. It stores the language a visitor chose in the cookie qtrans_front_language, and the language an administrator edits in, in the cookie qtrans_admin_language, under the names qTranslate used, so a site that switches plugins keeps them. For a logged-in user it keeps the language they last read the site in, in the user field qtrad_language, so emails sent to them later use that language.
 
 == Credits ==
 
@@ -135,6 +141,13 @@ The bundled flag images are unchanged SVGs from flag-icons 7.3.2 by Panayiotis L
 7. The Advanced tab: custom fields, options and text filters.
 
 == Changelog ==
+
+= 1.14.0 =
+
+* LearnDash LMS: quiz questions, answers, messages, hints and result texts in the student's language, with grading against the text the student saw; quiz checks, statistics, pagers and the course grid in the language of the page; section headings, custom labels, certificates and LearnDash emails in the student's language.
+* LearnDash LMS: answers, messages, hints and result texts are edited one language at a time on the question and quiz screens and in the Quiz Builder.
+* Emails that still carry language markers are sent in the recipient's language.
+* Integrations can let their visitor-facing AJAX requests take the language of the page that sent them (qtrad_front_ajax_actions), and add post types to the editor's language buttons (qtrad_editor_post_types).
 
 = 1.13.3 =
 

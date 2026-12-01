@@ -2,21 +2,21 @@
 # This file is distributed under the GPL-2.0-or-later.
 msgid ""
 msgstr ""
-"Project-Id-Version: qTrad 1.13.3\n"
+"Project-Id-Version: qTrad 1.14.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/qtrad\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-11-13T23:24:51+00:00\n"
+"POT-Creation-Date: 2026-12-01T13:10:17+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: qtrad\n"
 
 #. Plugin Name of the plugin
 #: qtrad.php
-#: qtrad.php:140
+#: qtrad.php:146
 msgid "qTrad"
 msgstr ""
 
@@ -83,446 +83,446 @@ msgstr ""
 
 #: includes/admin.php:83
 #: includes/admin.php:84
-#: includes/admin.php:156
-#: includes/admin.php:213
-#: includes/admin.php:421
-#: includes/admin.php:424
-#: includes/admin.php:457
+#: includes/admin.php:165
+#: includes/admin.php:222
+#: includes/admin.php:430
+#: includes/admin.php:433
+#: includes/admin.php:466
 msgid "Languages"
 msgstr ""
 
 #. translators: %s: native language name
-#: includes/admin.php:140
+#: includes/admin.php:139
 #, php-format
 msgid "Editing %s. Other translations are preserved when you save."
 msgstr ""
 
-#: includes/admin.php:170
+#: includes/admin.php:179
 msgid "Raw mode: edit the language markers directly in the title, content and excerpt."
 msgstr ""
 
-#: includes/admin.php:177
+#: includes/admin.php:186
 msgid "Editing language"
 msgstr ""
 
-#: includes/admin.php:181
+#: includes/admin.php:190
 msgid "Choose the language to edit. Tab moves between buttons; Enter or Space selects a language. Other translations are preserved when you save."
 msgstr ""
 
-#: includes/admin.php:183
+#: includes/admin.php:192
 msgid "JavaScript is unavailable. Edit the full language markers directly; the language buttons require JavaScript."
 msgstr ""
 
-#: includes/admin.php:204
+#: includes/admin.php:213
 msgid "qTranslate comments"
 msgstr ""
 
-#: includes/admin.php:205
+#: includes/admin.php:214
 msgid "qTranslate-X brackets"
 msgstr ""
 
-#: includes/admin.php:206
+#: includes/admin.php:215
 msgid "swirly brackets"
 msgstr ""
 
-#: includes/admin.php:269
-#: includes/admin.php:275
+#: includes/admin.php:278
+#: includes/admin.php:284
 #: includes/overview.php:68
 msgid "Translations"
 msgstr ""
 
-#: includes/admin.php:279
+#: includes/admin.php:288
 msgid "Translate this term in each enabled language. The default translation is its WordPress name."
 msgstr ""
 
-#: includes/admin.php:286
+#: includes/admin.php:295
 msgid "English"
 msgstr ""
 
-#: includes/admin.php:287
+#: includes/admin.php:296
 msgid "German"
 msgstr ""
 
-#: includes/admin.php:288
+#: includes/admin.php:297
 msgid "French"
 msgstr ""
 
-#: includes/admin.php:289
+#: includes/admin.php:298
 msgid "Spanish"
 msgstr ""
 
-#: includes/admin.php:290
+#: includes/admin.php:299
 msgid "Italian"
 msgstr ""
 
-#: includes/admin.php:291
+#: includes/admin.php:300
 msgid "Portuguese"
 msgstr ""
 
-#: includes/admin.php:292
+#: includes/admin.php:301
 msgid "Portuguese (Brazil)"
 msgstr ""
 
-#: includes/admin.php:293
+#: includes/admin.php:302
 msgid "Dutch"
 msgstr ""
 
-#: includes/admin.php:294
+#: includes/admin.php:303
 msgid "Swedish"
 msgstr ""
 
-#: includes/admin.php:295
+#: includes/admin.php:304
 msgid "Polish"
 msgstr ""
 
-#: includes/admin.php:296
+#: includes/admin.php:305
 msgid "Russian"
 msgstr ""
 
-#: includes/admin.php:297
+#: includes/admin.php:306
 msgid "Chinese (Simplified)"
 msgstr ""
 
-#: includes/admin.php:298
+#: includes/admin.php:307
 msgid "Japanese"
 msgstr ""
 
-#: includes/admin.php:299
+#: includes/admin.php:308
 msgid "Greek"
 msgstr ""
 
-#: includes/admin.php:300
+#: includes/admin.php:309
 msgid "Turkish"
 msgstr ""
 
-#: includes/admin.php:301
+#: includes/admin.php:310
 msgid "Romanian"
 msgstr ""
 
-#: includes/admin.php:302
+#: includes/admin.php:311
 msgid "Hungarian"
 msgstr ""
 
-#: includes/admin.php:303
+#: includes/admin.php:312
 msgid "Finnish"
 msgstr ""
 
-#: includes/admin.php:304
+#: includes/admin.php:313
 msgid "Croatian"
 msgstr ""
 
-#: includes/admin.php:305
+#: includes/admin.php:314
 msgid "Slovak"
 msgstr ""
 
-#: includes/admin.php:306
+#: includes/admin.php:315
 msgid "Serbian"
 msgstr ""
 
-#: includes/admin.php:307
+#: includes/admin.php:316
 msgid "Vietnamese"
 msgstr ""
 
-#: includes/admin.php:308
+#: includes/admin.php:317
 msgid "Arabic"
 msgstr ""
 
-#: includes/admin.php:309
+#: includes/admin.php:318
 msgid "Estonian"
 msgstr ""
 
-#: includes/admin.php:310
+#: includes/admin.php:319
 msgid "Czech"
 msgstr ""
 
-#: includes/admin.php:311
+#: includes/admin.php:320
 msgid "Danish"
 msgstr ""
 
-#: includes/admin.php:312
+#: includes/admin.php:321
 msgid "Catalan"
 msgstr ""
 
-#: includes/admin.php:313
+#: includes/admin.php:322
 msgid "Galician"
 msgstr ""
 
-#: includes/admin.php:314
+#: includes/admin.php:323
 msgid "Basque"
 msgstr ""
 
-#: includes/admin.php:315
+#: includes/admin.php:324
 msgid "Welsh"
 msgstr ""
 
-#: includes/admin.php:316
+#: includes/admin.php:325
 msgid "Hebrew"
 msgstr ""
 
-#: includes/admin.php:317
+#: includes/admin.php:326
 msgid "Korean"
 msgstr ""
 
-#: includes/admin.php:318
+#: includes/admin.php:327
 msgid "Chinese (Traditional)"
 msgstr ""
 
-#: includes/admin.php:319
+#: includes/admin.php:328
 msgid "Moldovan"
 msgstr ""
 
-#: includes/admin.php:320
+#: includes/admin.php:329
 msgid "Lithuanian"
 msgstr ""
 
-#: includes/admin.php:321
+#: includes/admin.php:330
 msgid "Kazakh"
 msgstr ""
 
-#: includes/admin.php:398
+#: includes/admin.php:407
 msgid "Languages saved."
 msgstr ""
 
-#: includes/admin.php:422
+#: includes/admin.php:431
 msgid "Reads qTranslate comments, qTranslate-X brackets and swirly brackets. Shared language settings are retained. For compatibility with the original qTranslate, use comment markers for posts."
 msgstr ""
 
-#: includes/admin.php:425
+#: includes/admin.php:434
 msgid "URLs"
 msgstr ""
 
-#: includes/admin.php:426
+#: includes/admin.php:435
 #: includes/overview.php:120
 msgid "Content"
 msgstr ""
 
-#: includes/admin.php:427
+#: includes/admin.php:436
 msgid "Advanced"
 msgstr ""
 
-#: includes/admin.php:437
+#: includes/admin.php:446
 msgid "Settings sections"
 msgstr ""
 
-#: includes/admin.php:458
+#: includes/admin.php:467
 msgid "Your languages"
 msgstr ""
 
-#: includes/admin.php:458
+#: includes/admin.php:467
 msgid "Add languages"
 msgstr ""
 
-#: includes/admin.php:468
+#: includes/admin.php:477
 msgid "Default language"
 msgstr ""
 
-#: includes/admin.php:475
+#: includes/admin.php:484
 msgid "Language names and locales"
 msgstr ""
 
-#: includes/admin.php:482
-#: includes/admin.php:489
+#: includes/admin.php:491
+#: includes/admin.php:498
 msgid "Native name"
 msgstr ""
 
-#: includes/admin.php:482
-#: includes/admin.php:489
+#: includes/admin.php:491
+#: includes/admin.php:498
 msgid "WordPress locale"
 msgstr ""
 
-#: includes/admin.php:482
+#: includes/admin.php:491
 msgid "Date format"
 msgstr ""
 
-#: includes/admin.php:482
+#: includes/admin.php:491
 msgid "Time format"
 msgstr ""
 
-#: includes/admin.php:487
+#: includes/admin.php:496
 msgid "Date and time formats use the PHP date syntax of Settings → General, for example j. F Y. Leave them empty to use the site formats. Formats saved by qTranslate-X in strftime style keep working."
 msgstr ""
 
-#: includes/admin.php:488
+#: includes/admin.php:497
 msgid "Add a language"
 msgstr ""
 
-#: includes/admin.php:488
+#: includes/admin.php:497
 msgid "Provide a two- or three-letter code, native name and WordPress locale, for example: is, Íslenska, is_IS. The language will be enabled when you save."
 msgstr ""
 
-#: includes/admin.php:489
+#: includes/admin.php:498
 msgid "Language code"
 msgstr ""
 
-#: includes/admin.php:496
+#: includes/admin.php:505
 msgid "URL mode"
 msgstr ""
 
-#: includes/admin.php:498
+#: includes/admin.php:507
 msgid "Query (?lang=en) — qTranslate mode 1"
 msgstr ""
 
-#: includes/admin.php:499
+#: includes/admin.php:508
 msgid "Path (/en/page/) — qTranslate mode 2, the usual choice"
 msgstr ""
 
-#: includes/admin.php:500
+#: includes/admin.php:509
 msgid "Subdomain (en.example.com) — mode 3"
 msgstr ""
 
-#: includes/admin.php:501
+#: includes/admin.php:510
 msgid "One domain per language — qTranslate-X mode 4"
 msgstr ""
 
-#: includes/admin.php:507
+#: includes/admin.php:516
 msgid "This site uses plain or /index.php/ permalinks, which work without server rewriting, so Path mode links use query URLs (?lang=de) here."
 msgstr ""
 
-#: includes/admin.php:511
+#: includes/admin.php:520
 msgid "URL options"
 msgstr ""
 
-#: includes/admin.php:512
+#: includes/admin.php:521
 msgid "Hide the default language in the URL"
 msgstr ""
 
-#: includes/admin.php:513
+#: includes/admin.php:522
 msgid "On the first visit to the home page, use the browser language"
 msgstr ""
 
-#: includes/admin.php:514
+#: includes/admin.php:523
 msgid "Hide posts that have no translation in the current language"
 msgstr ""
 
-#: includes/admin.php:517
+#: includes/admin.php:526
 msgid "Domains"
 msgstr ""
 
-#: includes/admin.php:519
+#: includes/admin.php:528
 msgid "Used by URL mode 4. One per line: de = de.example.com"
 msgstr ""
 
-#: includes/admin.php:527
+#: includes/admin.php:536
 msgid "When a translation is missing"
 msgstr ""
 
-#: includes/admin.php:528
+#: includes/admin.php:537
 msgid "Prefix the fallback with the language name"
 msgstr ""
 
-#: includes/admin.php:529
+#: includes/admin.php:538
 msgid "On content and excerpts, show “only available in …”"
 msgstr ""
 
-#: includes/admin.php:530
+#: includes/admin.php:539
 msgid "Also show the available translation below the message"
 msgstr ""
 
-#: includes/admin.php:533
+#: includes/admin.php:542
 msgid "Write format"
 msgstr ""
 
-#: includes/admin.php:535
+#: includes/admin.php:544
 msgid "Keep the format already in the field"
 msgstr ""
 
-#: includes/admin.php:536
+#: includes/admin.php:545
 msgid "qTranslate-X brackets [:en]"
 msgstr ""
 
-#: includes/admin.php:537
+#: includes/admin.php:546
 msgid "qTranslate comments <!--:en-->"
 msgstr ""
 
-#: includes/admin.php:538
+#: includes/admin.php:547
 msgid "Swirly brackets {:en}"
 msgstr ""
 
-#: includes/admin.php:543
+#: includes/admin.php:552
 msgid "Keep preserves each existing field’s format and uses qTranslate comments for new translations. Brackets and swirly brackets require qTranslate-X or qTrad."
 msgstr ""
 
-#: includes/admin.php:545
+#: includes/admin.php:554
 msgid "Editor"
 msgstr ""
 
-#: includes/admin.php:545
+#: includes/admin.php:554
 msgid "Editor mode"
 msgstr ""
 
-#: includes/admin.php:546
+#: includes/admin.php:555
 msgid "Language switching buttons"
 msgstr ""
 
-#: includes/admin.php:547
+#: includes/admin.php:556
 msgid "Raw tags in the editor"
 msgstr ""
 
-#: includes/admin.php:550
+#: includes/admin.php:559
 msgid "Language markers"
 msgstr ""
 
-#: includes/admin.php:550
+#: includes/admin.php:559
 msgid "Keep markers even when translations are identical"
 msgstr ""
 
-#: includes/admin.php:551
+#: includes/admin.php:560
 msgid "Site title"
 msgstr ""
 
-#: includes/admin.php:555
+#: includes/admin.php:564
 msgid "Saved with bracket tags so WordPress does not strip them. The same string is what qTranslate-X would have stored in blogname."
 msgstr ""
 
-#: includes/admin.php:558
+#: includes/admin.php:567
 msgid "Tagline"
 msgstr ""
 
-#: includes/admin.php:567
+#: includes/admin.php:576
 msgid "Custom fields"
 msgstr ""
 
-#: includes/admin.php:569
+#: includes/admin.php:578
 msgid "Meta keys, one per line. On the public site their values are shown in the current language. A plain update merges into the language you are editing in the admin bar."
 msgstr ""
 
-#: includes/admin.php:570
+#: includes/admin.php:579
 msgid "On the public site, also show every other custom field and user profile field that contains language markers in the current language"
 msgstr ""
 
-#: includes/admin.php:574
+#: includes/admin.php:583
 msgid "Options"
 msgstr ""
 
-#: includes/admin.php:576
+#: includes/admin.php:585
 msgid "Translate only the site title and tagline"
 msgstr ""
 
-#: includes/admin.php:577
+#: includes/admin.php:586
 msgid "Translate every option that contains language markers, such as theme and widget settings"
 msgstr ""
 
-#: includes/admin.php:578
+#: includes/admin.php:587
 msgid "Translate only the options listed below"
 msgstr ""
 
-#: includes/admin.php:583
+#: includes/admin.php:592
 msgid "Option names"
 msgstr ""
 
-#: includes/admin.php:584
+#: includes/admin.php:593
 msgid "Separated by spaces, with % for any characters, for example widget_%. Options are translated on the public site only; wp-admin keeps showing what is stored."
 msgstr ""
 
-#: includes/admin.php:587
+#: includes/admin.php:596
 msgid "Text filters"
 msgstr ""
 
-#: includes/admin.php:589
+#: includes/admin.php:598
 msgid "Filter hooks of your theme or other plugins whose text should be shown in the current language, separated by spaces."
 msgstr ""
 
-#: includes/admin.php:593
+#: includes/admin.php:602
 msgid "Save languages"
 msgstr ""
 
@@ -550,6 +550,22 @@ msgstr ""
 
 #: includes/config.php:380
 msgid "Give each language a different domain."
+msgstr ""
+
+#. translators: 1: language the Quiz Builder shows, 2: language now selected
+#: includes/learndash-admin.php:293
+#, php-format
+msgid "The questions in the Quiz Builder are shown in %1$s. Save your changes, then reload this screen to edit them in %2$s."
+msgstr ""
+
+#. translators: %s: language name
+#: includes/learndash-admin.php:295
+#, php-format
+msgid "Reload in %s"
+msgstr ""
+
+#: includes/learndash-admin.php:314
+msgid "qTrad shows quiz questions and answers in the visitor's language only when the LearnDash Quiz Builder is enabled and LearnDash's question data upgrade has run (LearnDash LMS > Settings > Advanced > Data Upgrades). Until then, quizzes show every language."
 msgstr ""
 
 #. translators: %s: title of the language menu item, a flag follows the colon
@@ -774,16 +790,16 @@ msgid "Hide title"
 msgstr ""
 
 #. translators: %s: plugin basename
-#: qtrad.php:131
+#: qtrad.php:137
 #, php-format
 msgid "qTrad did not start because %s is still active. Deactivate the other qTranslate implementation before using this plugin. Your posts and qtranslate_* settings are left untouched."
 msgstr ""
 
-#: qtrad.php:132
+#: qtrad.php:138
 msgid "another qTranslate build"
 msgstr ""
 
-#: qtrad.php:140
+#: qtrad.php:146
 msgid "Deactivate the other qTranslate implementation first."
 msgstr ""
 

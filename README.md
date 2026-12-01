@@ -2,14 +2,14 @@
 
 ![qTrad, multilingual content for WordPress](.wordpress-org/banner-1544x500.png)
 
-[![Version](https://img.shields.io/badge/Version-1.13.3-red.svg)](https://github.com/ProWoos-Devs/qtrad/releases)
+[![Version](https://img.shields.io/badge/Version-1.14.0-red.svg)](https://github.com/ProWoos-Devs/qtrad/releases)
 [![WordPress](https://img.shields.io/badge/WordPress-5.8+-blue.svg)](https://wordpress.org/)
 [![PHP Version](https://img.shields.io/badge/PHP-7.4+-purple.svg)](https://php.net/)
 [![License: GPL v2](https://img.shields.io/badge/License-GPL%20v2-green.svg)](https://www.gnu.org/licenses/gpl-2.0.html)
 
 **qTranslate compatible multilingual sites.** qTrad is an independent continuation of qTranslate and qTranslate-X. Every translation of a post lives in that same post, so there are no duplicate posts to keep in sync, and switching languages in the editor is one click. Sites built on qTranslate, qTranslate-X or qTranslate-XT keep their translations and settings as they are, and gain modern editing, accessible language controls and multilingual SEO.
 
-> **Current Version: 1.13.3** | **Released: November 14, 2026** | On wordpress.org: https://wordpress.org/plugins/qtrad/
+> **Current Version: 1.14.0** | **Released: December 1, 2026** | On wordpress.org: https://wordpress.org/plugins/qtrad/
 
 ## What it reads
 
@@ -33,6 +33,7 @@ The `qtranslate_*` settings, the `qtrans_*` and `qtranxf_*` functions themes cal
 - **Custom fields, user profiles and options** in the visitor's language, with edits merged into the language being edited.
 - **Advanced Custom Fields.** One input per language, qTranslate-XT's `qtranslate_*` field types, per-language validation.
 - **WooCommerce.** Product, attribute, gateway, shipping and email texts in the visitor's language, also in the cart and checkout blocks. Orders keep the customer's language, and customer emails are sent in it.
+- **LearnDash LMS.** Quiz questions, answers and messages in the student's language, graded against the text the student saw; certificates and emails in the student's language; questions edited one language at a time, also in the Quiz Builder.
 - **Date and time formats** per language.
 - **Translation overview.** A "Missing in …" filter on the post lists and a Translations box on the dashboard.
 
@@ -76,7 +77,7 @@ The full description is in [`qtrad/readme.txt`](qtrad/readme.txt).
 | Path | Contents |
 | --- | --- |
 | `qtrad/` | The distributable plugin |
-| `tests/` | Codec, editor, WordPress, SEO, ACF, WooCommerce, multisite and browser suites; see [`tests/README.md`](tests/README.md) |
+| `tests/` | Codec, editor, WordPress, SEO, ACF, WooCommerce, LearnDash (local only), multisite and browser suites; see [`tests/README.md`](tests/README.md) |
 | `tests/matrix/` | The 12-cell compatibility matrix (WordPress 5.8 to 7.1.2, PHP 7.4 to 8.5, MySQL and MariaDB) run in Docker |
 | `tests/results/matrix/` | The recorded results of the last matrix run |
 | `tools/package.py` | Builds `dist/qtrad-X.Y.Z.zip` |
@@ -103,7 +104,7 @@ Prefixes are `qtrad_`, `QTRAD_` and `Qtrad_`. The qTranslate public names in `qt
 
 ## Privacy
 
-qTrad sends no data anywhere and loads nothing from other sites. It stores the visitor's chosen language in the cookie `qtrans_front_language` and the administrator's editing language in `qtrans_admin_language`.
+qTrad sends no data anywhere and loads nothing from other sites. It stores the visitor's chosen language in the cookie `qtrans_front_language` and the administrator's editing language in `qtrans_admin_language`. For logged-in users it keeps the language they last read the site in, in the user field `qtrad_language`, for emails sent to them later.
 
 ## Credits and license
 

@@ -31,7 +31,7 @@ jobs:
       - run: node tests/codec.cjs && node tests/editor.cjs && node tests/front-ajax.cjs
       - run: python3 tests/assets.py
       - name: Install Chromium for browser cells
-        if: matrix.cell == 'wp58-php74-maria' || matrix.cell == 'wp71-php85-maria'
+        if: matrix.cell == 'wp58-php74-maria' || matrix.cell == 'wp71-php85-maria' || matrix.cell == 'wp72-php85-maria'
         run: npx --prefix tests playwright install --with-deps chromium
       - run: python3 tests/matrix/run.py --cell '${{ matrix.cell }}' --browser
       - uses: actions/upload-artifact@v4

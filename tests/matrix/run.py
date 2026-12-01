@@ -147,7 +147,7 @@ $table_prefix = 'qtrad_'; if (!defined('ABSPATH')) define('ABSPATH', __DIR__ . '
             (output / 'seo-http.stderr.log').write_text(result.stderr)
             if result.returncode: raise RuntimeError('SEO HTTP checks failed')
             report['suites']['seo-http'] = json.loads(result.stdout)
-            wp_version = tuple(int(part) for part in cell['wordpress'].split('.'))
+            wp_version = tuple(int(re.match(r'\d+', part).group(0)) for part in cell['wordpress'].split('.'))
             yoast_version = '28.6' if wp_version >= (6, 9) else ('25.9' if wp_version >= (6, 7) else '17.9')
             rank_version = '1.0.279' if wp_version >= (6, 7) else '1.0.76.1'
             report['seo_plugins'] = {}

@@ -98,7 +98,9 @@ $acf_editor = wp_insert_user(array('user_login'=>'qtrad_acf_author', 'user_pass'
 $_POST = array('_acf_screen'=>'post', '_acf_nonce'=>wp_create_nonce('post'), 'acf'=>array('field_qtrad_text'=>array('en'=>'<b>A</b><script>x()</script>', 'de'=>'B'), 'field_qtrad_url'=>array('en'=>'https://example.com/<i>a</i>', 'de'=>'')));
 if (is_multisite() || !current_user_can('unfiltered_html')) { qtrad_acf_join_posted_values(); $acf_sanitized = array($_POST['acf']['field_qtrad_text'], $_POST['acf']['field_qtrad_url']); } else { $acf_sanitized = 'author has unfiltered_html'; }
 wp_set_current_user(1); wp_delete_user($acf_editor);
-acf_check('posted language values are sanitized for users without unfiltered_html', array('[:en]<b>A</b>x()[:de]B[:]', '[:en]https://example.com/a[:]'), $acf_sanitized);
+// WordPress 7.2's wp_kses() also drops the text inside a removed script element; earlier versions keep it.
+$acf_script_text = wp_kses('<script>x()</script>', 'post');
+acf_check('posted language values are sanitized for users without unfiltered_html', array('[:en]<b>A</b>' . $acf_script_text . '[:de]B[:]', '[:en]https://example.com/a[:]'), $acf_sanitized);
 $_POST = array('_acf_screen'=>'post', '_acf_nonce'=>false, 'acf'=>array('field_qtrad_text'=>array('en'=>'Saved', 'de'=>'Gespeichert'), 'field_qtrad_url'=>array('en'=>'https://example.com/a', 'de'=>'https://example.com/b')));
 acf_check('ACF accepts valid per-language values', true, acf_validate_save_post());
 acf_save_post($post_id);

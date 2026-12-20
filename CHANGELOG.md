@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to **qTrad** are documented in this file. The same entries appear in the Changelog section of `qtrad/readme.txt`.
+All notable changes to **qTrad** are documented in this file. From 1.3.0 on, the same entries appear in the Changelog section of `qtrad/readme.txt`. Versions 1.0.0 to 1.2.1 are the builds made before this repository existed.
 
 ## [1.14.4] - 2026-12-02
 
@@ -146,3 +146,32 @@ All notable changes to **qTrad** are documented in this file. The same entries a
 ## [1.3.0] - 2026-10-01
 
 - Prepared for WordPress.org: qtrad_ prefix for qTrad's own names, two- and three-letter language codes, translated multi-page posts, the migration notice for sites coming from qTranslate-XT.
+
+## [1.2.1] - 2026-10-01
+
+- Rename the plugin to qTrad, using qtrad/qtrad.php and the qtrad text domain.
+- Keep earlier bootstrap filenames, settings, widget classes and shortcodes for compatibility; add [qtrad_switcher].
+- Document the exact upstream GPLv2-or-later source-tree grant and retain MIT flag notices.
+
+## [1.2.0] - 2026-10-01
+
+- Add a reproducible WordPress/PHP/MySQL/MariaDB test matrix and CI workflow.
+- Add multilingual core, Yoast and Rank Math metadata/sitemap integration.
+- Add accessible language-specific SEO title/description fields and missing-translation noindex behavior.
+- Replace inherited flag PNGs with pinned MIT-licensed SVGs and preserve saved filename aliases.
+- Preserve per-site language context through multisite switches/restores.
+- Preload the selected editor language and preserve matching block identities when switching.
+
+## [1.1.0] - 2026-10-01
+
+- Fix recursive editor save handling and scope packing to the current post's REST endpoint.
+- Preserve disabled languages, whitespace, backslashes, metadata rows and conditional updates.
+- Support custom post REST saves/autosaves, raw replacements and term translation renames.
+- Correct URL origin checks, query preservation, REST handling, browser preferences and canonical alternates.
+- Retain imported/custom languages and legacy fallback/marker policies.
+- Add accessible language controls, progressive dropdown enhancement, RTL canvas support and regression tests.
+- Complete qTrad branding and document licensing, compatibility and verified accessibility coverage.
+
+## [1.0.0]
+
+- Initial implementation, previously called qTranslate Unified.

@@ -172,6 +172,6 @@ All notable changes to **qTrad** are documented in this file. From 1.3.0 on, the
 - Add accessible language controls, progressive dropdown enhancement, RTL canvas support and regression tests.
 - Complete qTrad branding and document licensing, compatibility and verified accessibility coverage.
 
-## [1.0.0]
+## [1.0.0] - 2026-09-30
 
 - Initial implementation, previously called qTranslate Unified.

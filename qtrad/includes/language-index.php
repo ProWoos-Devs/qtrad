@@ -73,7 +73,7 @@ function qtrad_language_index_table_exists() {
 	if ( empty( $found[ $table ] ) ) {
 		$suppressed = $wpdb->suppress_errors( true );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own table, asked once per request.
-		$found[ $table ] = false !== $wpdb->query( "SELECT post_id FROM {$table} LIMIT 1" );
+		$found[ $table ] = false !== $wpdb->query( "SELECT post_id FROM {$wpdb->prefix}qtrad_missing_translations LIMIT 1" );
 		$wpdb->suppress_errors( $suppressed );
 	}
 	return $found[ $table ];
@@ -127,11 +127,10 @@ function qtrad_language_index_store( $missing ) {
 	if ( ! $missing ) {
 		return true;
 	}
-	$table = qtrad_language_index_table();
-	$ids   = implode( ',', array_map( 'intval', array_keys( $missing ) ) );
-	$rows  = array();
+	$ids  = implode( ',', array_map( 'intval', array_keys( $missing ) ) );
+	$rows = array();
 	// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- The plugin's own table; the lists hold integers and prepared pairs.
-	foreach ( (array) $wpdb->get_results( "SELECT post_id, language FROM {$table} WHERE post_id IN ({$ids})" ) as $row ) {
+	foreach ( (array) $wpdb->get_results( "SELECT post_id, language FROM {$wpdb->prefix}qtrad_missing_translations WHERE post_id IN ({$ids})" ) as $row ) {
 		$rows[ (int) $row->post_id ][] = $row->language;
 	}
 	$written = '' === $wpdb->last_error;
@@ -147,10 +146,10 @@ function qtrad_language_index_store( $missing ) {
 		}
 	}
 	if ( $delete ) {
-		$written = false !== $wpdb->query( "DELETE FROM {$table} WHERE " . implode( ' OR ', $delete ) ) && $written;
+		$written = false !== $wpdb->query( "DELETE FROM {$wpdb->prefix}qtrad_missing_translations WHERE " . implode( ' OR ', $delete ) ) && $written;
 	}
 	if ( $insert ) {
-		$written = false !== $wpdb->query( "INSERT IGNORE INTO {$table} (language, post_id) VALUES " . implode( ',', $insert ) ) && $written;
+		$written = false !== $wpdb->query( "INSERT IGNORE INTO {$wpdb->prefix}qtrad_missing_translations (language, post_id) VALUES " . implode( ',', $insert ) ) && $written;
 	}
 	// phpcs:enable
 	if ( $insert || $delete ) {
@@ -257,9 +256,8 @@ function qtrad_language_index_build( $seconds = 20 ) {
 	}
 	do {
 		$changed = 'changed' === $state['pass'];
-		$where   = $changed ? $wpdb->prepare( ' AND (post_modified_gmt >= %s OR ID > %d)', gmdate( 'Y-m-d H:i:s', $state['since'] - MINUTE_IN_SECONDS ), $state['top'] ) : '';
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Reads posts in batches; $where is prepared above.
-		$posts   = $wpdb->get_results( $wpdb->prepare( "SELECT ID, post_title, post_content, post_modified_gmt FROM {$wpdb->posts} WHERE ID > %d AND post_type <> 'revision'{$where} ORDER BY ID LIMIT 200", $state['next'] ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Reads posts in batches; %d turns the second condition off for a pass over all posts.
+		$posts   = $wpdb->get_results( $wpdb->prepare( "SELECT ID, post_title, post_content, post_modified_gmt FROM {$wpdb->posts} WHERE ID > %d AND post_type <> 'revision' AND (%d = 0 OR post_modified_gmt >= %s OR ID > %d) ORDER BY ID LIMIT 200", $state['next'], (int) $changed, gmdate( 'Y-m-d H:i:s', max( 0, $state['since'] - MINUTE_IN_SECONDS ) ), $state['top'] ) );
 		$written = '' === $wpdb->last_error;
 		$current = qtrad_language_index_state( true );
 		if ( ! $current || $current['build'] !== $state['build'] ) {
@@ -333,11 +331,10 @@ function qtrad_language_index_posts( $posts ) {
 
 function qtrad_language_index_create_table() {
 	global $wpdb;
-	$table      = qtrad_language_index_table();
 	$collate    = $wpdb->get_charset_collate();
 	$suppressed = $wpdb->suppress_errors( true );
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own table.
-	$wpdb->query( "CREATE TABLE IF NOT EXISTS {$table} (language varchar(10) NOT NULL, post_id bigint(20) unsigned NOT NULL, PRIMARY KEY  (language, post_id), KEY post_id (post_id)) {$collate}" );
+	$wpdb->query( "CREATE TABLE IF NOT EXISTS {$wpdb->prefix}qtrad_missing_translations (language varchar(10) NOT NULL, post_id bigint(20) unsigned NOT NULL, PRIMARY KEY  (language, post_id), KEY post_id (post_id)) {$collate}" );
 	$wpdb->suppress_errors( $suppressed );
 	return qtrad_language_index_table_exists();
 }

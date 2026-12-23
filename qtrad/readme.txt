@@ -4,7 +4,7 @@ Tags: multilingual, bilingual, language, translation, i18n
 Requires at least: 5.8
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.14.5
+Stable tag: 1.14.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -118,7 +118,7 @@ Posts, pages, titles, excerpts, term names, the site title and tagline, widgets 
 
 = Does qTrad add anything to the database? =
 
-One table, on sites with two or more languages: {prefix}qtrad_missing_translations, which lists the languages each post has no text in, so that listings by language stay fast on large sites. qTrad fills it in the background and keeps it up to date. Posts added or changed while qTrad was not running are picked up within a day. After copying post tables from another site, deactivate and activate qTrad to start a new index. Uninstalling removes the table.
+Up to two tables with derived data. On sites with two or more languages, {prefix}qtrad_missing_translations lists the languages each post has no text in, so that listings by language stay fast on large sites. On sites with translated slugs, {prefix}qtrad_slugs lists those slugs, so that their pages are found quickly. qTrad fills both in the background and keeps them up to date. Posts added or changed while qTrad was not running are picked up within a day. After copying post tables from another site, deactivate and activate qTrad to build them again. Uninstalling removes both tables.
 
 = How do I include a literal marker in content? =
 
@@ -145,6 +145,12 @@ The bundled flag images are unchanged SVGs from flag-icons 7.3.2 by Panayiotis L
 7. The Advanced tab: custom fields, options and text filters.
 
 == Changelog ==
+
+= 1.14.6 =
+
+* Faster pages under translated slugs on large sites: qTrad finds the post or term of a translated address in a small index table instead of searching post meta. It builds the table in the background and keeps it up to date; until it is complete, everything works as before.
+* A translated slug written straight to the database, by an import for example, is added to the index the first time somebody asks for its address.
+* Uninstalling removes the index table. It holds nothing that is not in the post and term meta.
 
 = 1.14.5 =
 

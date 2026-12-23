@@ -341,28 +341,25 @@ function qtrad_slugs_url_segments( $url ) {
 	return qtrad_slugs_segments( qtrad_relative_path( (string) wp_parse_url( $url, PHP_URL_PATH ) ) );
 }
 
-/**
- * The post or term whose address in $lang starts the requested path.
- *
- * @return array|null Object type, id and the number of segments its address takes.
- */
-function qtrad_slugs_find_object( $segments, $lang ) {
-	global $wpdb;
-	$keys   = qtrad_slugs_meta_keys( $lang );
+/** The slugs a requested path may contain. */
+function qtrad_slugs_lookup_values( $segments ) {
 	$values = $segments;
 	foreach ( $segments as $segment ) {
 		// A permalink structure may end the post name with an extension.
 		$values[] = preg_replace( '/\.[a-z0-9]+$/', '', $segment );
 		$values[] = rawurldecode( $segment );
 	}
-	$values = array_values( array_unique( array_filter( $values, 'strlen' ) ) );
-	$in     = implode( ',', array_fill( 0, count( $values ), '%s' ) );
-	$args   = array_merge( $keys, $values );
-	// Slugs are looked up by value across objects. $in holds one %s per value, and $args carries the two keys followed by the values.
-	// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
-	$posts = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT post_id FROM {$wpdb->postmeta} WHERE meta_key IN (%s, %s) AND meta_value IN ($in) LIMIT 50", $args ) );
-	$terms = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT term_id FROM {$wpdb->termmeta} WHERE meta_key IN (%s, %s) AND meta_value IN ($in) LIMIT 50", $args ) );
-	// phpcs:enable
+	return array_values( array_unique( array_filter( $values, 'strlen' ) ) );
+}
+
+/**
+ * The post or term whose address in $lang starts the requested path.
+ *
+ * @return array|null Object type, id and the number of segments its address takes.
+ */
+function qtrad_slugs_find_object( $segments, $lang ) {
+	$values = qtrad_slugs_lookup_values( $segments );
+	list( $posts, $terms ) = qtrad_slug_index_candidates( $values, $lang );
 	if ( ! $posts && ! $terms && ! qtrad_slugs_starts_with_base( $segments, $lang ) ) {
 		return null;
 	}
@@ -439,6 +436,9 @@ function qtrad_slugs_resolve_request( $parse ) {
 		return $parse;
 	}
 	$match = qtrad_slugs_find_object( $segments, qtrad_current_language() );
+	if ( ! empty( qtrad_slug_index_state()['ready'] ) ) {
+		$GLOBALS['qtrad_slug_lookup'] = array( $segments, qtrad_current_language(), $match );
+	}
 	if ( ! $match ) {
 		return $parse;
 	}

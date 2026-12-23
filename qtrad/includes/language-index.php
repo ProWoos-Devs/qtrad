@@ -180,6 +180,7 @@ function qtrad_language_index_attachment( $post_id ) {
 function qtrad_language_index_drop_tables( $tables, $blog_id ) {
 	global $wpdb;
 	$tables[] = $wpdb->get_blog_prefix( $blog_id ) . 'qtrad_missing_translations';
+	$tables[] = $wpdb->get_blog_prefix( $blog_id ) . 'qtrad_slugs';
 	return $tables;
 }
 
@@ -339,7 +340,7 @@ function qtrad_language_index_create_table() {
 	return qtrad_language_index_table_exists();
 }
 
-/** Posts may have changed while the plugin was off, so activation starts a new index. */
+/** Posts and slugs may have changed while the plugin was off, so activation starts new indexes. */
 function qtrad_language_index_reset( $network_wide ) {
 	$sites = $network_wide && is_multisite() ? get_sites( array( 'fields' => 'ids', 'number' => 0 ) ) : array( get_current_blog_id() );
 	foreach ( $sites as $site ) {
@@ -348,6 +349,8 @@ function qtrad_language_index_reset( $network_wide ) {
 		}
 		delete_option( 'qtrad_language_index' );
 		wp_clear_scheduled_hook( 'qtrad_build_language_index' );
+		delete_option( 'qtrad_slug_index' );
+		wp_clear_scheduled_hook( 'qtrad_build_slug_index' );
 		if ( is_multisite() ) {
 			restore_current_blog();
 		}

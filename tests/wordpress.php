@@ -560,7 +560,7 @@ for ($run = 0; $run < 50 && !qtrad_language_index_build(20); $run++);
 check_case('the new set gets its own index', true, qtrad_language_index_ready());
 check_case('the new language finds the same posts', $es, index_visible(array_diff($indexed, array($indexed['both'])),'es'));
 $network_tables = qtrad_language_index_drop_tables(array(), get_current_blog_id());
-check_case('a deleted network site drops its index', array($index_table), $network_tables);
+check_case('a deleted network site drops its index', array($index_table, $wpdb->prefix.'qtrad_slugs'), $network_tables);
 qtrad_language_index_reset(false);
 check_case('activation starts a new index', false, get_option('qtrad_language_index'));
 $wpdb->query("DROP TABLE IF EXISTS {$index_table}");
@@ -650,7 +650,18 @@ function slug_term($name, $slug, $parent = 0) {
     $term = wp_insert_term($name, 'category', array('slug'=>$slug, 'parent'=>$parent));
     return is_wp_error($term) ? (int) $term->get_error_data('term_exists') : (int) $term['term_id'];
 }
+// Every request is resolved by searching post meta and, once it is built, with the index.
 function slug_resolve($uri, $lang, $server = array()) {
+    global $slug_differences;
+    $search = function () { return 'none'; };
+    add_filter('pre_option_qtrad_slug_index', $search);
+    $searched = slug_resolve_once($uri, $lang, $server);
+    remove_filter('pre_option_qtrad_slug_index', $search);
+    $resolved = slug_resolve_once($uri, $lang, $server);
+    if ($searched !== $resolved) $slug_differences[] = array($uri, $lang, $searched, $resolved);
+    return $resolved;
+}
+function slug_resolve_once($uri, $lang, $server = array()) {
     unset($GLOBALS['qtrad_slugs_rewritten'], $_SERVER['PATH_INFO'], $_SERVER['PHP_SELF']);
     qtrad_set_language($lang);
     $_SERVER['REQUEST_URI'] = $uri;
@@ -660,6 +671,17 @@ function slug_resolve($uri, $lang, $server = array()) {
 }
 slug_structure('/%postname%/');
 qtrad_register_slug_hooks();
+qtrad_register_slug_index_hooks();
+$slug_differences = array();
+$slug_table = $wpdb->prefix.'qtrad_slugs';
+$wpdb->query("DROP TABLE IF EXISTS {$slug_table}");
+delete_option('qtrad_slug_index');
+wp_clear_scheduled_hook('qtrad_build_slug_index');
+function slug_rows($id, $type = 'post') {
+    global $wpdb, $slug_table;
+    return $wpdb->get_col($wpdb->prepare("SELECT CONCAT(language, ':', slug) FROM {$slug_table} WHERE object_id = %d AND object_type = %s ORDER BY language, slug", $id, $type));
+}
+function slug_build() { for ($run = 0; $run < 50 && !qtrad_slug_index_build(20); $run++); }
 // Other suites leave translated bases on the shared fixture site.
 $bases_before = get_option('qtranslate_module_slugs', null);
 delete_option('qtranslate_module_slugs');
@@ -668,6 +690,7 @@ $unique = uniqid('s');
 $slug_post = fixture(array('post_status'=>'publish', 'post_name'=>$unique.'-hello'));
 $plain_post = fixture(array('post_status'=>'publish', 'post_name'=>$unique.'-plain'));
 add_post_meta($slug_post, 'qtranslate_slug_de', $unique.'-hallo');
+slug_build();
 check_case('storing a translated slug turns slug handling on', array(true, '1'), array(qtrad_slugs_active(), get_option('qtrad_slugs_present')));
 add_post_meta($slug_post, '_qts_slug_es', $unique.'-hola');
 check_case('post link takes the slug of its language', $base.'/'.$unique.'-hallo/', qtrad_slugs_object_url('post', $slug_post, 'de'));
@@ -760,6 +783,105 @@ check_case('custom post type address under a translated base maps to the stored 
 add_post_meta($book, 'qtranslate_slug_de', $unique.'-buch');
 check_case('custom post type address with translated base and slug maps', '/slugbooks/'.$unique.'-book/', slug_resolve('/bucher/'.$unique.'-buch/', 'de'));
 unregister_post_type('qtrad_slugbook');
+check_case('the index gives the same answers as searching post meta', array(), $slug_differences);
+check_case('those answers came from the index', true, !empty(qtrad_slug_index_state()['ready']));
+// The index of translated slugs.
+$indexed_slug = fixture(array('post_status'=>'publish', 'post_name'=>$unique.'-indexed'));
+add_post_meta($indexed_slug, 'qtranslate_slug_de', $unique.'-eins');
+add_post_meta($indexed_slug, '_qts_slug_es', $unique.'-uno');
+check_case('new slugs are recorded', array('de:'.$unique.'-eins', 'es:'.$unique.'-uno'), slug_rows($indexed_slug));
+update_post_meta($indexed_slug, 'qtranslate_slug_de', $unique.'-zwei');
+delete_post_meta($indexed_slug, '_qts_slug_es');
+check_case('changed and removed slugs are recorded', array('de:'.$unique.'-zwei'), slug_rows($indexed_slug));
+$wpdb->query($wpdb->prepare("INSERT INTO {$slug_table} (slug, language, object_type, object_id) VALUES (%s, 'de', 'post', %d)", $unique.'-stale', $indexed_slug));
+check_case('a row left behind does not open the post', '/'.$unique.'-stale/', slug_resolve_once('/'.$unique.'-stale/', 'de'));
+$cyrillic = rawurlencode(str_repeat('перевод', 5));
+update_post_meta($indexed_slug, 'qtranslate_slug_de', strtolower($cyrillic));
+check_case('a long encoded slug maps', array(true, '/'.$unique.'-indexed/'), array(strlen($cyrillic) > 191, slug_resolve_once('/'.strtolower($cyrillic).'/', 'de')));
+$long = str_repeat('a', 195);
+update_post_meta($indexed_slug, 'qtranslate_slug_de', $long.'b');
+check_case('slugs that differ after the indexed part are told apart', array('/'.$long.'c/', '/'.$unique.'-indexed/'), array(slug_resolve_once('/'.$long.'c/', 'de'), slug_resolve_once('/'.$long.'b/', 'de')));
+// Requests must not be able to take the index away.
+slug_resolve_once('/%FF/', 'de'); slug_resolve_once('/%F0%9F%98%80/', 'de');
+check_case('an address with invalid characters leaves the index alone', true, !empty(qtrad_slug_index_state()['ready']));
+$slug_failure = function ($query) use ($slug_table) { return strpos($query, 'SELECT DISTINCT object_id FROM '.$slug_table) === 0 ? 'SELECT broken' : $query; };
+add_filter('query', $slug_failure);
+check_case('when the index cannot be read post meta is searched', array('/'.$unique.'-hello/', true), array(slug_resolve_once('/'.$unique.'-hallo/', 'de'), !empty(qtrad_slug_index_state()['ready'])));
+remove_filter('query', $slug_failure);
+// A post and a page may share an address; the slug stored first keeps it.
+$shared_page = fixture(array('post_type'=>'page', 'post_status'=>'publish', 'post_name'=>$unique.'-shared-page'));
+$shared_post = fixture(array('post_status'=>'publish', 'post_name'=>$unique.'-shared-post'));
+add_post_meta($shared_post, 'qtranslate_slug_de', $unique.'-gemeinsam');
+add_post_meta($shared_page, 'qtranslate_slug_de', $unique.'-gemeinsam');
+$slug_differences = array();
+check_case('an address two objects share keeps its owner', array('/'.$unique.'-shared-post/', array()), array(slug_resolve('/'.$unique.'-gemeinsam/', 'de'), $slug_differences));
+wp_delete_post($shared_page, true); wp_delete_post($shared_post, true);
+// An import that started before the index did.
+$slug_state = get_option('qtrad_slug_index');
+$slug_options = wp_load_alloptions(); unset($slug_options['qtrad_slug_index']);
+wp_cache_set('alloptions', $slug_options, 'options'); wp_cache_set('notoptions', array('qtrad_slug_index'=>true), 'options');
+update_post_meta($indexed_slug, 'qtranslate_slug_de', $unique.'-import');
+check_case('a process with older options records its slugs', array(array(), array('de:'.$unique.'-import')), array(qtrad_slug_index_state(), slug_rows($indexed_slug)));
+wp_cache_delete('alloptions', 'options'); wp_cache_delete('notoptions', 'options');
+check_case('and the index stays', $slug_state, get_option('qtrad_slug_index'));
+// Written straight to the database: unknown until a request for it would be a 404.
+delete_post_meta($indexed_slug, 'qtranslate_slug_de');
+$wpdb->insert($wpdb->postmeta, array('post_id'=>$indexed_slug, 'meta_key'=>'qtranslate_slug_de', 'meta_value'=>$unique.'-direkt'));
+wp_cache_delete($indexed_slug, 'post_meta');
+check_case('a slug written to the database is not in the index', '/'.$unique.'-direkt/', slug_resolve_once('/'.$unique.'-direkt/', 'de'));
+$slug_query = $GLOBALS['wp_query'];
+$GLOBALS['wp_query'] = new WP_Query();
+$slug_redirect = function ($location) { throw new Exception($location); };
+add_filter('wp_redirect', $slug_redirect);
+function slug_repair() { try { qtrad_slug_index_repair(); } catch (Exception $redirect) { return $redirect->getMessage(); } return ''; }
+$_SERVER['REQUEST_METHOD'] = 'GET';
+$GLOBALS['qtrad_original_uri'] = '/de/'.$unique.'-direkt/';
+check_case('a page that is found needs no repair', array('', array()), array(slug_repair(), slug_rows($indexed_slug)));
+$GLOBALS['wp_query']->set_404();
+$_SERVER['REQUEST_METHOD'] = 'POST';
+check_case('a form post is not redirected', '', slug_repair());
+$_SERVER['REQUEST_METHOD'] = 'GET';
+check_case('a 404 adds the slug and asks again', array('http://127.0.0.1:8931/de/'.$unique.'-direkt/', array('de:'.$unique.'-direkt')), array(slug_repair(), slug_rows($indexed_slug)));
+check_case('and the slug maps from then on', '/'.$unique.'-indexed/', slug_resolve_once('/'.$unique.'-direkt/', 'de'));
+check_case('a repaired address is not redirected again', '', slug_repair());
+slug_resolve_once('/'.$unique.'-nirgends/', 'de');
+check_case('an address nobody has stays a 404', '', slug_repair());
+// A child under a translated parent the index does not know.
+$wpdb->delete($slug_table, array('object_id'=>$child, 'object_type'=>'post'));
+slug_resolve_once('/'.$unique.'-eltern/'.$unique.'-kind/', 'de');
+check_case('a partly known path is repaired', true, '' !== slug_repair());
+check_case('and maps in full', '/'.$unique.'-parent/'.$unique.'-child/', slug_resolve_once('/'.$unique.'-eltern/'.$unique.'-kind/', 'de'));
+remove_filter('wp_redirect', $slug_redirect);
+$GLOBALS['wp_query'] = $slug_query;
+unset($GLOBALS['qtrad_original_uri'], $GLOBALS['qtrad_slug_lookup']);
+// Building, resuming and giving up.
+wp_delete_post($indexed_slug, true);
+check_case('a deleted post leaves the index', array(), slug_rows($indexed_slug));
+qtrad_slug_index_schedule();
+check_case('a finished slug index is not planned again', false, (bool) wp_next_scheduled('qtrad_build_slug_index'));
+$all_rows = $wpdb->get_results("SELECT * FROM {$slug_table} ORDER BY object_type, object_id, language, slug", ARRAY_N);
+qtrad_language_index_reset(false);
+check_case('activation starts a new slug index', false, get_option('qtrad_slug_index'));
+$wpdb->query("DROP TABLE {$slug_table}");
+qtrad_slug_index_schedule();
+check_case('a missing slug index is planned', true, (bool) wp_next_scheduled('qtrad_build_slug_index'));
+qtrad_slug_index_build(0);
+check_case('a build stops and goes on later', array(false, true), array(qtrad_slug_index_state()['ready'], qtrad_slug_index_state()['next'] > 0));
+check_case('until then post meta is searched', '/'.$unique.'-hello/', slug_resolve_once('/'.$unique.'-hallo/', 'de'));
+wp_clear_scheduled_hook('qtrad_build_slug_index');
+wp_schedule_single_event(time() - 2 * HOUR_IN_SECONDS, 'qtrad_build_slug_index');
+for ($run = 0; $run < 50 && wp_next_scheduled('qtrad_build_slug_index'); $run++) qtrad_slug_index_overdue();
+check_case('admin pages build the slug index where WP-Cron does not run', array(true, false), array(qtrad_slug_index_state()['ready'], (bool) wp_next_scheduled('qtrad_build_slug_index')));
+check_case('a new index equals the one kept up to date', $all_rows, $wpdb->get_results("SELECT * FROM {$slug_table} ORDER BY object_type, object_id, language, slug", ARRAY_N));
+$wpdb->query("DROP TABLE {$slug_table}");
+check_case('without its table post meta is searched', array('/'.$unique.'-hello/', false), array(slug_resolve_once('/'.$unique.'-hallo/', 'de'), get_option('qtrad_slug_index')));
+update_option('qtrad_slug_index', array('type'=>'term', 'next'=>0, 'ready'=>true, 'errors'=>0));
+update_post_meta($slug_post, 'qtranslate_slug_es', $unique.'-nueva');
+check_case('a slug index that cannot be written is given up', false, get_option('qtrad_slug_index'));
+update_option('qtrad_slug_index', array('type'=>'post', 'next'=>0, 'ready'=>false, 'errors'=>5, 'failed'=>time() - 60));
+check_case('a failed slug index waits a day', false, qtrad_slug_index_due());
+wp_clear_scheduled_hook('qtrad_build_slug_index');
+delete_option('qtrad_slug_index');
 if (null === $bases_before) delete_option('qtranslate_module_slugs'); else update_option('qtranslate_module_slugs', $bases_before);
 unset($GLOBALS['qtrad_slugs_rewritten'], $_SERVER['PATH_INFO'], $_SERVER['PHP_SELF']);
 $_SERVER['REQUEST_URI'] = '/';

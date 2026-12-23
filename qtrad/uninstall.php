@@ -27,7 +27,10 @@ foreach ( $qtrad_sites as $qtrad_site ) {
 	delete_option( 'qtrad_marked_options' );
 	delete_option( 'qtrad_language_index' );
 	wp_clear_scheduled_hook( 'qtrad_build_language_index' );
+	delete_option( 'qtrad_slug_index' );
+	wp_clear_scheduled_hook( 'qtrad_build_slug_index' );
 	$GLOBALS['wpdb']->query( "DROP TABLE IF EXISTS {$GLOBALS['wpdb']->prefix}qtrad_missing_translations" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own table.
+	$GLOBALS['wpdb']->query( "DROP TABLE IF EXISTS {$GLOBALS['wpdb']->prefix}qtrad_slugs" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own table.
 	if ( is_multisite() ) {
 		restore_current_blog();
 	}

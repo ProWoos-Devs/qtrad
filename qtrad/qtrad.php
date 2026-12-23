@@ -2,7 +2,7 @@
 /**
  * Plugin Name: qTrad
  * Description: Multilingual content for WordPress. An independent continuation of qTranslate and qTranslate-X that keeps their translations and adds accessible editing and multilingual SEO.
- * Version: 1.14.5
+ * Version: 1.14.6
  * Requires at least: 5.8
  * Requires PHP: 7.4
  * Author: Rafael Minuesa
@@ -24,7 +24,7 @@ if ( defined( 'QTRAD_VERSION' ) ) {
 	return;
 }
 
-define( 'QTRAD_VERSION', '1.14.5' );
+define( 'QTRAD_VERSION', '1.14.6' );
 define( 'QTRAD_FILE', __FILE__ );
 define( 'QTRAD_DIR', plugin_dir_path( __FILE__ ) );
 
@@ -66,6 +66,7 @@ require_once QTRAD_DIR . 'includes/widget.php';
 require_once QTRAD_DIR . 'includes/menus.php';
 require_once QTRAD_DIR . 'includes/blocks.php';
 require_once QTRAD_DIR . 'includes/slugs.php';
+require_once QTRAD_DIR . 'includes/slug-index.php';
 require_once QTRAD_DIR . 'includes/slugs-admin.php';
 require_once QTRAD_DIR . 'includes/migration.php';
 require_once QTRAD_DIR . 'includes/overview.php';
@@ -107,6 +108,7 @@ function qtrad_boot() {
 	qtrad_register_menu_hooks();
 	qtrad_register_block_hooks();
 	qtrad_register_slug_hooks();
+	qtrad_register_slug_index_hooks();
 	qtrad_register_slug_admin_hooks();
 	add_action( 'init', 'qtrad_refresh_admin_language', 0 );
 	add_action( 'switch_blog', 'qtrad_switch_blog', 0, 3 );
@@ -171,4 +173,5 @@ function qtrad_activate( $network_wide = false ) {
 
 function qtrad_deactivate() {
 	wp_clear_scheduled_hook( 'qtrad_build_language_index' );
+	wp_clear_scheduled_hook( 'qtrad_build_slug_index' );
 }

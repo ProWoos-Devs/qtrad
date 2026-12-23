@@ -2,7 +2,7 @@
 /**
  * Plugin Name: qTrad
  * Description: Multilingual content for WordPress. An independent continuation of qTranslate and qTranslate-X that keeps their translations and adds accessible editing and multilingual SEO.
- * Version: 1.14.4
+ * Version: 1.14.5
  * Requires at least: 5.8
  * Requires PHP: 7.4
  * Author: Rafael Minuesa
@@ -24,7 +24,7 @@ if ( defined( 'QTRAD_VERSION' ) ) {
 	return;
 }
 
-define( 'QTRAD_VERSION', '1.14.4' );
+define( 'QTRAD_VERSION', '1.14.5' );
 define( 'QTRAD_FILE', __FILE__ );
 define( 'QTRAD_DIR', plugin_dir_path( __FILE__ ) );
 
@@ -38,6 +38,7 @@ define( 'QTRAD_PAGE_LANGUAGE_ARG', 'qtrad_page_lang' );
 require_once QTRAD_DIR . 'includes/config.php';
 // Refuse before exporting names owned by either predecessor.
 register_activation_hook( QTRAD_FILE, 'qtrad_activate' );
+register_deactivation_hook( QTRAD_FILE, 'qtrad_deactivate' );
 if ( qtrad_conflicting_plugin() ) {
 	add_action( 'admin_notices', 'qtrad_conflict_notice' );
 	add_action( 'network_admin_notices', 'qtrad_conflict_notice' );
@@ -50,6 +51,7 @@ foreach ( array( 'QTX_URL_QUERY' => 1, 'QTX_URL_PATH' => 2, 'QTX_URL_DOMAIN' => 
 unset( $qtrad_constant, $qtrad_value );
 require_once QTRAD_DIR . 'includes/tokens.php';
 require_once QTRAD_DIR . 'includes/runtime.php';
+require_once QTRAD_DIR . 'includes/language-index.php';
 require_once QTRAD_DIR . 'includes/compat.php';
 require_once QTRAD_DIR . 'includes/fields.php';
 require_once QTRAD_DIR . 'includes/values.php';
@@ -88,6 +90,7 @@ function qtrad_boot() {
 	qtrad_front_ajax_language();
 	qtrad_register_front_filters();
 	qtrad_register_field_hooks();
+	qtrad_register_language_index_hooks();
 	qtrad_register_value_hooks();
 	qtrad_register_acf_hooks();
 	qtrad_register_woocommerce_hooks();
@@ -156,10 +159,16 @@ function qtrad_conflict_notice() {
 	echo '</p></div>';
 }
 
-function qtrad_activate() {
+function qtrad_activate( $network_wide = false ) {
 	if ( qtrad_conflicting_plugin() ) {
 		wp_die( esc_html__( 'Deactivate the other qTranslate implementation first.', 'qtrad' ), esc_html__( 'qTrad', 'qtrad' ), array( 'back_link' => true ) );
 	}
 	// Translated slugs may have been stored while another qTranslate plugin was active.
 	delete_option( 'qtrad_slugs_present' );
+	require_once QTRAD_DIR . 'includes/language-index.php';
+	qtrad_language_index_reset( $network_wide );
+}
+
+function qtrad_deactivate() {
+	wp_clear_scheduled_hook( 'qtrad_build_language_index' );
 }

@@ -2,6 +2,11 @@
 
 All notable changes to **qTrad** are documented in this file. From 1.3.0 on, the same entries appear in the Changelog section of `qtrad/readme.txt`. Versions 1.0.0 to 1.2.1 are the builds made before this repository existed.
 
+## [1.14.5] - 2026-12-23
+
+- Faster language filters on large sites: listings that hide untranslated posts, archive languages, sitemaps, the Missing in filter and the dashboard's Translations box read a small index table of missing translations instead of searching post meta. qTrad builds it in the background and keeps it up to date; until it is complete, everything works as before.
+- Uninstalling removes the index table. It holds nothing that is not in the posts.
+
 ## [1.14.4] - 2026-12-02
 
 - Tested with WordPress 7.2 and PHP 8.6.

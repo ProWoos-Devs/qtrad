@@ -4,7 +4,7 @@ Tags: multilingual, bilingual, language, translation, i18n
 Requires at least: 5.8
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.14.4
+Stable tag: 1.14.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -116,6 +116,10 @@ Public switchers remain plain links. In the classic editor the full marker strin
 
 Posts, pages, titles, excerpts, term names, the site title and tagline, widgets with markers, language menu items and the shared qtranslate_* settings work as they are, including two- and three-letter language codes. Translated slugs and translated URL bases keep their addresses and can be edited in qTrad. Custom fields, user profile fields and options with language markers are shown in the visitor's language: on the first visit to wp-admin qTrad looks for such data, turns the matching settings on and lists what it found. ACF fields, including qTranslate-XT's own field types, and WooCommerce shops keep working. Per-language date formats and the commonly used qtranxf_* functions, the QTX_Translator object and its translate_* filters work as well. qTrad does not include XT's other integration modules (Gravity Forms, Events Made Easy and others) and lists those. No content is changed or deleted, so reactivating qTranslate-XT shows that data again.
 
+= Does qTrad add anything to the database? =
+
+One table, on sites with two or more languages: {prefix}qtrad_missing_translations, which lists the languages each post has no text in, so that listings by language stay fast on large sites. qTrad fills it in the background and keeps it up to date. Posts added or changed while qTrad was not running are picked up within a day. After copying post tables from another site, deactivate and activate qTrad to start a new index. Uninstalling removes the table.
+
 = How do I include a literal marker in content? =
 
 Language markers are reserved syntax. To show an example such as `[:en]` in a post, encode its brackets as HTML entities, as in `&#91;:en&#93;`.
@@ -141,6 +145,11 @@ The bundled flag images are unchanged SVGs from flag-icons 7.3.2 by Panayiotis L
 7. The Advanced tab: custom fields, options and text filters.
 
 == Changelog ==
+
+= 1.14.5 =
+
+* Faster language filters on large sites: listings that hide untranslated posts, archive languages, sitemaps, the Missing in filter and the dashboard's Translations box read a small index table of missing translations instead of searching post meta. qTrad builds it in the background and keeps it up to date; until it is complete, everything works as before.
+* Uninstalling removes the index table. It holds nothing that is not in the posts.
 
 = 1.14.4 =
 

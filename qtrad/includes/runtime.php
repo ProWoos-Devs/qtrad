@@ -551,11 +551,9 @@ function qtrad_head_links() {
 /** Cache exact codec availability when a post changes; existing posts need no migration. */
 function qtrad_index_languages( $post_id, $post ) {
 	if ( $post->post_type === 'revision' ) { return; }
-	$text = qtrad_has_lang_tags( $post->post_content ) ? $post->post_content : $post->post_title;
-	$found = array();
-	qtrad_split_blocks( qtrad_language_blocks( $text ), qtrad_enabled_languages(), $found );
-	$available = array_keys( array_filter( $found ) );
-	update_post_meta( $post_id, '_qtrad_available_languages', qtrad_has_lang_tags( $text ) ? '|' . implode( '|', $available ) . '|' : '*' );
+	$value = qtrad_language_index_value( $post );
+	qtrad_language_index_save( $post_id, qtrad_language_index_missing( $value ) );
+	update_post_meta( $post_id, '_qtrad_available_languages', $value );
 }
 
 function qtrad_hide_untranslated_where( $where, $query ) {
@@ -566,6 +564,11 @@ function qtrad_hide_untranslated_where( $where, $query ) {
 /** SQL availability shared by archive filtering and language-neutral sitemaps. */
 function qtrad_available_language_where( $lang ) {
 	global $wpdb;
+	if ( qtrad_language_index_ready() ) {
+		$table = qtrad_language_index_table();
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own table name.
+		return $wpdb->prepare( " AND NOT EXISTS (SELECT 1 FROM {$table} qtrad_missing WHERE qtrad_missing.post_id = {$wpdb->posts}.ID AND qtrad_missing.language = %s)", $lang );
+	}
 	$marker = '(\\[:[a-z]{2,3}\\]|<!--:[a-z]{2,3}-->|\\{:[a-z]{2,3}\\})';
 	// Exclude whitespace and immediately following markers, including empty blocks.
 	$content = '(\\[:' . $lang . '\\][[:space:]]*([^[:space:]\\[]|\\[[^:])|<!--:' . $lang . '-->[[:space:]]*([^[:space:]<]|<[^!]|<![^-]|<!-[^-]|<!--[^:])|\\{:' . $lang . '\\}[[:space:]]*([^[:space:]{}]|\\{[^:]))';

@@ -432,6 +432,138 @@ delete_post_meta($id,'_qtrad_available_languages');
 $query = new WP_Query(array('post__in'=>array($id),'post_status'=>'draft','fields'=>'ids'));
 check_case('legacy zero translation remains visible', array($id), $query->posts);
 remove_filter('posts_where_request','qtrad_hide_untranslated_where',10);
+
+// The index of missing translations answers like the condition on post meta and content.
+global $wpdb;
+$index_table = $wpdb->prefix . 'qtrad_missing_translations';
+$wpdb->query("DROP TABLE IF EXISTS {$index_table}");
+delete_option('qtrad_language_index');
+wp_clear_scheduled_hook('qtrad_build_language_index');
+function index_rows($post_id) {
+    global $wpdb, $index_table;
+    return $wpdb->get_col("SELECT language FROM {$index_table} WHERE post_id = " . (int) $post_id . ' ORDER BY language');
+}
+function index_visible($ids, $lang) {
+    global $wpdb;
+    return array_map('intval', $wpdb->get_col("SELECT ID FROM {$wpdb->posts} WHERE ID IN (" . implode(',', $ids) . ')' . qtrad_available_language_where($lang) . ' ORDER BY ID'));
+}
+settings(array('qtranslate_hide_untranslated'=>'1'));
+$indexed = array(
+    'both' => fixture(array('post_title'=>'[:en]One[:de]Eins[:]')),
+    'english' => fixture(array('post_title'=>'<!--:en-->Two<!--:-->')),
+    'empty' => fixture(array('post_title'=>'[:en]Three[:de][:]','post_content'=>'[:en]Body[:de]  [:]')),
+    'zero' => fixture(array('post_title'=>'Four','post_content'=>'[:en]Body[:de]0[:]')),
+    'plain' => fixture(array('post_title'=>'Five')),
+    'spanish' => fixture(array('post_title'=>'[:es]Seis[:]')),
+    'page' => fixture(array('post_type'=>'page','post_title'=>'{:de}Sieben{:}')),
+);
+delete_post_meta($indexed['english'], '_qtrad_available_languages');
+delete_post_meta($indexed['page'], '_qtrad_available_languages');
+update_post_meta($indexed['both'], '_qtrad_available_languages', '|en|');
+$before = array('en'=>index_visible($indexed,'en'));
+update_post_meta($indexed['both'], '_qtrad_available_languages', '|en|de|');
+$before['de'] = index_visible($indexed,'de');
+update_post_meta($indexed['both'], '_qtrad_available_languages', '|en|');
+check_case('without an index the condition reads post meta', false, strpos(qtrad_available_language_where('de'), $index_table) !== false);
+qtrad_language_index_schedule();
+check_case('a missing index is planned in the background', true, (bool) wp_next_scheduled('qtrad_build_language_index'));
+wp_clear_scheduled_hook('qtrad_build_language_index');
+qtrad_language_index_build(0);
+check_case('an unfinished index is not used', false, strpos(qtrad_available_language_where('de'), $index_table) !== false);
+$during = fixture(array('post_title'=>'[:en]Saved during the build[:]'));
+for ($run = 0; $run < 50 && !qtrad_language_index_build(20); $run++);
+check_case('the index is completed', true, qtrad_language_index_ready());
+check_case('a finished index is used', true, strpos(qtrad_available_language_where('de'), $index_table) !== false);
+check_case('the index finds the same posts in every language', $before, array('en'=>index_visible($indexed,'en'),'de'=>index_visible($indexed,'de')));
+check_case('building corrects an outdated language list', '|en|de|', get_post_meta($indexed['both'], '_qtrad_available_languages', true));
+check_case('a post saved during the build is indexed', array('de'), index_rows($during));
+check_case('a post without markers has no missing languages', array(), index_rows($indexed['plain']));
+qtrad_language_index_schedule();
+check_case('a finished index is not planned again', false, (bool) wp_next_scheduled('qtrad_build_language_index'));
+$checked = get_option('qtrad_language_index');
+qtrad_language_index_cron();
+check_case('a leftover event does not start another pass', $checked, get_option('qtrad_language_index'));
+update_option('qtrad_language_index', array('failed'=>time() - 60, 'ready'=>false) + $checked);
+wp_schedule_single_event(time() - 2 * HOUR_IN_SECONDS, 'qtrad_build_language_index');
+qtrad_language_index_overdue();
+check_case('a failed build waits a day', array(true, false), array(!empty(get_option('qtrad_language_index')['failed']), (bool) wp_next_scheduled('qtrad_build_language_index')));
+update_option('qtrad_language_index', $checked);
+wp_schedule_single_event(time() - 2 * HOUR_IN_SECONDS, 'qtrad_build_language_index');
+update_option('qtrad_language_index', array('checked'=>time() - 2 * DAY_IN_SECONDS) + $checked);
+qtrad_language_index_overdue();
+check_case('admin pages do the work where WP-Cron does not run', array(true, false), array(get_option('qtrad_language_index')['checked'] > time() - 60, (bool) wp_next_scheduled('qtrad_build_language_index')));
+// Posts that reached the database without qTrad.
+$wpdb->insert($wpdb->posts, array('post_title'=>'[:en]Written directly[:]','post_content'=>'','post_excerpt'=>'','to_ping'=>'','pinged'=>'','post_content_filtered'=>'','post_status'=>'draft','post_modified_gmt'=>'2020-01-01 00:00:00'));
+$direct = (int) $wpdb->insert_id;
+$wpdb->update($wpdb->posts, array('post_title'=>'[:en]Seven[:]','post_modified_gmt'=>gmdate('Y-m-d H:i:s')), array('ID'=>$indexed['page']));
+$state = get_option('qtrad_language_index'); $state['checked'] -= 2 * DAY_IN_SECONDS; update_option('qtrad_language_index', $state);
+qtrad_language_index_schedule();
+check_case('a daily pass is planned', true, (bool) wp_next_scheduled('qtrad_build_language_index'));
+wp_clear_scheduled_hook('qtrad_build_language_index');
+check_case('the index stays in use until the daily pass', true, qtrad_language_index_ready());
+check_case('the daily pass completes', true, qtrad_language_index_build(20));
+check_case('the daily pass finds a post inserted directly', array('de'), index_rows($direct));
+check_case('the daily pass finds a post changed without qTrad', array('de'), index_rows($indexed['page']));
+$wpdb->update($wpdb->posts, array('post_title'=>'{:de}Sieben{:}'), array('ID'=>$indexed['page'])); clean_post_cache($indexed['page']);
+qtrad_index_languages($indexed['page'], get_post($indexed['page']));
+// Saved between reading a batch and writing it.
+$read = $wpdb->get_results("SELECT ID, post_title, post_content, post_modified_gmt FROM {$wpdb->posts} WHERE ID = " . $indexed['zero']);
+$read[0]->post_content = '[:en]Old[:]'; $read[0]->post_modified_gmt = '2020-01-01 00:00:00';
+qtrad_language_index_posts($read);
+check_case('a build does not keep what a later save replaced', array(array(), '|en|de|'), array(index_rows($indexed['zero']), get_post_meta($indexed['zero'], '_qtrad_available_languages', true)));
+add_action('add_attachment','qtrad_language_index_attachment'); add_action('attachment_updated','qtrad_language_index_attachment');
+$media = wp_insert_attachment(array('post_title'=>'[:en]Image[:]','post_mime_type'=>'image/png','post_status'=>'inherit'));
+check_case('a new attachment is indexed', array('de'), index_rows($media));
+wp_update_post(wp_slash(array('ID'=>$media,'post_title'=>'[:en]Image[:de]Bild[:]')));
+check_case('an updated attachment is indexed', array(), index_rows($media));
+remove_action('add_attachment','qtrad_language_index_attachment'); remove_action('attachment_updated','qtrad_language_index_attachment');
+$stamp = wp_cache_get('last_changed','posts');
+qtrad_language_index_store(array($media=>array('de')));
+check_case('changed rows invalidate cached listings', false, $stamp === wp_cache_get('last_changed','posts'));
+// A failed write gives the index up.
+$suppressed = $wpdb->suppress_errors(true);
+$wpdb->query("ALTER TABLE {$index_table} RENAME TO {$index_table}_gone");
+qtrad_language_index_save($media, array());
+check_case('an index that cannot be written is given up', array(false, false), array(get_option('qtrad_language_index'), qtrad_language_index_ready()));
+$wpdb->query("ALTER TABLE {$index_table}_gone RENAME TO {$index_table}");
+$wpdb->suppress_errors($suppressed);
+for ($run = 0; $run < 50 && !qtrad_language_index_build(20); $run++);
+check_case('and built again', array(true, array()), array(qtrad_language_index_ready(), index_rows($media)));
+wp_update_post(wp_slash(array('ID'=>$indexed['english'],'post_title'=>'[:en]Two[:de]Zwei[:]')));
+check_case('adding a translation updates the index', array(), index_rows($indexed['english']));
+wp_update_post(wp_slash(array('ID'=>$indexed['both'],'post_title'=>'[:de]Eins[:]')));
+check_case('removing a translation updates the index', array('en'), index_rows($indexed['both']));
+qtrad_set_language('en');
+add_filter('posts_where_request','qtrad_hide_untranslated_where',10,2);
+$query = new WP_Query(array('post__in'=>array_values($indexed),'post_type'=>'any','post_status'=>'draft','posts_per_page'=>2,'fields'=>'ids'));
+check_case('listings and their total use the index', 4, $query->found_posts);
+remove_filter('posts_where_request','qtrad_hide_untranslated_where',10);
+$_GET['qtrad_missing'] = 'de';
+$query = new WP_Query();
+$query->set('qtrad_missing_language','de');
+$missing = array_map('intval', $wpdb->get_col("SELECT ID FROM {$wpdb->posts} WHERE ID IN (" . implode(',', $indexed) . ')' . qtrad_missing_filter_where('', $query) . ' ORDER BY ID'));
+check_case('the Missing in filter lists what the index holds', array($indexed['empty'],$indexed['spanish']), $missing);
+unset($_GET['qtrad_missing']);
+add_action('deleted_post','qtrad_language_index_delete');
+wp_delete_post($indexed['both'], true);
+check_case('deleting a post removes its rows', array(), index_rows($indexed['both']));
+remove_action('deleted_post','qtrad_language_index_delete');
+settings(array('qtranslate_enabled_languages'=>array('en','de','es')));
+check_case('another set of languages does not use the old index', false, strpos(qtrad_available_language_where('es'), $index_table) !== false);
+qtrad_language_index_schedule();
+settings(array('qtranslate_hide_untranslated'=>'1'));
+check_case('an old index does not come back with its languages', false, qtrad_language_index_ready());
+wp_clear_scheduled_hook('qtrad_build_language_index');
+settings(array('qtranslate_enabled_languages'=>array('en','de','es')));
+$es = index_visible(array_diff($indexed, array($indexed['both'])),'es');
+for ($run = 0; $run < 50 && !qtrad_language_index_build(20); $run++);
+check_case('the new set gets its own index', true, qtrad_language_index_ready());
+check_case('the new language finds the same posts', $es, index_visible(array_diff($indexed, array($indexed['both'])),'es'));
+$network_tables = qtrad_language_index_drop_tables(array(), get_current_blog_id());
+check_case('a deleted network site drops its index', array($index_table), $network_tables);
+qtrad_language_index_reset(false);
+check_case('activation starts a new index', false, get_option('qtrad_language_index'));
+$wpdb->query("DROP TABLE IF EXISTS {$index_table}");
 settings();
 register_post_type('qtrad_book',array('public'=>true,'show_in_rest'=>true,'rest_base'=>'books','supports'=>array('title','editor','excerpt')));
 $id = fixture(array('post_type'=>'qtrad_book','post_title'=>'[:en]Hello[:de]Hallo[:es]Hola[:]', 'post_content'=>'[:en]Body[:de]Inhalt[:]'));

@@ -4,6 +4,7 @@
         "seo-by-rank-math\/rank-math.php"
     ],
     "seo_owner": "rankmath",
+    "language_index": true,
     "yoast_xml": null,
     "yoast_sitemaps": false,
     "sitemap_rewrites": {

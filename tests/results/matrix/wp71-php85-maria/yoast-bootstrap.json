@@ -4,6 +4,7 @@
         "wordpress-seo\/wp-seo.php"
     ],
     "seo_owner": "yoast",
+    "language_index": true,
     "yoast_xml": true,
     "yoast_sitemaps": true,
     "sitemap_rewrites": {

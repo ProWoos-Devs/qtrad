@@ -1,7 +1,7 @@
 {
     "environment": {
         "wordpress": "6.8",
-        "php": "8.3.37",
+        "php": "8.3.38",
         "woocommerce": "9.9.7"
     },
     "passed": 20,

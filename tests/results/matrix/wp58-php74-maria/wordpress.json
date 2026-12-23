@@ -3,10 +3,10 @@
         "wordpress": "5.8",
         "php": "7.4.33"
     },
-    "browser_post_id": 116,
+    "browser_post_id": 140,
     "browser_post_slug": "qtrad-audit-browser-2",
-    "passed": 264,
-    "total": 264,
+    "passed": 299,
+    "total": 299,
     "cases": [
         {
             "case": "Canonical activation file is qtrad.php",
@@ -934,21 +934,347 @@
             "case": "indexed zero translation remains visible",
             "pass": true,
             "expected": [
-                98
+                110
             ],
             "actual": [
-                98
+                110
             ]
         },
         {
             "case": "legacy zero translation remains visible",
             "pass": true,
             "expected": [
-                98
+                110
             ],
             "actual": [
-                98
+                110
             ]
+        },
+        {
+            "case": "without an index the condition reads post meta",
+            "pass": true,
+            "expected": false,
+            "actual": false
+        },
+        {
+            "case": "a missing index is planned in the background",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "an unfinished index is not used",
+            "pass": true,
+            "expected": false,
+            "actual": false
+        },
+        {
+            "case": "the index is completed",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "a finished index is used",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "the index finds the same posts in every language",
+            "pass": true,
+            "expected": {
+                "en": [
+                    112,
+                    113,
+                    114,
+                    115,
+                    116
+                ],
+                "de": [
+                    112,
+                    115,
+                    116,
+                    118
+                ]
+            },
+            "actual": {
+                "en": [
+                    112,
+                    113,
+                    114,
+                    115,
+                    116
+                ],
+                "de": [
+                    112,
+                    115,
+                    116,
+                    118
+                ]
+            }
+        },
+        {
+            "case": "building corrects an outdated language list",
+            "pass": true,
+            "expected": "|en|de|",
+            "actual": "|en|de|"
+        },
+        {
+            "case": "a post saved during the build is indexed",
+            "pass": true,
+            "expected": [
+                "de"
+            ],
+            "actual": [
+                "de"
+            ]
+        },
+        {
+            "case": "a post without markers has no missing languages",
+            "pass": true,
+            "expected": [],
+            "actual": []
+        },
+        {
+            "case": "a finished index is not planned again",
+            "pass": true,
+            "expected": false,
+            "actual": false
+        },
+        {
+            "case": "a leftover event does not start another pass",
+            "pass": true,
+            "expected": {
+                "languages": "de,en",
+                "build": 1805078682,
+                "pass": "done",
+                "next": 110,
+                "since": 1798012977,
+                "top": 119,
+                "started": 1798012977,
+                "ready": true,
+                "checked": 1798012977,
+                "errors": 0
+            },
+            "actual": {
+                "languages": "de,en",
+                "build": 1805078682,
+                "pass": "done",
+                "next": 110,
+                "since": 1798012977,
+                "top": 119,
+                "started": 1798012977,
+                "ready": true,
+                "checked": 1798012977,
+                "errors": 0
+            }
+        },
+        {
+            "case": "a failed build waits a day",
+            "pass": true,
+            "expected": [
+                true,
+                false
+            ],
+            "actual": [
+                true,
+                false
+            ]
+        },
+        {
+            "case": "admin pages do the work where WP-Cron does not run",
+            "pass": true,
+            "expected": [
+                true,
+                false
+            ],
+            "actual": [
+                true,
+                false
+            ]
+        },
+        {
+            "case": "a daily pass is planned",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "the index stays in use until the daily pass",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "the daily pass completes",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "the daily pass finds a post inserted directly",
+            "pass": true,
+            "expected": [
+                "de"
+            ],
+            "actual": [
+                "de"
+            ]
+        },
+        {
+            "case": "the daily pass finds a post changed without qTrad",
+            "pass": true,
+            "expected": [
+                "de"
+            ],
+            "actual": [
+                "de"
+            ]
+        },
+        {
+            "case": "a build does not keep what a later save replaced",
+            "pass": true,
+            "expected": [
+                [],
+                "|en|de|"
+            ],
+            "actual": [
+                [],
+                "|en|de|"
+            ]
+        },
+        {
+            "case": "a new attachment is indexed",
+            "pass": true,
+            "expected": [
+                "de"
+            ],
+            "actual": [
+                "de"
+            ]
+        },
+        {
+            "case": "an updated attachment is indexed",
+            "pass": true,
+            "expected": [],
+            "actual": []
+        },
+        {
+            "case": "changed rows invalidate cached listings",
+            "pass": true,
+            "expected": false,
+            "actual": false
+        },
+        {
+            "case": "an index that cannot be written is given up",
+            "pass": true,
+            "expected": [
+                false,
+                false
+            ],
+            "actual": [
+                false,
+                false
+            ]
+        },
+        {
+            "case": "and built again",
+            "pass": true,
+            "expected": [
+                true,
+                []
+            ],
+            "actual": [
+                true,
+                []
+            ]
+        },
+        {
+            "case": "adding a translation updates the index",
+            "pass": true,
+            "expected": [],
+            "actual": []
+        },
+        {
+            "case": "removing a translation updates the index",
+            "pass": true,
+            "expected": [
+                "en"
+            ],
+            "actual": [
+                "en"
+            ]
+        },
+        {
+            "case": "listings and their total use the index",
+            "pass": true,
+            "expected": 4,
+            "actual": 4
+        },
+        {
+            "case": "the Missing in filter lists what the index holds",
+            "pass": true,
+            "expected": [
+                114,
+                117
+            ],
+            "actual": [
+                114,
+                117
+            ]
+        },
+        {
+            "case": "deleting a post removes its rows",
+            "pass": true,
+            "expected": [],
+            "actual": []
+        },
+        {
+            "case": "another set of languages does not use the old index",
+            "pass": true,
+            "expected": false,
+            "actual": false
+        },
+        {
+            "case": "an old index does not come back with its languages",
+            "pass": true,
+            "expected": false,
+            "actual": false
+        },
+        {
+            "case": "the new set gets its own index",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "the new language finds the same posts",
+            "pass": true,
+            "expected": [
+                116,
+                117
+            ],
+            "actual": [
+                116,
+                117
+            ]
+        },
+        {
+            "case": "a deleted network site drops its index",
+            "pass": true,
+            "expected": [
+                "qtrad_qtrad_missing_translations"
+            ],
+            "actual": [
+                "qtrad_qtrad_missing_translations"
+            ]
+        },
+        {
+            "case": "activation starts a new index",
+            "pass": true,
+            "expected": false,
+            "actual": false
         },
         {
             "case": "custom post type REST update succeeds",
@@ -1225,32 +1551,32 @@
         {
             "case": "post link takes the slug of its language",
             "pass": true,
-            "expected": "http://127.0.0.1:8931/s6b0f5de961a9e-hallo/",
-            "actual": "http://127.0.0.1:8931/s6b0f5de961a9e-hallo/"
+            "expected": "http://127.0.0.1:8931/s6b2b803208ae6-hallo/",
+            "actual": "http://127.0.0.1:8931/s6b2b803208ae6-hallo/"
         },
         {
             "case": "qTranslate Slug meta is read",
             "pass": true,
-            "expected": "http://127.0.0.1:8931/s6b0f5de961a9e-hola/",
-            "actual": "http://127.0.0.1:8931/s6b0f5de961a9e-hola/"
+            "expected": "http://127.0.0.1:8931/s6b2b803208ae6-hola/",
+            "actual": "http://127.0.0.1:8931/s6b2b803208ae6-hola/"
         },
         {
             "case": "language without a translated slug keeps the stored one",
             "pass": true,
-            "expected": "http://127.0.0.1:8931/s6b0f5de961a9e-hello/",
-            "actual": "http://127.0.0.1:8931/s6b0f5de961a9e-hello/"
+            "expected": "http://127.0.0.1:8931/s6b2b803208ae6-hello/",
+            "actual": "http://127.0.0.1:8931/s6b2b803208ae6-hello/"
         },
         {
             "case": "links follow the current language",
             "pass": true,
-            "expected": "http://127.0.0.1:8931/s6b0f5de961a9e-hallo/",
-            "actual": "http://127.0.0.1:8931/s6b0f5de961a9e-hallo/"
+            "expected": "http://127.0.0.1:8931/s6b2b803208ae6-hallo/",
+            "actual": "http://127.0.0.1:8931/s6b2b803208ae6-hallo/"
         },
         {
             "case": "language-neutral links keep the stored slug",
             "pass": true,
-            "expected": "http://127.0.0.1:8931/s6b0f5de961a9e-hello/",
-            "actual": "http://127.0.0.1:8931/s6b0f5de961a9e-hello/"
+            "expected": "http://127.0.0.1:8931/s6b2b803208ae6-hello/",
+            "actual": "http://127.0.0.1:8931/s6b2b803208ae6-hello/"
         },
         {
             "case": "SEO URL of another language uses its slug",
@@ -1261,26 +1587,26 @@
         {
             "case": "child page link uses the translated slug of its parent",
             "pass": true,
-            "expected": "http://127.0.0.1:8931/s6b0f5de961a9e-eltern/s6b0f5de961a9e-child/",
-            "actual": "http://127.0.0.1:8931/s6b0f5de961a9e-eltern/s6b0f5de961a9e-child/"
+            "expected": "http://127.0.0.1:8931/s6b2b803208ae6-eltern/s6b2b803208ae6-child/",
+            "actual": "http://127.0.0.1:8931/s6b2b803208ae6-eltern/s6b2b803208ae6-child/"
         },
         {
             "case": "page link translates every level",
             "pass": true,
-            "expected": "http://127.0.0.1:8931/s6b0f5de961a9e-eltern/s6b0f5de961a9e-kind/",
-            "actual": "http://127.0.0.1:8931/s6b0f5de961a9e-eltern/s6b0f5de961a9e-kind/"
+            "expected": "http://127.0.0.1:8931/s6b2b803208ae6-eltern/s6b2b803208ae6-kind/",
+            "actual": "http://127.0.0.1:8931/s6b2b803208ae6-eltern/s6b2b803208ae6-kind/"
         },
         {
             "case": "category link uses the translated slug of its parent",
             "pass": true,
-            "expected": "http://127.0.0.1:8931/category/s6b0f5de961a9e-kategorie/s6b0f5de961a9e-sub/",
-            "actual": "http://127.0.0.1:8931/category/s6b0f5de961a9e-kategorie/s6b0f5de961a9e-sub/"
+            "expected": "http://127.0.0.1:8931/category/s6b2b803208ae6-kategorie/s6b2b803208ae6-sub/",
+            "actual": "http://127.0.0.1:8931/category/s6b2b803208ae6-kategorie/s6b2b803208ae6-sub/"
         },
         {
             "case": "category link without a translation is unchanged",
             "pass": true,
-            "expected": "http://127.0.0.1:8931/category/s6b0f5de961a9e-cat/s6b0f5de961a9e-sub/",
-            "actual": "http://127.0.0.1:8931/category/s6b0f5de961a9e-cat/s6b0f5de961a9e-sub/"
+            "expected": "http://127.0.0.1:8931/category/s6b2b803208ae6-cat/s6b2b803208ae6-sub/",
+            "actual": "http://127.0.0.1:8931/category/s6b2b803208ae6-cat/s6b2b803208ae6-sub/"
         },
         {
             "case": "path swap leaves host and query alone",
@@ -1291,122 +1617,122 @@
         {
             "case": "translated post address maps to the stored one",
             "pass": true,
-            "expected": "/s6b0f5de961a9e-hello/",
-            "actual": "/s6b0f5de961a9e-hello/"
+            "expected": "/s6b2b803208ae6-hello/",
+            "actual": "/s6b2b803208ae6-hello/"
         },
         {
             "case": "page number and query string survive the mapping",
             "pass": true,
-            "expected": "/s6b0f5de961a9e-hello/2/?x=1",
-            "actual": "/s6b0f5de961a9e-hello/2/?x=1"
+            "expected": "/s6b2b803208ae6-hello/2/?x=1",
+            "actual": "/s6b2b803208ae6-hello/2/?x=1"
         },
         {
             "case": "slug of another language is not mapped",
             "pass": true,
-            "expected": "/s6b0f5de961a9e-hallo/",
-            "actual": "/s6b0f5de961a9e-hallo/"
+            "expected": "/s6b2b803208ae6-hallo/",
+            "actual": "/s6b2b803208ae6-hallo/"
         },
         {
             "case": "stored address is left alone",
             "pass": true,
-            "expected": "/s6b0f5de961a9e-hello/",
-            "actual": "/s6b0f5de961a9e-hello/"
+            "expected": "/s6b2b803208ae6-hello/",
+            "actual": "/s6b2b803208ae6-hello/"
         },
         {
             "case": "translated page path maps to the stored path",
             "pass": true,
-            "expected": "/s6b0f5de961a9e-parent/s6b0f5de961a9e-child/",
-            "actual": "/s6b0f5de961a9e-parent/s6b0f5de961a9e-child/"
+            "expected": "/s6b2b803208ae6-parent/s6b2b803208ae6-child/",
+            "actual": "/s6b2b803208ae6-parent/s6b2b803208ae6-child/"
         },
         {
             "case": "translated parent with a stored child maps",
             "pass": true,
-            "expected": "/s6b0f5de961a9e-parent/s6b0f5de961a9e-child/",
-            "actual": "/s6b0f5de961a9e-parent/s6b0f5de961a9e-child/"
+            "expected": "/s6b2b803208ae6-parent/s6b2b803208ae6-child/",
+            "actual": "/s6b2b803208ae6-parent/s6b2b803208ae6-child/"
         },
         {
             "case": "translated category feed maps to the stored path",
             "pass": true,
-            "expected": "/category/s6b0f5de961a9e-cat/s6b0f5de961a9e-sub/feed/",
-            "actual": "/category/s6b0f5de961a9e-cat/s6b0f5de961a9e-sub/feed/"
+            "expected": "/category/s6b2b803208ae6-cat/s6b2b803208ae6-sub/feed/",
+            "actual": "/category/s6b2b803208ae6-cat/s6b2b803208ae6-sub/feed/"
         },
         {
             "case": "PATH_INFO and PHP_SELF follow the mapped path",
             "pass": true,
             "expected": [
-                "/s6b0f5de961a9e-hello/",
-                "/index.php/s6b0f5de961a9e-hello/"
+                "/s6b2b803208ae6-hello/",
+                "/index.php/s6b2b803208ae6-hello/"
             ],
             "actual": [
-                "/s6b0f5de961a9e-hello/",
-                "/index.php/s6b0f5de961a9e-hello/"
+                "/s6b2b803208ae6-hello/",
+                "/index.php/s6b2b803208ae6-hello/"
             ]
         },
         {
             "case": "category in the post address is translated",
             "pass": true,
-            "expected": "http://127.0.0.1:8931/s6b0f5de961a9e-kategorie/s6b0f5de961a9e-sub/s6b0f5de961a9e-hallo/",
-            "actual": "http://127.0.0.1:8931/s6b0f5de961a9e-kategorie/s6b0f5de961a9e-sub/s6b0f5de961a9e-hallo/"
+            "expected": "http://127.0.0.1:8931/s6b2b803208ae6-kategorie/s6b2b803208ae6-sub/s6b2b803208ae6-hallo/",
+            "actual": "http://127.0.0.1:8931/s6b2b803208ae6-kategorie/s6b2b803208ae6-sub/s6b2b803208ae6-hallo/"
         },
         {
             "case": "post under a translated category maps to the stored address",
             "pass": true,
-            "expected": "/s6b0f5de961a9e-cat/s6b0f5de961a9e-sub/s6b0f5de961a9e-plain/",
-            "actual": "/s6b0f5de961a9e-cat/s6b0f5de961a9e-sub/s6b0f5de961a9e-plain/"
+            "expected": "/s6b2b803208ae6-cat/s6b2b803208ae6-sub/s6b2b803208ae6-plain/",
+            "actual": "/s6b2b803208ae6-cat/s6b2b803208ae6-sub/s6b2b803208ae6-plain/"
         },
         {
             "case": "post slug stays stored where a request could not be mapped back",
             "pass": true,
-            "expected": "http://127.0.0.1:8931/s6b0f5de961a9e-hello-101/",
-            "actual": "http://127.0.0.1:8931/s6b0f5de961a9e-hello-101/"
+            "expected": "http://127.0.0.1:8931/s6b2b803208ae6-hello-125/",
+            "actual": "http://127.0.0.1:8931/s6b2b803208ae6-hello-125/"
         },
         {
             "case": "post name with an extension is translated",
             "pass": true,
-            "expected": "http://127.0.0.1:8931/s6b0f5de961a9e-hallo.html",
-            "actual": "http://127.0.0.1:8931/s6b0f5de961a9e-hallo.html"
+            "expected": "http://127.0.0.1:8931/s6b2b803208ae6-hallo.html",
+            "actual": "http://127.0.0.1:8931/s6b2b803208ae6-hallo.html"
         },
         {
             "case": "post name with an extension maps to the stored address",
             "pass": true,
-            "expected": "/s6b0f5de961a9e-hello.html",
-            "actual": "/s6b0f5de961a9e-hello.html"
+            "expected": "/s6b2b803208ae6-hello.html",
+            "actual": "/s6b2b803208ae6-hello.html"
         },
         {
             "case": "new translated slug is stored in the qTranslate-XT key",
             "pass": true,
             "expected": [
-                "s6b0f5de961a9e-neu",
-                "s6b0f5de961a9e-neu"
+                "s6b2b803208ae6-neu",
+                "s6b2b803208ae6-neu"
             ],
             "actual": [
-                "s6b0f5de961a9e-neu",
-                "s6b0f5de961a9e-neu"
+                "s6b2b803208ae6-neu",
+                "s6b2b803208ae6-neu"
             ]
         },
         {
             "case": "slug taken by a translation in that language gets a suffix",
             "pass": true,
-            "expected": "s6b0f5de961a9e-hallo-2",
-            "actual": "s6b0f5de961a9e-hallo-2"
+            "expected": "s6b2b803208ae6-hallo-2",
+            "actual": "s6b2b803208ae6-hallo-2"
         },
         {
             "case": "slug taken by a stored slug gets a suffix",
             "pass": true,
-            "expected": "s6b0f5de961a9e-plain-2",
-            "actual": "s6b0f5de961a9e-plain-2"
+            "expected": "s6b2b803208ae6-plain-2",
+            "actual": "s6b2b803208ae6-plain-2"
         },
         {
             "case": "same slug is free in another language",
             "pass": true,
-            "expected": "s6b0f5de961a9e-hallo",
-            "actual": "s6b0f5de961a9e-hallo"
+            "expected": "s6b2b803208ae6-hallo",
+            "actual": "s6b2b803208ae6-hallo"
         },
         {
             "case": "unchanged slug keeps its value",
             "pass": true,
-            "expected": "s6b0f5de961a9e-plain-2",
-            "actual": "s6b0f5de961a9e-plain-2"
+            "expected": "s6b2b803208ae6-plain-2",
+            "actual": "s6b2b803208ae6-plain-2"
         },
         {
             "case": "feed names are not usable as slugs",
@@ -1431,50 +1757,50 @@
             "pass": true,
             "expected": [
                 "",
-                "s6b0f5de961a9e-hola",
-                "http://127.0.0.1:8931/s6b0f5de961a9e-hello/"
+                "s6b2b803208ae6-hola",
+                "http://127.0.0.1:8931/s6b2b803208ae6-hello/"
             ],
             "actual": [
                 "",
-                "s6b0f5de961a9e-hola",
-                "http://127.0.0.1:8931/s6b0f5de961a9e-hello/"
+                "s6b2b803208ae6-hola",
+                "http://127.0.0.1:8931/s6b2b803208ae6-hello/"
             ]
         },
         {
             "case": "page slug is unique among pages with the same parent",
             "pass": true,
-            "expected": "s6b0f5de961a9e-kind-2",
-            "actual": "s6b0f5de961a9e-kind-2"
+            "expected": "s6b2b803208ae6-kind-2",
+            "actual": "s6b2b803208ae6-kind-2"
         },
         {
             "case": "page slug may repeat under another parent",
             "pass": true,
-            "expected": "s6b0f5de961a9e-kind",
-            "actual": "s6b0f5de961a9e-kind"
+            "expected": "s6b2b803208ae6-kind",
+            "actual": "s6b2b803208ae6-kind"
         },
         {
             "case": "term slug is unique within its taxonomy",
             "pass": true,
-            "expected": "s6b0f5de961a9e-kategorie-2",
-            "actual": "s6b0f5de961a9e-kategorie-2"
+            "expected": "s6b2b803208ae6-kategorie-2",
+            "actual": "s6b2b803208ae6-kategorie-2"
         },
         {
             "case": "meta box saves a sanitized slug",
             "pass": true,
-            "expected": "s6b0f5de961a9e-uber-uns",
-            "actual": "s6b0f5de961a9e-uber-uns"
+            "expected": "s6b2b803208ae6-uber-uns",
+            "actual": "s6b2b803208ae6-uber-uns"
         },
         {
             "case": "meta box ignores a wrong nonce or another post",
             "pass": true,
-            "expected": "s6b0f5de961a9e-uber-uns",
-            "actual": "s6b0f5de961a9e-uber-uns"
+            "expected": "s6b2b803208ae6-uber-uns",
+            "actual": "s6b2b803208ae6-uber-uns"
         },
         {
             "case": "term form saves a sanitized slug",
             "pass": true,
-            "expected": "s6b0f5de961a9e-unter",
-            "actual": "s6b0f5de961a9e-unter"
+            "expected": "s6b2b803208ae6-unter",
+            "actual": "s6b2b803208ae6-unter"
         },
         {
             "case": "bases are saved sanitized, next to settings qTrad does not own",
@@ -1501,50 +1827,50 @@
         {
             "case": "category link uses the translated base",
             "pass": true,
-            "expected": "http://127.0.0.1:8931/rubrik/thema/s6b0f5de961a9e-kategorie/s6b0f5de961a9e-sub/",
-            "actual": "http://127.0.0.1:8931/rubrik/thema/s6b0f5de961a9e-kategorie/s6b0f5de961a9e-sub/"
+            "expected": "http://127.0.0.1:8931/rubrik/thema/s6b2b803208ae6-kategorie/s6b2b803208ae6-sub/",
+            "actual": "http://127.0.0.1:8931/rubrik/thema/s6b2b803208ae6-kategorie/s6b2b803208ae6-sub/"
         },
         {
             "case": "language without a translated base keeps the stored one",
             "pass": true,
-            "expected": "http://127.0.0.1:8931/category/s6b0f5de961a9e-cat/s6b0f5de961a9e-sub/",
-            "actual": "http://127.0.0.1:8931/category/s6b0f5de961a9e-cat/s6b0f5de961a9e-sub/"
+            "expected": "http://127.0.0.1:8931/category/s6b2b803208ae6-cat/s6b2b803208ae6-sub/",
+            "actual": "http://127.0.0.1:8931/category/s6b2b803208ae6-cat/s6b2b803208ae6-sub/"
         },
         {
             "case": "address under a translated base maps to the stored one",
             "pass": true,
-            "expected": "/category/s6b0f5de961a9e-cat/s6b0f5de961a9e-sub/",
-            "actual": "/category/s6b0f5de961a9e-cat/s6b0f5de961a9e-sub/"
+            "expected": "/category/s6b2b803208ae6-cat/s6b2b803208ae6-sub/",
+            "actual": "/category/s6b2b803208ae6-cat/s6b2b803208ae6-sub/"
         },
         {
             "case": "address from before the base was translated still maps",
             "pass": true,
-            "expected": "/category/s6b0f5de961a9e-cat/s6b0f5de961a9e-sub/page/2/",
-            "actual": "/category/s6b0f5de961a9e-cat/s6b0f5de961a9e-sub/page/2/"
+            "expected": "/category/s6b2b803208ae6-cat/s6b2b803208ae6-sub/page/2/",
+            "actual": "/category/s6b2b803208ae6-cat/s6b2b803208ae6-sub/page/2/"
         },
         {
             "case": "term without a translated slug maps under a translated base",
             "pass": true,
-            "expected": "/category/s6b0f5de961a9e-plaincat/",
-            "actual": "/category/s6b0f5de961a9e-plaincat/"
+            "expected": "/category/s6b2b803208ae6-plaincat/",
+            "actual": "/category/s6b2b803208ae6-plaincat/"
         },
         {
             "case": "custom post type link uses the translated base",
             "pass": true,
-            "expected": "http://127.0.0.1:8931/bucher/s6b0f5de961a9e-book/",
-            "actual": "http://127.0.0.1:8931/bucher/s6b0f5de961a9e-book/"
+            "expected": "http://127.0.0.1:8931/bucher/s6b2b803208ae6-book/",
+            "actual": "http://127.0.0.1:8931/bucher/s6b2b803208ae6-book/"
         },
         {
             "case": "custom post type address under a translated base maps to the stored one",
             "pass": true,
-            "expected": "/slugbooks/s6b0f5de961a9e-book/",
-            "actual": "/slugbooks/s6b0f5de961a9e-book/"
+            "expected": "/slugbooks/s6b2b803208ae6-book/",
+            "actual": "/slugbooks/s6b2b803208ae6-book/"
         },
         {
             "case": "custom post type address with translated base and slug maps",
             "pass": true,
-            "expected": "/slugbooks/s6b0f5de961a9e-book/",
-            "actual": "/slugbooks/s6b0f5de961a9e-book/"
+            "expected": "/slugbooks/s6b2b803208ae6-book/",
+            "actual": "/slugbooks/s6b2b803208ae6-book/"
         },
         {
             "case": "custom field with markers is read in the current language",
@@ -2052,12 +2378,12 @@
             "case": "missing-translation filter lists the posts without German",
             "pass": true,
             "expected": [
-                112,
-                114
+                136,
+                138
             ],
             "actual": [
-                112,
-                114
+                136,
+                138
             ]
         },
         {

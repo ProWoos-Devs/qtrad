@@ -1,7 +1,7 @@
 {
     "environment": {
-        "wordpress": "7.2-RC4",
-        "php": "8.6.0"
+        "wordpress": "7.2",
+        "php": "8.6.1"
     },
     "passed": 112,
     "total": 112,
@@ -739,57 +739,57 @@
     ],
     "fixtures": {
         "translated": {
-            "id": 44,
+            "id": 56,
             "slug": "qtrad-seo-translated",
             "url": "http://127.0.0.1:8931/qtrad-seo-translated/"
         },
         "missing": {
-            "id": 45,
+            "id": 57,
             "slug": "qtrad-seo-missing",
             "url": "http://127.0.0.1:8931/qtrad-seo-missing/"
         },
         "german": {
-            "id": 46,
+            "id": 58,
             "slug": "qtrad-seo-german",
             "url": "http://127.0.0.1:8931/qtrad-seo-german/"
         },
         "zero": {
-            "id": 47,
+            "id": 59,
             "slug": "qtrad-seo-zero",
             "url": "http://127.0.0.1:8931/qtrad-seo-zero/"
         },
         "empty": {
-            "id": 48,
+            "id": 60,
             "slug": "qtrad-seo-empty",
             "url": "http://127.0.0.1:8931/qtrad-seo-empty/"
         },
         "disabled": {
-            "id": 49,
+            "id": 61,
             "slug": "qtrad-seo-disabled",
             "url": "http://127.0.0.1:8931/qtrad-seo-disabled/"
         },
         "draft": {
-            "id": 50,
+            "id": 62,
             "slug": "qtrad-seo-draft",
-            "url": "http://127.0.0.1:8931/?p=50"
+            "url": "http://127.0.0.1:8931/?p=62"
         },
         "private": {
-            "id": 51,
+            "id": 63,
             "slug": "qtrad-seo-private",
             "url": "http://127.0.0.1:8931/qtrad-seo-private/"
         },
         "password": {
-            "id": 52,
+            "id": 64,
             "slug": "qtrad-seo-password",
             "url": "http://127.0.0.1:8931/qtrad-seo-password/"
         },
         "book": {
-            "id": 53,
+            "id": 65,
             "slug": "qtrad-seo-book",
             "url": "http://127.0.0.1:8931/qtrad_book/qtrad-seo-book/"
         },
         "slugged": {
-            "id": 54,
+            "id": 66,
             "slug": "qtrad-seo-slugged",
             "url": "http://127.0.0.1:8931/qtrad-seo-slugged/",
             "slugs": {

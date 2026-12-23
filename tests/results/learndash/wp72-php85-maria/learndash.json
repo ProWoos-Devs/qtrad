@@ -4,9 +4,9 @@
     "failed": [],
     "learndash": "5.3.1",
     "fixtures": {
-        "quiz": 81,
+        "quiz": 93,
         "pro_quiz": 1,
-        "course": 78,
+        "course": 90,
         "quiz_path": "\/courses\/astronomy\/lessons\/the-sky\/quizzes\/sky-quiz\/",
         "course_path": "\/courses\/astronomy\/",
         "student": "qtrad_ld_student",
@@ -23,38 +23,38 @@
         },
         "certificates": {
             "v1": {
-                "course": 93,
+                "course": 105,
                 "course_path": "\/courses\/stars-v1\/",
                 "title": {
                     "en": "Stars v1",
                     "de": "Sterne v1",
                     "es": "Estrellas v1"
                 },
-                "path": "\/certificates\/certificate-v1\/?course_id=93&cert-nonce=0a8508e7ff"
+                "path": "\/certificates\/certificate-v1\/?course_id=105&cert-nonce=e31398d4e1"
             },
             "v2": {
-                "course": 96,
+                "course": 108,
                 "course_path": "\/courses\/stars-v2\/",
                 "title": {
                     "en": "Stars v2",
                     "de": "Sterne v2",
                     "es": "Estrellas v2"
                 },
-                "path": "\/certificates\/certificate-v2\/?course_id=96&cert-nonce=34f303d71b"
+                "path": "\/certificates\/certificate-v2\/?course_id=108&cert-nonce=25d2b588ea"
             }
         },
         "profile_path": "\/profile\/",
         "editor": "qtrad_ld_editor",
         "editor_password": "qtrad-ld-editor-only",
         "question_posts": {
-            "single": 82,
-            "multiple": 83,
-            "free_answer": 84,
-            "sort_answer": 85,
-            "matrix_sort_answer": 86,
-            "cloze_answer": 87,
-            "assessment_answer": 88,
-            "essay": 89
+            "single": 94,
+            "multiple": 95,
+            "free_answer": 96,
+            "sort_answer": 97,
+            "matrix_sort_answer": 98,
+            "cloze_answer": 99,
+            "assessment_answer": 100,
+            "essay": 101
         }
     },
     "cases": [

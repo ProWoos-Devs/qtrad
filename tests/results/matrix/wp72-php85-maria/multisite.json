@@ -1,10 +1,10 @@
 {
     "environment": {
-        "wordpress": "7.2-RC4",
-        "php": "8.5.13"
+        "wordpress": "7.2",
+        "php": "8.5.14"
     },
-    "passed": 10,
-    "total": 10,
+    "passed": 14,
+    "total": 14,
     "cases": [
         {
             "case": "Child site languages are separate, default first",
@@ -77,6 +77,30 @@
             "pass": true,
             "expected": "",
             "actual": ""
+        },
+        {
+            "case": "Child site does not use the main site index",
+            "pass": true,
+            "expected": false,
+            "actual": false
+        },
+        {
+            "case": "Child site has its own index",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "Main site index is kept",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "Network activation resets every site",
+            "pass": true,
+            "expected": false,
+            "actual": false
         }
     ]
 }

@@ -43,12 +43,24 @@
     var waiting = fields.map(function (key) {
       var all = edits(key), list = Object.keys(all).filter(function (code) { return code !== lang && all[code].from !== all[code].to; });
       if (key !== 'content' && select.getCurrentPostAttribute) {
-        var value = select.getEditedPostAttribute(key);
-        if (typeof value === 'string' && value !== (loaded[key][lang] || '') && value === select.getCurrentPostAttribute(key)) list.push(lang);
+        var value = withoutFiller(key, select.getEditedPostAttribute(key));
+        if (typeof value === 'string' && value !== (loaded[key][lang] || '') && value === withoutFiller(key, select.getCurrentPostAttribute(key))) list.push(lang);
       }
       return list.join();
     }).join(';').replace(/^;+$/, '') || undefined;
     if (select.getEditedPostAttribute('qtrad_edits') !== waiting) wp.data.dispatch('core/editor').editPost({ qtrad_edits: waiting }, { undoIgnore: true });
+  }
+  /* WordPress saves nothing while the title, content and excerpt on screen are all empty. When another
+   * language has text, an invisible character in the empty excerpt keeps Save available. It is never stored. */
+  var FILLER = '\u200b';
+  function filler(texts, lang) {
+    return !fields.some(function (key) { return texts[key][lang]; }) && fields.some(function (key) {
+      return Object.keys(texts[key]).some(function (code) { return texts[key][code]; });
+    }) ? FILLER : '';
+  }
+  function onScreen(texts, key, lang) { return texts[key][lang] || (key === 'excerpt' ? filler(texts, lang) : ''); }
+  function withoutFiller(key, value) {
+    return key === 'excerpt' && typeof value === 'string' && (loaded.excerpt[state.active] || '').indexOf(FILLER) < 0 ? value.replace(FILLER, '') : value;
   }
   function mark(lang, announce) {
     state.active = lang;
@@ -113,6 +125,8 @@
   function paragraphs(ed) { return ed.getParam('wpautop', true) && window.wp && wp.editor && wp.editor.autop && wp.editor.removep; }
   function showContent(ed, text) {
     if (ed) ed.setContent(paragraphs(ed) ? wp.editor.autop(text) : text);
+    // Undo stays within the language on screen.
+    if (ed && ed.undoManager) { ed.undoManager.clear(); ed.undoManager.add(); }
     shown = { text: text, value: classicContent() };
   }
   // The visual editor writes HTML its own way. That alone is no edit.
@@ -130,8 +144,55 @@
     return value === written.value;
   }
   function fromStore(key, value) {
+    if (key !== 'content') return withoutFiller(key, value);
     var text = loaded[key][state.active] || '';
-    return key === 'content' && same(value, text) ? text : value;
+    return same(value, text) ? text : value;
+  }
+  /* The post as the block editor has it now. Kept from one change to the next: undoing a change of
+   * language replaces the texts at once, and those of the language left are then only here. */
+  var last = null;
+  function current(select) {
+    var core = wp.data.select('core');
+    return core && core.getEditedEntityRecord && select.getCurrentPostType ? core.getEditedEntityRecord('postType', select.getCurrentPostType(), select.getCurrentPostId()) : null;
+  }
+  function recordText(record, key) {
+    var value = record[key];
+    if (key !== 'content') return typeof value === 'string' ? value : undefined;
+    if (typeof value === 'function') return value(record);
+    if (record.blocks) return (wp.blocks.__unstableSerializeAndClean || wp.blocks.serialize)(record.blocks);
+    return typeof value === 'string' ? value : '';
+  }
+  /* A change of language is one undo step. Its two sides carry the language in 'qtrad_screen', which is
+   * taken out again at once, so it only turns up when WordPress undoes or redoes that step.
+   * Older versions (without wp.undoManager) keep of a step to redo little more than its blocks: there
+   * the list of blocks tells the language. */
+  var blockLanguage = window.WeakMap && !(window.wp && wp.undoManager) ? new window.WeakMap() : null;
+  function crossed(select) {
+    var lang = select.getEditedPostAttribute('qtrad_screen'), list = blockLanguage && select.getEditedPostAttribute('blocks');
+    if (!lang && list) lang = blockLanguage.get(list) === state.active ? '' : blockLanguage.get(list);
+    if (!lang) return false;
+    var dispatch = wp.data.dispatch('core/editor'), attrs = {};
+    state.presenting = true;
+    try {
+      dispatch.editPost({ qtrad_screen: undefined }, { undoIgnore: true });
+      if (lang !== state.active && enabled.indexOf(lang) >= 0) {
+        if (last) fields.forEach(function (key) {
+          var value = recordText(last, key);
+          if (typeof value === 'string') state[key][state.active] = fromStore(key, value);
+        });
+        mark(lang, true);
+        // The text may have been saved by somebody else since this step.
+        fields.forEach(function (key) {
+          var value = onScreen(state, key, lang), now = select.getEditedPostAttribute(key);
+          if (key === 'content' ? !same(now, value) : now !== value) attrs[key] = value;
+        });
+        if ('content' in attrs) attrs.blocks = wp.blocks.parse(attrs.content);
+        if (Object.keys(attrs).length) dispatch.editPost(attrs, { undoIgnore: true });
+        keepUnsaved(select, lang);
+      }
+    } finally { state.presenting = false; }
+    last = current(select);
+    return true;
   }
   function preserveBlockIds(next, previous) {
     return next.map(function (block, index) {
@@ -158,9 +219,10 @@
       });
     }
   }
-  function present(lang, announce) {
+  function present(lang, announce, opening) {
     if (state.presenting) return;
     state.presenting = true;
+    var from = state.active;
     try {
       mark(lang, announce);
       if (state.classic) {
@@ -169,26 +231,33 @@
         showContent(ed && ed.initialized && ed.getBody() && !ed.isHidden() ? ed : null, state.content[lang] || '');
       } else {
         var select = editor(); if (!select) return;
-        var attrs = {};
+        var attrs = {}, dispatch = wp.data.dispatch('core/editor'), turn = lang !== from;
         fields.forEach(function (key) {
-          var value = state[key][lang] || '';
-          var current = select.getEditedPostAttribute(key);
-          if (key === 'content' ? !same(current, value) : current !== value) attrs[key] = value;
+          var value = onScreen(state, key, lang), now = select.getEditedPostAttribute(key);
+          if (turn || (key === 'content' ? !same(now, value) : now !== value)) attrs[key] = value;
         });
         if (Object.keys(attrs).length) {
+          // The blocks go with the texts, so that one undo step holds all of them.
           if ('content' in attrs && wp.blocks) {
-            var blockDispatch = wp.data.dispatch('core/block-editor');
-            if (blockDispatch && blockDispatch.resetBlocks) {
-              var blockSelect = wp.data.select('core/block-editor');
-              var previous = blockSelect && blockSelect.getBlocks ? blockSelect.getBlocks() : [];
-              blockDispatch.resetBlocks(preserveBlockIds(wp.blocks.parse(attrs.content), previous));
-            }
+            var blocks = wp.data.select('core/block-editor'), post = current(select);
+            attrs.blocks = preserveBlockIds(wp.blocks.parse(attrs.content), post && post.blocks || blocks && blocks.getBlocks && blocks.getBlocks() || []);
           }
-          wp.data.dispatch('core/editor').editPost(attrs);
+          if (turn) {
+            dispatch.editPost({ qtrad_screen: from }, { undoIgnore: true });
+            attrs.qtrad_screen = lang;
+          }
+          dispatch.editPost(attrs, opening ? { undoIgnore: true } : {});
+          if (turn) dispatch.editPost({ qtrad_screen: undefined }, { undoIgnore: true });
         }
         keepUnsaved(select, lang);
+        if (turn && blockLanguage && attrs.blocks) {
+          blockLanguage.set(attrs.blocks, lang);
+          // Alone they are no step, but go into the next one. Last, because WordPress looks at the latest edit when it undoes.
+          dispatch.editPost({ blocks: attrs.blocks });
+        }
       }
     } finally { state.presenting = false; }
+    if (!state.classic) last = current(editor());
   }
   function packed() {
     capture();
@@ -325,17 +394,20 @@
             if (Number(post.id) === Number(id)) fields.forEach(function (key) {
               if (complete.indexOf(key) >= 0 || !post[key] || typeof post[key].raw !== 'string') return;
               var refused = conflicts[key] && conflicts[key].indexOf(state.active) >= 0;
-              displayed[key] = Object.assign({}, post[key], { raw: (refused ? codec.split(post.qtrad_stored[key], enabled, false) : before.state[key])[state.active] || '' });
+              displayed[key] = Object.assign({}, post[key], { raw: refused ? codec.split(post.qtrad_stored[key], enabled, false)[state.active] || '' : onScreen(before.state, key, state.active) });
             });
             if (post.qtrad_stored && Number(post.id) === Number(id)) report(conflicts, post.qtrad_stored);
             return displayed;
           }
           if (post.qtrad_stored) report({}, post.qtrad_stored);
+          var texts = {};
+          fields.forEach(function (key) { texts[key] = codec.split(post[key] && post[key].raw || '', enabled, false); });
           fields.forEach(function (key) {
-            if (!post[key] || typeof post[key].raw !== 'string') return;
+            var value = onScreen(texts, key, state.active);
+            if (value !== FILLER && (!post[key] || typeof post[key].raw !== 'string')) return;
             // Keep the store's saved value consistent with the visible language,
             // so presenting translated fields does not make a successful save dirty.
-            displayed[key] = Object.assign({}, post[key], { raw: codec.split(post[key].raw, enabled, false)[state.active] || '' });
+            displayed[key] = Object.assign({}, post[key], { raw: value });
           });
           return displayed;
         }, function (error) {
@@ -405,6 +477,13 @@
     }
     return true;
   }
+  /* An editor opened in a language without texts: the filler belongs to the post as loaded, or the
+   * post would count as changed. */
+  function openEmpty(select) {
+    if (!filler(state, state.active)) return;
+    var type = select.getCurrentPostType(), record = wp.data.select('core').getEntityRecord('postType', type, select.getCurrentPostId());
+    if (record) wp.data.dispatch('core').receiveEntityRecords('postType', type, Object.assign({}, record, { excerpt: Object.assign({}, record.excerpt, { raw: FILLER }) }));
+  }
   function bindBlock() {
     if (!editor()) return false;
     installFetch();
@@ -419,8 +498,10 @@
           else if (typeof value === 'string') state[key][state.active] = value;
         });
         state.ready = true;
-        present(state.active, true);
+        openEmpty(select);
+        present(state.active, true, true);
       }
+      if (!crossed(select)) last = current(select);
       var saving = !!(select.isSavingPost && select.isSavingPost());
       var finished = wasSaving && !saving;
       // Update before dispatching: subscriptions can fire synchronously.
@@ -440,6 +521,14 @@
         present(state.active);
       }
       if (saving || !select.getCurrentPostAttribute) return;
+      // All texts of this language were just removed.
+      if (!select.getEditedPostAttribute('title') && !select.getEditedPostAttribute('excerpt') && select.isEditedPostEmpty()) {
+        capture();
+        if (filler(state, state.active)) {
+          state.presenting = true;
+          try { wp.data.dispatch('core/editor').editPost({ excerpt: FILLER }, { undoIgnore: true }); } finally { state.presenting = false; }
+        }
+      }
       var now = JSON.stringify(['title', 'excerpt'].map(function (key) { return [select.getEditedPostAttribute(key), select.getCurrentPostAttribute(key)]; }));
       if (now === seen) return;
       seen = now;

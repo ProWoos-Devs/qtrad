@@ -26,7 +26,7 @@ function editor(config = {}) {
     isSavingPost: () => saving,
   };
   const dispatch = {
-    editPost: patch => { Object.assign(attrs, patch); if (config.notifyDispatch) subscribers.slice().forEach(listener => listener()); },
+    editPost: patch => { Object.assign(attrs, patch); if (patch.blocks) blocks = patch.blocks; if (config.notifyDispatch) subscribers.slice().forEach(listener => listener()); },
     resetBlocks: value => { blocks = value; attrs.content = value.map(block => block.attributes.content).join(''); if (config.notifyDispatch) subscribers.slice().forEach(listener => listener()); },
   };
   const document = {

@@ -1,4 +1,4 @@
-# Accessibility in 1.14.7
+# Accessibility in 1.14.8
 
 Editor language controls are native toggle buttons in a named group. Full native language names remain visible; `aria-pressed` describes the current language. Tab moves between buttons, Enter/Space activates them, and focus stays on the selected button. A polite status region announces the chosen language. Buttons remain disabled until the script initializes; raw mode has explanatory text instead of misleading controls.
 

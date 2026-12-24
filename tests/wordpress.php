@@ -439,6 +439,19 @@ check_case('a text changed back is no conflict', array('[:en]Welcome[:de]Aktuell
 check_case('two languages get the same text', 'Same', posted_edits(fixture(array('post_title'=>'[:en]Hello[:de]Hallo[:]')),array('title'=>array('en'=>$edit('Hello','Same'),'de'=>$edit('Hallo','Same')))));
 check_case('one lost answer after another', '[:en]Third[:de]Hallo[:es]Hola[:]', posted_edits(fixture(array('post_title'=>'[:en]First[:de]Hallo[:es]Hola[:]')),array('title'=>array('en'=>$edit('Hello','Third',array('First','Second'))))));
 check_case('a "more" tag of another language is no conflict', array('value'=>'[:en]a[:de]d2[:]<!--more-->[:en]b[:]','conflicts'=>array()), qtrad_merge_edits('[:en]a[:de]d1[:]<!--more-->[:en]b[:]',qtrad_parse_edits(array('content'=>array('de'=>$edit('d0','d2','d1'))))['content'],'content'));
+$more = function ($stored, $lang, $from, $to, $sent = null) use ($edit) {
+    $merged = qtrad_merge_edits($stored, qtrad_parse_edits(array('content'=>array($lang=>$edit($from,$to,$sent))))['content'], 'content');
+    return $merged['conflicts'] ? $merged : $merged['value'];
+};
+check_case('a "more" tag added at the end is saved', '[:en]Tea[:de]Tee[:]<!--more-->', $more('[:en]Tea[:de]Tee[:]','en','Tea','Tea<!--more-->'));
+check_case('and removed again', '[:en]Tea[:de]Tee[:]', $more('[:en]Tea[:de]Tee[:]<!--more-->','en','Tea<!--more-->','Tea'));
+check_case('removed after an autosave had added it', '[:en]Tea[:de]Tee[:]', $more('[:en]Tea[:de]Tee[:]<!--more-->','en','Tea','Tea','Tea<!--more-->'));
+check_case('an autosaved one is not added twice', '[:en]Tea[:de]Tee[:]<!--more-->', $more('[:en]Tea[:de]Tee[:]<!--more-->','en','Tea','Tea<!--more-->','Tea<!--more-->'));
+check_case('one of two is removed', '[:en]Tea[:de]Tee[:]<!--more-->', $more('[:en]Tea[:de]Tee[:]<!--more--><!--more-->','en','Tea<!--more--><!--more-->','Tea<!--more-->'));
+check_case('a "more" tag another language needs stays', '[:en]Tea 2[:de]Tee[:]<!--more-->[:de]Mehr[:]', $more('[:en]Tea[:de]Tee[:]<!--more-->[:de]Mehr[:]','en','Tea<!--more-->','Tea 2'));
+check_case('an edit elsewhere in the text keeps the tag at the end', '[:en]Tea 2[:de]Tee[:]<!--more-->', $more('[:en]Tea[:de]Tee[:]<!--more-->','en','Tea<!--more-->','Tea 2<!--more-->'));
+check_case('a language nobody edited does not lose one added elsewhere', '[:en]Tea[:de]Tee 2[:]<!--more-->', $more('[:en]Tea[:de]Tee[:]<!--more-->','de','Tee','Tee 2'));
+check_case('a newer text is still a conflict', array('en'), $more('[:en]Coffee[:de]Tee[:]','en','Tea','Tea<!--more-->')['conflicts']);
 $id = fixture(array('post_title'=>'[:en]Hello[:]'));
 check_case('a form that shows an empty language is saved', '[:en]Changed[:]', posted_edits($id,array('title'=>array('en'=>$edit('Hello','Changed'))),array('post_title'=>'','content'=>'','excerpt'=>'','post_content'=>'','post_excerpt'=>'')));
 $id = fixture(array('post_title'=>$all,'post_excerpt'=>'Fish & Chips'));

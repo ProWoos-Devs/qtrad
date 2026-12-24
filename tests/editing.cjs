@@ -1,18 +1,20 @@
 /* Two writers, autosaves and entities in the real editors. Run only against the disposable
- * localhost fixture prepared by tests/wordpress.php: node tests/editing.cjs
+ * localhost fixture prepared by tests/wordpress.php: node tests/editing.cjs [block|classic]
+ * Without an argument it runs both parts, as the release needs.
  */
 const assert = require('node:assert/strict');
 let chromium; try { ({chromium} = require('playwright')); } catch { ({chromium} = require('/usr/lib/node_modules/playwright')); }
 (async () => {
-  const base = 'http://127.0.0.1:8931', results = { checks: [], errors: [] };
+  const base = process.env.QTRAD_TEST_BASE || 'http://127.0.0.1:8931', results = { checks: [], errors: [] };
   const check = (name, actual, expected = true) => results.checks.push({name, actual, expected, pass: JSON.stringify(actual) === JSON.stringify(expected)});
   const browser = await chromium.launch(), context = await browser.newContext(), page = await context.newPage();
   page.setDefaultTimeout(20000);
-  page.on('pageerror', error => results.errors.push(error.message));
+  page.on('pageerror', error => results.errors.push((error.stack || error.message).split('\n').slice(0, 4).join(' ')));
   try {
-  await page.goto(base + '/wp-login.php');
+  // Not to the dashboard: it loads feeds and avatars, and a slow answer to one of them would end the run here.
+  await page.goto(base + '/wp-login.php?redirect_to=' + encodeURIComponent(base + '/wp-admin/tools.php'));
   await page.locator('#user_login').fill('qtrad_auditor'); await page.locator('#user_pass').fill('qtrad-local-audit-only');
-  await Promise.all([page.waitForURL('**/wp-admin/**'), page.locator('#wp-submit').click()]);
+  await Promise.all([page.waitForURL('**/wp-admin/**', {waitUntil: 'domcontentloaded'}), page.locator('#wp-submit').click()]);
   await page.goto(base + '/wp-admin/post-new.php?qtrad_classic=1');
   const nonce = await page.evaluate(() => wp.apiFetch.nonceMiddleware.nonce);
   // A separate client: these requests do not pass through the editor on the page.
@@ -37,12 +39,20 @@ let chromium; try { ({chromium} = require('playwright')); } catch { ({chromium} 
     await language('en');
   };
   const edit = title => page.evaluate(value => wp.data.dispatch('core/editor').editPost({title: value}), title);
-  const save = () => page.evaluate(async () => { await wp.data.dispatch('core/editor').savePost(); return wp.data.select('core/editor').didPostSaveRequestSucceed(); });
+  // WordPress then sends the meta boxes in a request that writes the whole post again. Nobody else saves in that moment here.
+  const save = () => page.evaluate(async () => {
+    await wp.data.dispatch('core/editor').savePost();
+    const saved = wp.data.select('core/editor').didPostSaveRequestSucceed(), boxes = wp.data.select('core/edit-post');
+    for (let i = 0; i < 200 && boxes && boxes.isSavingMetaBoxes(); i++) await new Promise(resolve => setTimeout(resolve, 50));
+    return saved;
+  });
   const shown = () => page.evaluate(() => [wp.data.select('core/editor').getEditedPostAttribute('title'), wp.data.select('core/editor').getEditedPostContent()]);
   const submit = () => Promise.all([page.waitForNavigation(), page.locator('#publish').click()]);
 
+  let id;
+  if (process.argv[2] !== 'classic') {
   // Block editor.
-  let id = await create('publish');
+  id = await create('publish');
   await open(id);
   await api('posts/' + id, {title: 'Aktuell', qtrad_language: 'de'});
   await edit('Welcome');
@@ -151,15 +161,76 @@ let chromium; try { ({chromium} = require('playwright')); } catch { ({chromium} 
   await edit('Looked');
   check('Looking at a language is no edit in the block editor', [looked, await save(), (await raw(id)).content], ['', true, tight]);
 
+  // Undo and redo cross a change of language together with its texts.
+  const plainText = content => content.replace(/<!--[^>]*-->|<\/?p>|\n/g, '');
+  const now = () => page.evaluate(() => { const editor = wp.data.select('core/editor'); return [document.querySelector('.qtrad-lsb__btn.is-active').dataset.qtradLang, editor.getEditedPostAttribute('title'), editor.getEditedPostContent()]; }).then(([lang, title, content]) => [lang, title, plainText(content)].join('|'));
+  const history = async action => { await page.evaluate(name => wp.data.dispatch('core/editor')[name](), action); await page.waitForTimeout(250); return now(); };
+  const both = '[:en]' + paragraph('One') + '[:de]' + paragraph('Eins') + '[:]';
+  const two = async () => { const post = (await api('posts', {title: '[:en]Hello[:de]Hallo[:]', content: both, status: 'publish'})).id; await open(post); await page.waitForTimeout(250); return post; };
+  id = await two();
+  await edit('Hello 2'); await language('de'); await edit('Hallo 2');
+  check('Undo goes back through a change of language', [await history('undo'), await history('undo'), await history('undo')], ['de|Hallo|Eins', 'en|Hello 2|One', 'en|Hello|One']);
+  check('Redo goes forward through it', [await history('redo'), await history('redo'), await history('redo')], ['en|Hello 2|One', 'de|Hallo|Eins', 'de|Hallo 2|Eins']);
+  await history('undo'); await history('undo');
+  check('Saving after an undo keeps every language its own text', [await save(), await raw(id)], [true, {title: '[:en]Hello 2[:de]Hallo[:]', content: both}]);
+  await open(id);
+  check('and so after a reload', await now(), 'en|Hello 2|One');
+
+  // The same with the keyboard, in the text itself.
+  id = await two();
+  const canvas = () => page.frame({name: 'editor-canvas'}) || page;
+  const type = async text => { await canvas().locator('.wp-block-paragraph, p.wp-block').first().click(); await page.keyboard.press('End'); await page.keyboard.type(text); await page.waitForTimeout(250); };
+  const walk = async (key, end) => { const seen = []; for (let i = 0; i < 12; i++) { await page.keyboard.press(key); await page.waitForTimeout(150); const state = await now(); if (state !== seen[seen.length - 1]) seen.push(state); if (state === end) break; } return seen; };
+  const unmixed = states => states.every(state => /^(en\|Hello\|One( two?| tw?)?|de\|Hallo\|Eins( zwei| zwe?| z)?)$/.test(state));
+  await type(' two'); await language('de'); await page.waitForTimeout(250); await type(' zwei');
+  const back = await walk('Control+z', 'en|Hello|One');
+  check('Typed texts are undone in their own language', [unmixed(back), back[back.length - 1]], [true, 'en|Hello|One']);
+  const forth = await walk('Control+Shift+z', 'de|Hallo|Eins zwei');
+  check('and redone', [unmixed(forth), forth[forth.length - 1]], [true, 'de|Hallo|Eins zwei']);
+  check('Both are saved', [await save(), (await raw(id)).content], [true, '[:en]' + paragraph('One two') + '[:de]' + paragraph('Eins zwei') + '[:]']);
+
+  id = await two();
+  await edit('Hello 2'); await language('de'); await edit('Hallo 2'); await save();
+  await api('posts/' + id, {title: 'Theirs', qtrad_language: 'en'});
+  await edit('Hallo 3'); await save();
+  await history('undo'); await history('undo');
+  check('Going back shows what somebody else saved meanwhile', await history('undo'), 'en|Theirs|One');
+  await save();
+  check('and keeps it', (await raw(id)).title.startsWith('[:en]Theirs['));
+
+  // A language without texts on the screen.
+  const saveable = () => page.evaluate(() => { const editor = wp.data.select('core/editor'); return [editor.isEditedPostSaveable(), editor.isEditedPostDirty()]; });
+  for (const status of ['publish', 'draft']) {
+    const english = '[:en]' + paragraph('One') + '[:]';
+    id = (await api('posts', {title: '[:en]Hello[:es]Hola[:]', content: english, status})).id;
+    await open(id);
+    await edit('Changed'); await language('de');
+    check(status + ': an edit can be saved while an empty language is shown', [await saveable(), await now()], [[true, true], 'de||']);
+    const after = await api('posts/' + id + '?context=edit').then(() => save());
+    const stored = await api('posts/' + id + '?context=edit');
+    check(status + ': it is saved, and nothing else', [after, stored.title.raw, stored.content.raw, stored.excerpt.raw, (await saveable())[1]], [true, '[:en]Changed[:es]Hola[:]', english, '', false]);
+    await edit('Neu'); await save(); await edit(''); await page.waitForTimeout(100);
+    check(status + ': the last text of a language can be removed', [await save(), (await raw(id)).title, (await saveable())[1]], [true, '[:en]Changed[:es]Hola[:]', false]);
+    await page.evaluate(() => { const editor = wp.data.select('core/editor'); wp.data.dispatch('core/editor').editPost({excerpt: editor.getEditedPostAttribute('excerpt') + 'Kurz'}); });
+    check(status + ': an excerpt typed there is saved as typed', [await save(), (await api('posts/' + id + '?context=edit')).excerpt.raw], [true, '<!--:de-->Kurz<!--:-->']);
+  }
+  id = (await api('posts', {title: '[:en]Hello[:]', status: 'draft'})).id;
+  await open(id);
+  await edit('Hello 2'); await language('de');
+  await page.evaluate(() => wp.data.dispatch('core/editor').autosave());
+  check('A draft autosave works there too', [(await raw(id)).title, await now()], ['[:en]Hello 2[:]', 'de||']);
+
   await page.goto(base + '/wp-admin/post-new.php');
   await page.waitForFunction(() => window.wp?.data?.select('core/editor')?.getCurrentPostId());
   await page.locator('.qtrad-lsb__btn[data-qtrad-lang="de"]:enabled').waitFor({state: 'attached'});
-  await edit('New'); await language('de'); await edit('Neu');
+  await language('en'); await edit('New'); await language('de'); await edit('Neu');
   await page.evaluate(() => wp.data.dispatch('core/editor').autosave());
   await edit('Neuer');
   const fresh = await page.evaluate(() => wp.data.select('core/editor').getCurrentPostId());
   check('A new post is saved in both languages', [await save(), (await raw(fresh)).title], [true, '<!--:en-->New<!--:--><!--:de-->Neuer<!--:-->']);
 
+  }
+  if (process.argv[2] !== 'block') {
   // Classic editor.
   id = await create('publish');
   await open(id, true);
@@ -245,8 +316,9 @@ let chromium; try { ({chromium} = require('playwright')); } catch { ({chromium} 
   await autosave(); await page.locator('#qtrad-conflict').waitFor();
   await page.locator('#title').fill('Theirs'); await autosave();
   await page.locator('#qtrad-conflict').waitFor({state: 'detached'});
-  await page.waitForFunction(() => !wp.autosave.server.postChanged());
-  check('The classic notice goes away with the conflict', await page.evaluate(() => window.dispatchEvent(new Event('beforeunload', {cancelable: true}))));
+  // WordPress may still see an unsaved draft and ask before leaving. That is its own decision, so only qTrad's question is tested.
+  await page.evaluate(() => jQuery(window).off('beforeunload.edit-post'));
+  check('The classic notice goes away with the conflict', [await page.evaluate(() => window.dispatchEvent(new Event('beforeunload', {cancelable: true}))), (await raw(id)).title, await page.locator('#title').inputValue()], [true, '[:en]Theirs[:de]Hallo[:es]Hola[:]', 'Theirs']);
 
   // Visual, plain, another language and back is no edit.
   const inVisual = () => page.waitForFunction(() => window.tinymce && tinymce.get('content') && tinymce.get('content').initialized && !tinymce.get('content').isHidden());
@@ -279,6 +351,24 @@ let chromium; try { ({chromium} = require('playwright')); } catch { ({chromium} 
   await submit();
   check('and blank paragraphs', (await raw(id)).content, '[:en]A\n\n&nbsp;\n\nB\n\nC[:de]d[:]');
 
+  // Undo in the visual editor stays in the language on screen.
+  id = await create('publish', '[:en]One[:de]Eins[:]');
+  await open(id, true); await inVisual();
+  const inEditor = action => page.evaluate(name => { const ed = tinymce.get('content'); ed.undoManager[name](); return ed.getContent({format: 'text'}).trim(); }, action);
+  const typeVisual = async text => { await page.evaluate(() => { const ed = tinymce.get('content'); ed.focus(); ed.selection.select(ed.getBody(), true); ed.selection.collapse(false); }); await page.keyboard.type(text); };
+  await typeVisual(' two'); await language('de'); await typeVisual(' zwei');
+  check('Undo in the visual editor does not reach another language', [await inEditor('undo'), await inEditor('undo'), await inEditor('undo')], ['Eins', 'Eins', 'Eins']);
+  check('Redo neither', [await inEditor('redo'), await inEditor('redo')], ['Eins zwei', 'Eins zwei']);
+  await submit();
+  check('Both languages are saved', (await raw(id)).content, '[:en]One two[:de]Eins zwei[:]');
+
+  // A "more" tag at the end as the only edit.
+  id = await create('publish', '[:en]Tea[:de]Tee[:]');
+  await open(id, true); await plain('Tea<!--more-->'); await submit();
+  check('A "more" tag added at the end is saved', (await raw(id)).content, '[:en]Tea[:de]Tee[:]<!--more-->');
+  await plain('Tea'); await submit();
+  check('and removed', (await raw(id)).content, '[:en]Tea[:de]Tee[:]');
+
   // Media.
   id = (await api('media', Buffer.from('R0lGODlhAQABAAAAACwAAAAAAQABAAA=', 'base64'), {'Content-Type': 'image/gif', 'Content-Disposition': 'attachment; filename="qtrad.gif"'})).id;
   await api('media/' + id, {title: all, description: '[:en]Text[:de]&lt;Text&gt;[:]', caption: '[:en]Caption[:de]Legende[:]'});
@@ -289,6 +379,7 @@ let chromium; try { ({chromium} = require('playwright')); } catch { ({chromium} 
   await submit();
   const media = await api('media/' + id + '?context=edit');
   check('Saving media keeps the other languages', [media.title.raw, media.description.raw, media.caption.raw], ['[:en]Hello[:de]Bild[:es]Hola[:]', '[:en]Text[:de]&lt;Text&gt;[:]', '[:en]Caption[:de]Neue Legende[:]']);
+  }
   } finally { await browser.close(); console.log(JSON.stringify(results, null, 2)); }
   assert.equal(results.checks.filter(result => !result.pass).length, 0, 'Editing assertions failed');
   assert.deepEqual(results.errors, [], 'Browser JavaScript errors');

@@ -145,6 +145,9 @@ function qtrad_merge_edits( $stored, $edits, $key, $clean = true, $force = false
 		// A language without a "more" tag is read back with those of the others at its end.
 		return preg_replace( '/(?:<!--more-->)+$/i', '', str_replace( array( "\r\n", "\r" ), "\n", $text ) );
 	};
+	$ends      = function ( $text ) {
+		return preg_match( '/(?:<!--more-->)+$/i', $text, $match ) ? strlen( $match[0] ) / strlen( '<!--more-->' ) : 0;
+	};
 	$forms     = function ( $list ) use ( $key, $plain ) {
 		$forms = array();
 		foreach ( $list as $text ) {
@@ -157,7 +160,10 @@ function qtrad_merge_edits( $stored, $edits, $key, $clean = true, $force = false
 		$now   = $plain( isset( $texts[ $lang ] ) ? $texts[ $lang ] : '' );
 		$to    = $clean ? qtrad_clean_edit( $edit['to'], $key ) : $edit['to'];
 		$sent  = $forms( $edit['sent'] );
-		if ( $now === $plain( $to ) ) {
+		$more  = $ends( $edit['to'] );
+		// "More" tags at the end that the editor itself added or removed are a change like any other.
+		$moved = array_diff( array_map( $ends, array_merge( array( $edit['from'] ), $edit['sent'] ) ), array( $more ) );
+		if ( $now === $plain( $to ) && ( ! $moved || $more === $ends( isset( $texts[ $lang ] ) ? $texts[ $lang ] : '' ) ) ) {
 			continue;
 		}
 		// Changed back before it was saved: only an autosave of the changed text has to go.
@@ -170,6 +176,15 @@ function qtrad_merge_edits( $stored, $edits, $key, $clean = true, $force = false
 		}
 		$texts[ $lang ] = $to;
 		$changed        = true;
+		// The languages share these tags: one removed at the end goes from the end of the others too.
+		$removed = $moved ? max( $moved ) - $more : 0;
+		if ( 'content' === $key && $removed > 0 ) {
+			foreach ( $texts as $code => $text ) {
+				if ( $code !== $lang ) {
+					$texts[ $code ] = preg_replace( '/(?:<!--more-->){1,' . $removed . '}$/iD', '', $text );
+				}
+			}
+		}
 	}
 	if ( $changed ) {
 		$format = qtrad_resolve_format( $stored, qtrad_setting( 'write_format', 'keep' ) );

@@ -108,7 +108,7 @@ const classicEvents = {}, nodes = {
   qtrad_js:{value:''}, qtrad_edits:{value:''}, qtrad_edit_lang:{value:'en'}
 };
 const classicDocument = {readyState:'complete', getElementById:key=>nodes[key] || null, querySelectorAll:()=>[], addEventListener:(name,fn)=>{classicEvents[name]=fn;}};
-vm.runInNewContext(code, {window:{qtradCodec:codec, qtradEditorConfig:{enabled:['en','de'], editLang:'en', writeFormat:'keep', raw:{title:nodes.title.value, content:'', excerpt:''}}}, document:classicDocument});
+vm.runInNewContext(code, {window:{addEventListener:()=>{}, qtradCodec:codec, qtradEditorConfig:{enabled:['en','de'], editLang:'en', writeFormat:'keep', raw:{title:nodes.title.value, content:'', excerpt:''}}}, document:classicDocument});
 check('title-only classic editor initializes', 'Hello', nodes.title.value);
 classicEvents.click({target:{closest:()=>({getAttribute:()=> 'de'})}});
 check('title-only classic editor switches language', 'Hallo', nodes.title.value);

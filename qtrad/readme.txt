@@ -150,9 +150,9 @@ The bundled flag images are unchanged SVGs from flag-icons 7.3.2 by Panayiotis L
 
 * Classic editor: an autosave of a draft keeps the translations. Before, it left only the language on screen in the title, content and excerpt.
 * Media: saving on the media edit screen keeps the other languages of the title, and the language buttons also switch the description and the caption.
-* The editors save only the texts you changed. A translation somebody else, or a translation tool, saved while your editor was open is no longer overwritten. If you both changed the same text, the block editor asks which version to keep; the classic editor keeps the stored one and shows you yours.
-* Edits in a language that is not on screen are always saved: in the block editor also when you switch back before saving, in the classic editor also when the language on screen is still empty, and in previews.
-* Classic visual editor: looking at a text written without paragraph tags no longer joins its paragraphs.
+* The editors save only the texts you changed. A translation somebody else, or a translation tool, saved while your editor was open is no longer overwritten. If you both changed the same text, the block editor asks which version to keep; the classic editor keeps the stored one and shows you yours. Both tell you when an autosave of a draft finds such a change.
+* Edits in a language that is not on screen are always saved: in the block editor also when you switch back before saving, in the classic editor also when the language on screen is still empty, and in previews. A title that equals the title in another language is saved too.
+* Classic visual editor: looking at a text written without paragraph tags no longer joins its paragraphs, and text typed in the Text tab is kept when you open the Visual tab for the first time.
 * HTML entities, such as those that show a tag in a text about HTML, stay as written in the languages you are not editing.
 * `wp_update_post()` with `qtrad_language` changes that language or nothing: capitals are accepted, a language that is not enabled no longer replaces the text (the action `qtrad_language_rejected` reports it), and raw editor mode makes no difference. It also works for media, and for their captions and descriptions in the REST API. The new function `qtrad_update_post_translation()` returns an error instead.
 * The REST API answers 400 when a title, content or excerpt is sent for a language that is not enabled. Before, it changed another language.

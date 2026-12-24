@@ -107,6 +107,50 @@ let chromium; try { ({chromium} = require('playwright')); } catch { ({chromium} 
   check('An edit in a language not on screen keeps the post unsaved', await page.evaluate(() => wp.data.select('core/editor').isEditedPostDirty()));
   check('and is saved', [await save(), (await raw(id)).title, await page.evaluate(() => wp.data.select('core/editor').isEditedPostDirty())], [true, '[:en]Two[:de]Vier[:es]Hola[:]', false]);
 
+  // An edit in a language not on screen, while the one on screen is changed elsewhere.
+  id = await create('publish');
+  await open(id);
+  await language('de'); await edit('Neu'); await language('en');
+  await api('posts/' + id, {title: 'Elsewhere', qtrad_language: 'en'});
+  check('Saving a language not on screen keeps newer texts', [await save(), (await raw(id)).title], [true, '[:en]Elsewhere[:de]Neu[:es]Hola[:]']);
+
+  // An autosave that cannot save a text says so.
+  const dirty = () => page.evaluate(() => wp.data.select('core/editor').isEditedPostDirty());
+  id = await create('draft');
+  await open(id);
+  await edit('Mine');
+  await api('posts/' + id, {title: 'Theirs', qtrad_language: 'en'});
+  await page.evaluate(() => wp.data.dispatch('core/editor').autosave());
+  await page.waitForFunction(() => wp.data.select('core/notices').getNotices().some(notice => notice.id === 'qtrad-conflict'));
+  check('A conflict in a draft autosave leaves the post unsaved', [(await raw(id)).title, (await shown())[0], await dirty()], ['[:en]Theirs[:de]Hallo[:es]Hola[:]', 'Mine', true]);
+  await page.getByRole('button', {name: 'Save my version'}).first().click();
+  await page.waitForFunction(() => !wp.data.select('core/editor').isSavingPost() && !wp.data.select('core/editor').isEditedPostDirty());
+  check('and the choice saves it', (await raw(id)).title, '[:en]Mine[:de]Hallo[:es]Hola[:]');
+
+  // The same draft: the newer text typed by hand settles a conflict.
+  await edit('Mine again');
+  await api('posts/' + id, {title: 'Theirs', qtrad_language: 'en'});
+  await page.evaluate(() => wp.data.dispatch('core/editor').autosave());
+  await page.waitForFunction(() => wp.data.select('core/notices').getNotices().some(notice => notice.id === 'qtrad-conflict'));
+  await edit('Theirs'); const settled = await save();
+  const left = await page.evaluate(() => wp.data.select('core/notices').getNotices().some(notice => notice.id === 'qtrad-conflict'));
+  await edit('Theirs, longer');
+  check('Typing the newer text settles a conflict', [settled, left, await save(), (await raw(id)).title], [true, false, true, '[:en]Theirs, longer[:de]Hallo[:es]Hola[:]']);
+
+  id = await create('publish');
+  await open(id);
+  await language('de'); await edit('Hello');
+  check('A title equal to that of another language is an edit', [await dirty(), await save(), (await raw(id)).title, await dirty()], [true, true, '[:en]Hello[:de]Hello[:es]Hola[:]', false]);
+
+  // Blocks written without line breaks, as a tool may do.
+  const tight = '[:en]<!-- wp:paragraph --><p>c</p><!-- /wp:paragraph -->[:de]<!-- wp:paragraph --><p>d</p><!-- /wp:paragraph -->[:]';
+  id = await create('publish', tight);
+  await open(id);
+  await language('de'); await page.waitForTimeout(400); await language('en'); await page.waitForTimeout(400);
+  const looked = await page.evaluate(() => wp.data.select('core/editor').getEditedPostAttribute('qtrad_edits') || '');
+  await edit('Looked');
+  check('Looking at a language is no edit in the block editor', [looked, await save(), (await raw(id)).content], ['', true, tight]);
+
   await page.goto(base + '/wp-admin/post-new.php');
   await page.waitForFunction(() => window.wp?.data?.select('core/editor')?.getCurrentPostId());
   await page.locator('.qtrad-lsb__btn[data-qtrad-lang="de"]:enabled').waitFor({state: 'attached'});
@@ -165,6 +209,54 @@ let chromium; try { ({chromium} = require('playwright')); } catch { ({chromium} 
   await preview();
   check('The preview of a published post keeps every language', [(await raw(id)).title, (await api('posts/' + id + '/autosaves?context=edit'))[0].title.raw], [all, '[:en]One[:de]Hallo[:es]Hola[:]']);
 
+  // Changing a text back after an autosave.
+  const plain = async text => { if (await page.evaluate(() => !!(window.tinymce && tinymce.get('content') && !tinymce.get('content').isHidden()))) await page.locator('#content-html').click(); await page.locator('#content').fill(text); };
+  id = await create('draft', '[:en]Original[:de]d[:]');
+  await open(id, true);
+  await plain('Changed'); await autosave();
+  const autosavedContent = (await raw(id)).content;
+  await plain('Original');
+  await Promise.all([page.waitForNavigation(), page.locator('#save-post').click()]);
+  check('A text changed back after an autosave is saved', [autosavedContent, (await raw(id)).content], ['[:en]Changed[:de]d[:]', '[:en]Original[:de]d[:]']);
+  // Now the plain field is the one WordPress opens.
+  await open(id, true);
+  check('The plain field is open', await page.evaluate(() => !window.tinymce || !tinymce.get('content') || tinymce.get('content').isHidden()));
+  await page.locator('#content').fill('Typed');
+  await page.locator('#content-tmce').click();
+  await page.waitForFunction(() => window.tinymce && tinymce.get('content') && tinymce.get('content').initialized && !tinymce.get('content').isHidden());
+  check('Text typed there reaches the visual editor', await page.evaluate(() => tinymce.get('content').getContent({format: 'text'}).trim()), 'Typed');
+  await Promise.all([page.waitForNavigation(), page.locator('#save-post').click()]);
+  check('and is saved as typed', (await raw(id)).content, '[:en]Typed[:de]d[:]');
+
+  id = await create('draft', '[:en]c[:de]d[:]');
+  await open(id, true);
+  await page.locator('#title').fill('Mine');
+  await api('posts/' + id, {title: 'Theirs', qtrad_language: 'en'});
+  await autosave();
+  await page.locator('#qtrad-conflict').waitFor();
+  check('The classic screen reports a conflict of an autosave', [(await raw(id)).title, await page.locator('#title').inputValue(), await page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', {cancelable: true})))], ['[:en]Theirs[:de]Hallo[:es]Hola[:]', 'Mine', true]);
+  await Promise.all([page.waitForNavigation(), page.locator('#qtrad-conflict button').first().click()]);
+  check('and saves the chosen version', [(await raw(id)).title, await page.locator('[id^="qtrad-unsaved"]').count()], ['[:en]Mine[:de]Hallo[:es]Hola[:]', 0]);
+
+  id = await create('draft', '[:en]c[:de]d[:]');
+  await open(id, true);
+  await page.locator('#title').fill('Mine');
+  await api('posts/' + id, {title: 'Theirs', qtrad_language: 'en'});
+  await autosave(); await page.locator('#qtrad-conflict').waitFor();
+  await page.locator('#title').fill('Theirs'); await autosave();
+  await page.locator('#qtrad-conflict').waitFor({state: 'detached'});
+  await page.waitForFunction(() => !wp.autosave.server.postChanged());
+  check('The classic notice goes away with the conflict', await page.evaluate(() => window.dispatchEvent(new Event('beforeunload', {cancelable: true}))));
+
+  // Visual, plain, another language and back is no edit.
+  const inVisual = () => page.waitForFunction(() => window.tinymce && tinymce.get('content') && tinymce.get('content').initialized && !tinymce.get('content').isHidden());
+  id = await create('publish', '[:en]A<br>B[:de]d[:]');
+  await open(id, true); await inVisual();
+  await page.locator('#content-html').click(); await language('de'); await language('en'); await page.locator('#content-tmce').click(); await inVisual();
+  await page.locator('#title').fill('Changed');
+  await submit();
+  check('Changing tabs and languages is no edit', [(await raw(id)).content, await page.locator('[id^="qtrad-unsaved"]').count()], ['[:en]A<br>B[:de]d[:]', 0]);
+
   // The visual editor.
   const lines = '[:en]One\n\nTwo[:de]Eins\n\nZwei[:]';
   id = await create('publish', lines);
@@ -180,6 +272,12 @@ let chromium; try { ({chromium} = require('playwright')); } catch { ({chromium} 
   await page.evaluate(() => { const ed = tinymce.get('content'); ed.setContent(ed.getContent() + '<p>Drei</p>'); });
   await submit();
   check('An edit there keeps the paragraphs', (await raw(id)).content, '[:en]One\n\nTwo[:de]Eins\n\nZwei\n\nDrei[:]');
+  id = await create('publish', '[:en]A\n\n&nbsp;\n\nB[:de]d[:]');
+  await open(id, true);
+  await page.waitForFunction(() => window.tinymce && tinymce.get('content') && tinymce.get('content').initialized && !tinymce.get('content').isHidden());
+  await page.evaluate(() => { const ed = tinymce.get('content'); ed.dom.add(ed.getBody(), 'p', {}, 'C'); });
+  await submit();
+  check('and blank paragraphs', (await raw(id)).content, '[:en]A\n\n&nbsp;\n\nB\n\nC[:de]d[:]');
 
   // Media.
   id = (await api('media', Buffer.from('R0lGODlhAQABAAAAACwAAAAAAQABAAA=', 'base64'), {'Content-Type': 'image/gif', 'Content-Disposition': 'attachment; filename="qtrad.gif"'})).id;

@@ -36,11 +36,19 @@
     fields.forEach(function (key) { before.state[key] = copy(state[key]); before.loaded[key] = copy(loaded[key]); });
     return before;
   }
-  /* Languages edited but not on screen. The block editor looks only at the texts it shows,
-   * so it would call the post saved and leave these out of a save. */
-  function hidden(key, lang) {
-    var all = edits(key);
-    return Object.keys(all).filter(function (code) { return code !== lang && all[code].from !== all[code].to; });
+  /* The block editor compares the texts on screen with the ones it saw saved last. It would call the
+   * post saved with edits in another language, or with one that gives this language the same title as
+   * another. An edit of its own keeps the post unsaved then. */
+  function keepUnsaved(select, lang) {
+    var waiting = fields.map(function (key) {
+      var all = edits(key), list = Object.keys(all).filter(function (code) { return code !== lang && all[code].from !== all[code].to; });
+      if (key !== 'content' && select.getCurrentPostAttribute) {
+        var value = select.getEditedPostAttribute(key);
+        if (typeof value === 'string' && value !== (loaded[key][lang] || '') && value === select.getCurrentPostAttribute(key)) list.push(lang);
+      }
+      return list.join();
+    }).join(';').replace(/^;+$/, '') || undefined;
+    if (select.getEditedPostAttribute('qtrad_edits') !== waiting) wp.data.dispatch('core/editor').editPost({ qtrad_edits: waiting }, { undoIgnore: true });
   }
   function mark(lang, announce) {
     state.active = lang;
@@ -98,14 +106,32 @@
   function classicContent() {
     var ed = window.tinymce && window.tinymce.get('content'), node = field('content');
     if (!ed || !ed.initialized || !ed.getBody() || ed.isHidden()) return node ? node.value : '';
-    return paragraphs(ed) ? wp.editor.removep(ed.getContent()) : ed.getContent();
+    // What WordPress itself would send, with blank paragraphs kept.
+    return ed.save({ set_dirty: false });
   }
   // Without blocks, blank lines stand for paragraphs, which the visual editor needs as tags.
   function paragraphs(ed) { return ed.getParam('wpautop', true) && window.wp && wp.editor && wp.editor.autop && wp.editor.removep; }
   function showContent(ed, text) {
     if (ed) ed.setContent(paragraphs(ed) ? wp.editor.autop(text) : text);
-    // The visual editor writes HTML its own way. That alone is no edit.
-    shown = classicContent();
+    shown = { text: text, value: classicContent() };
+  }
+  // The visual editor writes HTML its own way. That alone is no edit.
+  function unshown(value) { return shown && value === shown.value ? shown.text : value; }
+  function typed() { return unshown(field('content').value.replace(/<span[^>]*\sclass="mce_SELRES_(?:start|end)"[^>]*>[^<]*<\/span>/g, '')); }
+  // Nor is the way the block editor writes the blocks of a text it was given.
+  var written = {};
+  function same(value, text) {
+    if (value === text) return true;
+    if (!text || typeof value !== 'string' || !window.wp || !wp.blocks || !wp.blocks.parse) return false;
+    if (written.text !== text) {
+      var write = wp.blocks.__unstableSerializeAndClean || wp.blocks.serialize;
+      written = { text: text, value: write ? write(wp.blocks.parse(text)) : text };
+    }
+    return value === written.value;
+  }
+  function fromStore(key, value) {
+    var text = loaded[key][state.active] || '';
+    return key === 'content' && same(value, text) ? text : value;
   }
   function preserveBlockIds(next, previous) {
     return next.map(function (block, index) {
@@ -122,14 +148,13 @@
       fields.forEach(function (key) {
         var node = field(key);
         if (!node) return;
-        var value = key === 'content' ? classicContent() : node.value;
-        if (key !== 'content' || value !== shown) state[key][state.active] = value;
+        state[key][state.active] = key === 'content' ? unshown(classicContent()) : node.value;
       });
     } else {
       var select = editor(); if (!select) return;
       fields.forEach(function (key) {
         var value = select.getEditedPostAttribute(key);
-        if (typeof value === 'string') state[key][state.active] = value;
+        if (typeof value === 'string') state[key][state.active] = fromStore(key, value);
       });
     }
   }
@@ -147,7 +172,8 @@
         var attrs = {};
         fields.forEach(function (key) {
           var value = state[key][lang] || '';
-          if (select.getEditedPostAttribute(key) !== value) attrs[key] = value;
+          var current = select.getEditedPostAttribute(key);
+          if (key === 'content' ? !same(current, value) : current !== value) attrs[key] = value;
         });
         if (Object.keys(attrs).length) {
           if ('content' in attrs && wp.blocks) {
@@ -160,9 +186,7 @@
           }
           wp.data.dispatch('core/editor').editPost(attrs);
         }
-        // An edit of its own keeps the post unsaved while there are such languages.
-        var waiting = fields.map(function (key) { return hidden(key, lang).join(); }).join(';').replace(/^;+$/, '') || undefined;
-        if (select.getEditedPostAttribute('qtrad_edits') !== waiting) wp.data.dispatch('core/editor').editPost({ qtrad_edits: waiting });
+        keepUnsaved(select, lang);
       }
     } finally { state.presenting = false; }
   }
@@ -200,9 +224,14 @@
     });
   }
   /* Somebody else changed a text that was also edited here. */
+  function report(conflicts, stored) {
+    if (fields.some(function (key) { return conflicts[key] && conflicts[key].length; })) offerChoice({ conflicts: conflicts, stored: stored });
+    else if (state.classic) classicNotice();
+    else if (wp.data.dispatch('core/notices')) wp.data.dispatch('core/notices').removeNotice('qtrad-conflict');
+  }
   function offerChoice(data) {
-    var notices = wp.data.dispatch('core/notices'), text = cfg.conflict || {}, list = [];
-    if (!notices || !notices.createWarningNotice) return;
+    var notices = state.classic ? null : wp.data.dispatch('core/notices'), text = cfg.conflict || {}, list = [];
+    if (!state.classic && (!notices || !notices.createWarningNotice)) return;
     function each(use) {
       fields.forEach(function (key) {
         if (!data.conflicts[key]) return;
@@ -211,19 +240,44 @@
       });
     }
     each(function (key, lang) { list.push((text[key] || key) + ' (' + (cfg.names && cfg.names[lang] || lang) + ')'); });
-    notices.createWarningNotice(String(text.text || '%s').replace('%s', list.join(', ')), { id: 'qtrad-conflict', actions: [
+    function done() { if (notices) notices.removeNotice('qtrad-conflict'); else classicNotice(); }
+    var message = String(text.text || '%s').replace('%s', list.join(', ')), actions = [
       { label: text.mine, onClick: function () {
         each(function (key, lang, theirs) { loaded[key][lang] = theirs; delete sent[key][lang]; });
-        notices.removeNotice('qtrad-conflict');
-        wp.data.dispatch('core/editor').savePost();
+        done();
+        if (notices) { wp.data.dispatch('core/editor').savePost(); return; }
+        var button = document.getElementById('save-post');
+        if (button) button.click();
       } },
       { label: text.other, onClick: function () {
         capture();
         each(function (key, lang, theirs) { loaded[key][lang] = state[key][lang] = theirs; delete sent[key][lang]; });
-        notices.removeNotice('qtrad-conflict');
+        done();
         present(state.active, true);
       } }
-    ] });
+    ];
+    if (notices) notices.createWarningNotice(message, { id: 'qtrad-conflict', actions: actions }); else classicNotice(message, actions);
+  }
+  // The same notice on the classic screen; without a message it goes away.
+  function classicNotice(message, actions) {
+    var box = document.getElementById('qtrad-conflict'), form = document.getElementById('post');
+    if (box) box.parentNode.removeChild(box);
+    state.conflict = !!message;
+    if (!message) return;
+    box = document.createElement('div');
+    box.id = 'qtrad-conflict'; box.className = 'notice notice-warning'; box.setAttribute('role', 'alert');
+    var line = document.createElement('p');
+    line.textContent = message;
+    box.appendChild(line);
+    line = document.createElement('p');
+    actions.forEach(function (action) {
+      var button = document.createElement('button');
+      button.type = 'button'; button.className = 'button'; button.textContent = action.label;
+      button.addEventListener('click', action.onClick);
+      line.appendChild(button); line.appendChild(document.createTextNode(' '));
+    });
+    box.appendChild(line);
+    form.parentNode.insertBefore(box, form);
   }
   function installFetch() {
     if (!wp.apiFetch || !wp.apiFetch.use) return;
@@ -242,13 +296,11 @@
       if (state.ready && own && /^(POST|PUT|PATCH)$/.test(method) && options.data) {
         var payload = packed(), data = Object.assign({}, options.data), complete = [], partial = [];
         fields.forEach(function (key) {
-          if (!(key in data)) {
-            if (!hidden(key, state.active).length) return;
-            data[key] = payload[key];
-          }
-          // Explicit multilingual requests already contain a complete value.
-          var value = typeof data[key] === 'object' && data[key] !== null ? data[key].raw : data[key];
-          if (codec.hasTags(value)) { complete.push(key); return; }
+          if (key in data) {
+            // Explicit multilingual requests already contain a complete value.
+            var value = typeof data[key] === 'object' && data[key] !== null ? data[key].raw : data[key];
+            if (codec.hasTags(value)) { complete.push(key); return; }
+          } else if (!Object.keys(edits(key)).length) return;
           data[key] = payload[key];
           partial.push(key);
         });
@@ -267,12 +319,18 @@
           if (post.qtrad_stored) settle(before, post.qtrad_stored, post.qtrad_conflicts || {}, autosave);
           delete displayed.qtrad_stored; delete displayed.qtrad_conflicts;
           if (autosave) {
-            // An autosave that changed the draft becomes the post in the editor: as shown, not with every language.
+            var conflicts = post.qtrad_conflicts || {};
+            // An autosave that changed the draft becomes the post in the editor: as shown, not with every
+            // language. A text that was not saved is not shown as saved.
             if (Number(post.id) === Number(id)) fields.forEach(function (key) {
-              if (complete.indexOf(key) < 0 && post[key] && typeof post[key].raw === 'string') displayed[key] = Object.assign({}, post[key], { raw: before.state[key][state.active] || '' });
+              if (complete.indexOf(key) >= 0 || !post[key] || typeof post[key].raw !== 'string') return;
+              var refused = conflicts[key] && conflicts[key].indexOf(state.active) >= 0;
+              displayed[key] = Object.assign({}, post[key], { raw: (refused ? codec.split(post.qtrad_stored[key], enabled, false) : before.state[key])[state.active] || '' });
             });
+            if (post.qtrad_stored && Number(post.id) === Number(id)) report(conflicts, post.qtrad_stored);
             return displayed;
           }
+          if (post.qtrad_stored) report({}, post.qtrad_stored);
           fields.forEach(function (key) {
             if (!post[key] || typeof post[key].raw !== 'string') return;
             // Keep the store's saved value consistent with the visible language,
@@ -296,7 +354,18 @@
     function bindRichEditor(ed) {
       if (!ed || ed.id !== 'content' || ed.qtradLanguageBound) return;
       ed.qtradLanguageBound = true;
-      ed.on('init', function () { showContent(ed, state.content[state.active] || ''); mark(state.active); });
+      ed.on('init', function () {
+        // Until now the text was typed in the plain field, where WordPress has just marked the cursor.
+        if (field('content')) state.content[state.active] = typed();
+        showContent(ed, state.content[state.active] || '');
+        mark(state.active);
+      });
+      // Shown again after the plain field, with the text from there.
+      ed.on('show', function () {
+        var again = shown = { text: typed(), value: classicContent() };
+        // WordPress then takes its cursor mark out.
+        window.setTimeout(function () { if (shown === again && !ed.isHidden()) again.value = classicContent(); }, 0);
+      });
     }
     if (window.tinymce && window.tinymce.on) {
       bindRichEditor(window.tinymce.get('content'));
@@ -308,7 +377,11 @@
       // A preview leaves this screen open, so the texts sent are remembered too.
       if (changes) changes.value = JSON.stringify(takeEdits(fields.filter(field)));
       if (flag) flag.value = '1';
+      // A preview has a window of its own and leaves this screen open.
+      if (!form.target) state.conflict = false;
     }
+    // WordPress takes the answer to an autosave for a complete save.
+    window.addEventListener('beforeunload', function (event) { if (state.conflict) { event.preventDefault(); event.returnValue = ''; } });
     // WordPress submits a preview through jQuery, which does not tell native listeners.
     if (window.jQuery) window.jQuery(form).on('submit', submit); else form.addEventListener('submit', submit);
     if (window.jQuery) {
@@ -322,7 +395,11 @@
         data.qtrad_edits = JSON.stringify(takeEdits(fields.filter(field)));
         data.post_title = values.title; data.content = values.content; data.excerpt = values.excerpt;
       }).on('heartbeat-tick', function (event, data) {
-        if (autosaved && data && data.qtrad_stored) settle(autosaved, data.qtrad_stored, data.qtrad_conflicts || {}, true);
+        if (autosaved && data && data.qtrad_stored) {
+          var conflicts = data.qtrad_conflicts || {};
+          settle(autosaved, data.qtrad_stored, conflicts, true);
+          report(conflicts, data.qtrad_stored);
+        }
         if (data && data.wp_autosave) autosaved = null;
       });
     }
@@ -331,7 +408,7 @@
   function bindBlock() {
     if (!editor()) return false;
     installFetch();
-    var wasSaving = false;
+    var wasSaving = false, seen = '';
     function observe() {
       var select = editor(); if (!select || state.presenting) return;
       if (!state.ready) {
@@ -354,14 +431,20 @@
           if (update) {
             delete newer[key];
             // Typed on in the older text in the meantime: the next save asks which one to keep.
-            if (value === update.shown || value === update.text) return;
+            if (value === update.shown || value === update.text || key === 'content' && (same(value, update.shown) || same(value, update.text))) return;
             loaded[key][state.active] = update.start;
           }
           if (codec.hasTags(value)) state[key] = codec.split(value, enabled, false);
-          else if (typeof value === 'string') state[key][state.active] = value;
+          else if (typeof value === 'string') state[key][state.active] = fromStore(key, value);
         });
         present(state.active);
       }
+      if (saving || !select.getCurrentPostAttribute) return;
+      var now = JSON.stringify(['title', 'excerpt'].map(function (key) { return [select.getEditedPostAttribute(key), select.getCurrentPostAttribute(key)]; }));
+      if (now === seen) return;
+      seen = now;
+      state.presenting = true;
+      try { keepUnsaved(select, state.active); } finally { state.presenting = false; }
     }
     wp.data.subscribe(observe);
     observe();

@@ -232,8 +232,12 @@ let chromium; try { ({chromium} = require('playwright')); } catch { ({chromium} 
   }
 
   // An excerpt with an invisible character of its own: the one the editor adds is still not stored.
-  id = (await api('posts', {title: '[:en]Hello[:de]Hallo[:]', excerpt: '[:de]a\u200bb[:]', status: 'publish'})).id;
+  const excerptText = text => page.evaluate(value => wp.data.dispatch('core/editor').editPost({excerpt: value}), text);
+  id = (await api('posts', {title: '[:en]Hello[:de]Hallo[:]', excerpt: '[:de]ab[:]', status: 'publish'})).id;
   await open(id); await language('de');
+  await excerptText('x\u200by');
+  check('and typed as it is', [await save(), (await api('posts/' + id + '?context=edit')).excerpt.raw], [true, '[:de]x\u200by[:]']);
+  await excerptText('a\u200bb'); await save();
   check('Such an excerpt is shown as it is', await page.evaluate(() => wp.data.select('core/editor').getEditedPostAttribute('excerpt')), 'a\u200bb');
   await page.evaluate(() => wp.data.dispatch('core/editor').editPost({title: '', excerpt: ''})); await page.waitForTimeout(200);
   check('and can be removed', [await save(), (await raw(id)).title, (await api('posts/' + id + '?context=edit')).excerpt.raw], [true, '[:en]Hello[:]', '']);
@@ -246,6 +250,27 @@ let chromium; try { ({chromium} = require('playwright')); } catch { ({chromium} 
   await edit('Mine'); await language('de');
   check('also in the other language', await now(), 'de|Ihrer|Eins');
   check('and can be edited without a conflict', [await save(), (await raw(id)).title], [true, '[:en]Mine[:de]Ihrer[:]']);
+
+  // A plugin that writes to the post itself does not bring the newer text on screen.
+  const pluginWrites = post => page.evaluate(path => wp.apiFetch({path, method: 'POST', data: {comment_status: 'closed'}}), '/wp/v2/posts/' + post).then(() => page.waitForTimeout(200));
+  id = await two();
+  await api('posts/' + id, {title: 'Theirs', content: paragraph('Their text'), qtrad_language: 'en'}); await pluginWrites(id);
+  await excerptText('Short');
+  check('A request of a plugin does not make the older text an edit', [await save(), (await raw(id)).title, plainText((await raw(id)).content), await now()], [true, '[:en]Theirs[:de]Hallo[:]', '[:en]Their text[:de]Eins[:]', 'en|Theirs|Their text']);
+  id = await two();
+  await language('de'); await edit('Hallo 2'); await language('en');
+  await api('posts/' + id, {title: 'Theirs', qtrad_language: 'en'}); await pluginWrites(id);
+  await excerptText('Short');
+  check('nor with an edit in another language', [await save(), (await raw(id)).title], [true, '[:en]Theirs[:de]Hallo 2[:]']);
+  id = await two();
+  await api('posts/' + id, {title: 'Theirs', qtrad_language: 'en'}); await pluginWrites(id);
+  await language('de'); await edit('Hallo 2');
+  check('nor after a change of language', [await save(), (await raw(id)).title], [true, '[:en]Theirs[:de]Hallo 2[:]']);
+  await language('en'); check('which then shows the newer text', await now(), 'en|Theirs|One');
+  id = await two();
+  await api('posts/' + id, {title: 'Theirs', qtrad_language: 'en'}); await pluginWrites(id);
+  await edit('Mine');
+  check('Typing in the older text is a conflict', [await save(), (await raw(id)).title], [false, '[:en]Theirs[:de]Hallo[:]']);
 
   await page.goto(base + '/wp-admin/post-new.php');
   await page.waitForFunction(() => window.wp?.data?.select('core/editor')?.getCurrentPostId());

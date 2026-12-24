@@ -451,6 +451,8 @@ check_case('one of two is removed', '[:en]Tea[:de]Tee[:]<!--more-->', $more('[:e
 check_case('a "more" tag another language needs stays', '[:en]Tea 2[:de]Tee[:]<!--more-->[:de]Mehr[:]', $more('[:en]Tea[:de]Tee[:]<!--more-->[:de]Mehr[:]','en','Tea<!--more-->','Tea 2'));
 check_case('an edit elsewhere in the text keeps the tag at the end', '[:en]Tea 2[:de]Tee[:]<!--more-->', $more('[:en]Tea[:de]Tee[:]<!--more-->','en','Tea<!--more-->','Tea 2<!--more-->'));
 check_case('a language nobody edited does not lose one added elsewhere', '[:en]Tea[:de]Tee 2[:]<!--more-->', $more('[:en]Tea[:de]Tee[:]<!--more-->','de','Tee','Tee 2'));
+check_case('removing a whole text keeps the tag of the others', '[:de]Tee[:]<!--more-->', $more('[:en]Tea[:de]Tee[:]<!--more-->','en','Tea<!--more-->',''));
+check_case('and so does a first text', '[:en]New[:de]Tee[:]<!--more-->', $more('[:de]Tee[:]<!--more-->','en','<!--more-->','New'));
 check_case('a newer text is still a conflict', array('en'), $more('[:en]Coffee[:de]Tee[:]','en','Tea','Tea<!--more-->')['conflicts']);
 $id = fixture(array('post_title'=>'[:en]Hello[:]'));
 check_case('a form that shows an empty language is saved', '[:en]Changed[:]', posted_edits($id,array('title'=>array('en'=>$edit('Hello','Changed'))),array('post_title'=>'','content'=>'','excerpt'=>'','post_content'=>'','post_excerpt'=>'')));

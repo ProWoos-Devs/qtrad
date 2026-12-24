@@ -177,7 +177,8 @@ function qtrad_merge_edits( $stored, $edits, $key, $clean = true, $force = false
 		$texts[ $lang ] = $to;
 		$changed        = true;
 		// The languages share these tags: one removed at the end goes from the end of the others too.
-		$removed = $moved ? max( $moved ) - $more : 0;
+		// Not when the text itself was removed or is new: the tag is then that of the others.
+		$removed = $moved && '' !== $plain( $to ) && '' !== implode( '', array_map( $plain, array_merge( array( $edit['from'] ), $edit['sent'] ) ) ) ? max( $moved ) - $more : 0;
 		if ( 'content' === $key && $removed > 0 ) {
 			foreach ( $texts as $code => $text ) {
 				if ( $code !== $lang ) {

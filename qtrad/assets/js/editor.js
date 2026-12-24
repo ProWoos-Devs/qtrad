@@ -64,7 +64,9 @@
     // An excerpt may have such characters of its own.
     var own = loaded.excerpt[state.active] || '';
     if (value === FILLER) return own === FILLER ? value : '';
-    return own.indexOf(FILLER) < 0 || value.indexOf(FILLER) === 0 && own.indexOf(FILLER) !== 0 ? value.replace(FILLER, '') : value;
+    // Typed next to it, the filler is at one end.
+    if (value.charAt(0) === FILLER && own.charAt(0) !== FILLER) return value.slice(1);
+    return value.slice(-1) === FILLER && own.slice(-1) !== FILLER ? value.slice(0, -1) : value;
   }
   function mark(lang, announce) {
     state.active = lang;
@@ -299,12 +301,16 @@
         var old = before.state[key][lang] || '', start = before.loaded[key][lang] || '', text = texts[lang] || '';
         var edited = old !== start, touched = (state[key][lang] || '') !== old;
         if (conflicts[key] && conflicts[key].indexOf(lang) >= 0) return;
+        if (newer[key] && newer[key].lang === lang) delete newer[key];
         if (edited) {
           loaded[key][lang] = text; delete sent[key][lang];
           if (!touched && lang !== state.active) state[key][lang] = text;
         } else if (!autosave && !touched) {
-          loaded[key][lang] = state[key][lang] = text; delete sent[key][lang];
-          if (lang === state.active && text !== old) newer[key] = { shown: old, start: start, text: text };
+          delete sent[key][lang];
+          // The screen still has the older text, and keeps it if a plugin sent this request instead of the
+          // editor. Until the newer one is there, what is on screen must not pass for an edit of it.
+          if (lang === state.active && text !== old) newer[key] = { lang: lang, shown: old, text: text };
+          else loaded[key][lang] = state[key][lang] = text;
         }
       });
     });
@@ -535,9 +541,12 @@
           var value = select.getEditedPostAttribute(key), update = newer[key];
           if (update) {
             delete newer[key];
-            // Typed on in the older text in the meantime: the next save asks which one to keep.
-            if (value === update.shown || value === update.text || key === 'content' && (same(value, update.shown) || same(value, update.text))) return;
-            loaded[key][state.active] = update.start;
+            var there = update.lang === state.active ? value : state[key][update.lang] || '';
+            if (there === update.shown || there === update.text || key === 'content' && (same(there, update.shown) || same(there, update.text))) {
+              loaded[key][update.lang] = state[key][update.lang] = update.text;
+              if (update.lang === state.active) return;
+            }
+            // Otherwise typed on in the older text in the meantime: the next save asks which one to keep.
           }
           if (codec.hasTags(value)) state[key] = codec.split(value, enabled, false);
           else if (typeof value === 'string') state[key][state.active] = fromStore(key, value);

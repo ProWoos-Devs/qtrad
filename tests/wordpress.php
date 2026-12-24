@@ -816,6 +816,13 @@ add_post_meta($shared_page, 'qtranslate_slug_de', $unique.'-gemeinsam');
 $slug_differences = array();
 check_case('an address two objects share keeps its owner', array('/'.$unique.'-shared-post/', array()), array(slug_resolve('/'.$unique.'-gemeinsam/', 'de'), $slug_differences));
 wp_delete_post($shared_page, true); wp_delete_post($shared_post, true);
+// More candidates than are looked at, with the right one last.
+$late_post = fixture(array('import_id'=>5000, 'post_status'=>'publish', 'post_name'=>$unique.'-late'));
+add_post_meta($late_post, 'qtranslate_slug_de', $unique.'-kontakt');
+for ($n = 0; $n < 50; $n++) $wpdb->query($wpdb->prepare("INSERT INTO {$slug_table} (slug, language, object_type, object_id) VALUES (%s, 'de', 'post', %d)", $unique.'-kontakt', 4900 + $n));
+check_case('a slug with many candidates is searched in full', array(true, '/'.$unique.'-late/'), array($late_post >= 5000, slug_resolve_once('/'.$unique.'-kontakt/', 'de')));
+$wpdb->query($wpdb->prepare("DELETE FROM {$slug_table} WHERE slug = %s", $unique.'-kontakt'));
+wp_delete_post($late_post, true);
 // An import that started before the index did.
 $slug_state = get_option('qtrad_slug_index');
 $slug_options = wp_load_alloptions(); unset($slug_options['qtrad_slug_index']);

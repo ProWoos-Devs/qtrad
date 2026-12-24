@@ -53,7 +53,7 @@ function qtrad_slug_index_candidates( $values, $lang, $search = false ) {
 }
 
 /**
- * IDs from the index, null when it could not be read.
+ * IDs from the index, null when it could not be read or has too many.
  *
  * @return int[]|null
  */
@@ -66,7 +66,8 @@ function qtrad_slug_index_lookup( $type, $values, $lang ) {
 	$failed = '' !== $wpdb->last_error;
 	$wpdb->suppress_errors( $suppressed );
 	if ( ! $failed ) {
-		return array_map( 'intval', $ids );
+		// A full list may have been cut off, and the search picks by another order.
+		return count( $ids ) < 50 ? array_map( 'intval', $ids ) : null;
 	}
 	// An address with characters the database refuses fails too; only a missing table ends the index.
 	if ( ! qtrad_slug_index_table_exists() ) {

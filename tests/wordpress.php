@@ -21,6 +21,7 @@ require_once ABSPATH . 'wp-admin/includes/template.php';
 require_once dirname(__DIR__) . '/qtrad/qtrad.php';
 wp_set_current_user(1);
 qtrad_register_field_hooks();
+qtrad_register_editing_hooks();
 $results = array();
 function check_case($name, $expected, $actual) {
     global $results;
@@ -372,6 +373,90 @@ wp_update_post(wp_slash(array('ID'=>$id, 'post_title'=>'Full replacement')));
 check_case('programmatic full replacement remains plain', 'Full replacement', get_post($id)->post_title);
 wp_update_post(wp_slash(array('ID'=>$id, 'post_title'=>'Neu', 'qtrad_language'=>'de')));
 check_case('programmatic partial update requires explicit context', array('en'=>'Full replacement','de'=>'Neu'), qtrad_split(get_post($id)->post_title));
+
+// A write that names a language changes that language or nothing.
+$all = '[:en]Hello[:de]Hallo[:es]Hola[:]';
+$rejected = array();
+$note_rejected = function($lang, $post_id) use (&$rejected) { $rejected[] = array($lang, $post_id); };
+add_action('qtrad_language_rejected', $note_rejected, 10, 2);
+foreach (array('lsb', 'raw') as $mode) {
+    settings(array('qtrad_settings'=>array('editor_mode'=>$mode,'extra_fields'=>'audit_field','write_format'=>'keep')));
+    foreach (array('de', 'DE') as $lang) {
+        $id = fixture(array('post_title'=>$all,'post_content'=>$all,'post_excerpt'=>$all));
+        wp_update_post(wp_slash(array('ID'=>$id,'post_title'=>'Neu','post_content'=>'Text','post_excerpt'=>'Kurz','qtrad_language'=>$lang)));
+        $saved = get_post($id);
+        check_case("partial update of $lang in $mode mode", array('[:en]Hello[:de]Neu[:es]Hola[:]','[:en]Hello[:de]Text[:es]Hola[:]','[:en]Hello[:de]Kurz[:es]Hola[:]'), array($saved->post_title,$saved->post_content,$saved->post_excerpt));
+    }
+    foreach (array('es', 'de_DE', '', false, null, array('de')) as $lang) {
+        $rejected = array();
+        $id = fixture(array('post_title'=>$all,'post_content'=>$all,'post_excerpt'=>$all));
+        wp_update_post(wp_slash(array('ID'=>$id,'post_title'=>'Neu','post_content'=>'Text','post_excerpt'=>'Kurz','menu_order'=>7,'qtrad_language'=>$lang)));
+        $saved = get_post($id);
+        check_case('update of the language '.wp_json_encode($lang)." in $mode mode changes no text", array($all,$all,$all,7,array(array($lang,$id))), array($saved->post_title,$saved->post_content,$saved->post_excerpt,$saved->menu_order,$rejected));
+    }
+}
+settings();
+$id = fixture(array('post_title'=>$all));
+wp_update_post(wp_slash(array('ID'=>$id,'post_title'=>'[:en]New[:de]Neu[:]','qtrad_language'=>'xx')));
+check_case('complete marker strings do not depend on the language', '[:en]New[:de]Neu[:]', get_post($id)->post_title);
+remove_action('qtrad_language_rejected', $note_rejected);
+$id = fixture(array('post_title'=>$all));
+check_case('translation helper saves one language', array($id,'[:en]Hello[:de]C:\\Neu[:es]Hola[:]'), array(qtrad_update_post_translation($id,'DE',array('post_title'=>'C:\\Neu')),get_post($id)->post_title));
+$codes = array();
+foreach (array(array($id,'es',array('post_title'=>'x')),array($id,'de',array('post_name'=>'x')),array($id,'de',array('post_title'=>'[:de]x[:]')),array(999999999,'de',array('post_title'=>'x'))) as $arguments) $codes[] = qtrad_update_post_translation(...$arguments)->get_error_code();
+check_case('translation helper reports what it refuses', array('qtrad_invalid_language','qtrad_invalid_text','qtrad_invalid_text','qtrad_invalid_post'), $codes);
+$file = wp_insert_attachment(wp_slash(array('post_title'=>$all,'post_content'=>$all,'post_mime_type'=>'image/png')));
+wp_update_post(wp_slash(array('ID'=>$file,'post_title'=>'Neu','qtrad_language'=>'de')));
+check_case('media take partial updates', array('[:en]Hello[:de]Neu[:es]Hola[:]',$all), array(get_post($file)->post_title,get_post($file)->post_content));
+
+// The editors send what they changed and what they started from.
+function posted_edits($id, $edits, $extra = array()) {
+    $_POST = wp_slash(array_merge(array('post_ID'=>$id,'qtrad_field_post_id'=>$id,'qtrad_field_nonce'=>wp_create_nonce('qtrad_field_'.$id),'qtrad_js'=>'1','qtrad_edit_lang'=>'en','qtrad_edits'=>wp_json_encode($edits)),$extra));
+    unset($GLOBALS['qtrad_posted_edits_saved']);
+    // As edit_post() does, with every field of the form.
+    wp_update_post(array('ID'=>$id,'post_title'=>'as shown') + $_POST);
+    $saved = get_post($id)->post_title;
+    $_POST = array();
+    return $saved;
+}
+$edit = fn($from,$to,$sent = null) => array('from'=>$from,'to'=>$to) + ($sent === null ? array() : array('sent'=>$sent));
+$newer = '[:en]Hello[:de]Aktuell[:es]Hola[:]';
+$id = fixture(array('post_title'=>$newer));
+check_case('classic save keeps a newer translation', '[:en]Welcome[:de]Aktuell[:es]Hola[:]', posted_edits($id,array('title'=>array('en'=>$edit('Hello','Welcome')))));
+check_case('nothing is left to report', false, get_transient(qtrad_conflict_copy_key($id)));
+$id = fixture(array('post_title'=>$newer));
+check_case('a field without changes stays as stored', $newer, posted_edits($id,array('title'=>array())));
+check_case('a text both changed stays as stored, the others are saved', array('[:en]Welcome[:de]Aktuell[:es]Hola[:]',array('title'=>array('de'=>'Mein "Text"'))), array(posted_edits($id,array('title'=>array('en'=>$edit('Hello','Welcome'),'de'=>$edit('Hallo','Mein "Text"')))),get_transient(qtrad_conflict_copy_key($id))));
+set_current_screen('post'); $GLOBALS['post'] = get_post($id);
+ob_start(); qtrad_conflict_copy_notice(); $notice = ob_get_clean();
+check_case('the unsaved text is shown', true, strpos($notice,'Mein &quot;Text&quot;</textarea>') !== false && strpos($notice,'Title (Deutsch)') !== false);
+$GLOBALS['current_screen'] = null; unset($GLOBALS['post']);
+check_case('the next save replaces it', array('[:en]Welcome[:de]Mein Text[:es]Hola[:]',false), array(posted_edits($id,array('title'=>array('de'=>$edit('Aktuell','Mein Text')))),get_transient(qtrad_conflict_copy_key($id))));
+check_case('both wrote the same text', '[:en]Welcome[:de]Mein Text[:es]Hola[:]', posted_edits($id,array('title'=>array('de'=>$edit('Aktuell','Mein Text')))));
+check_case('an autosaved draft is what the editor sent last', '[:en]Welcome[:de]Weiter[:es]Hola[:]', posted_edits($id,array('title'=>array('de'=>$edit('Aktuell','Weiter','Mein Text')))));
+check_case('a text changed back undoes its autosave', '[:en]Welcome[:de]Aktuell[:es]Hola[:]', posted_edits($id,array('title'=>array('de'=>$edit('Aktuell','Aktuell','Weiter')))));
+check_case('a text changed back is no conflict', array('[:en]Welcome[:de]Aktuell[:es]Hola[:]',false), array(posted_edits($id,array('title'=>array('de'=>$edit('Alt','Alt','Versuch')))),get_transient(qtrad_conflict_copy_key($id))));
+check_case('two languages get the same text', 'Same', posted_edits(fixture(array('post_title'=>'[:en]Hello[:de]Hallo[:]')),array('title'=>array('en'=>$edit('Hello','Same'),'de'=>$edit('Hallo','Same')))));
+check_case('one lost answer after another', '[:en]Third[:de]Hallo[:es]Hola[:]', posted_edits(fixture(array('post_title'=>'[:en]First[:de]Hallo[:es]Hola[:]')),array('title'=>array('en'=>$edit('Hello','Third',array('First','Second'))))));
+check_case('a "more" tag of another language is no conflict', array('value'=>'[:en]a[:de]d2[:]<!--more-->[:en]b[:]','conflicts'=>array()), qtrad_merge_edits('[:en]a[:de]d1[:]<!--more-->[:en]b[:]',qtrad_parse_edits(array('content'=>array('de'=>$edit('d0','d2','d1'))))['content'],'content'));
+$id = fixture(array('post_title'=>'[:en]Hello[:]'));
+check_case('a form that shows an empty language is saved', '[:en]Changed[:]', posted_edits($id,array('title'=>array('en'=>$edit('Hello','Changed'))),array('post_title'=>'','content'=>'','excerpt'=>'','post_content'=>'','post_excerpt'=>'')));
+$id = fixture(array('post_title'=>$all,'post_excerpt'=>'Fish & Chips'));
+posted_edits($id,array('title'=>array('de'=>$edit('Hallo','Neu'))),array('qtrad_edit_lang'=>'de','post_excerpt'=>'Fish &amp; Chips'));
+check_case('a field the form does not have stays as stored', 'Fish & Chips', get_post($id)->post_excerpt);
+check_case('titles are sanitized', '[:en]Bold[:de]Hallo[:es]Hola[:]', posted_edits(fixture(array('post_title'=>$all)),array('title'=>array('en'=>$edit('Hello','<b>Bold</b>')))));
+$id = fixture(array('post_title'=>$all));
+check_case('changes for another post are ignored', false, strpos(posted_edits($id,array('title'=>array('en'=>$edit('Hello','Wrong'))),array('qtrad_field_post_id'=>$id+10000)),'Wrong'));
+$id = fixture(array('post_title'=>$all));
+check_case('changes without a valid nonce are ignored', false, strpos(posted_edits($id,array('title'=>array('en'=>$edit('Hello','Wrong'))),array('qtrad_field_nonce'=>'bad')),'Wrong'));
+$id = fixture(array('post_title'=>$all));
+$after = function($post_id) use (&$after) { if (wp_is_post_revision($post_id)) return; remove_action('save_post',$after); wp_update_post(wp_slash(array('ID'=>$post_id,'post_title'=>'[:en]By plugin[:de]Vom Plugin[:]'))); };
+add_action('save_post',$after);
+check_case('another plugin may change the post in the same request', '[:en]By plugin[:de]Vom Plugin[:]', posted_edits($id,array('title'=>array('en'=>$edit('Hello','Welcome')))));
+$revision = _wp_put_post_revision(array('ID'=>$id,'post_title'=>$all,'post_content'=>'','post_excerpt'=>''));
+wp_restore_post_revision($revision);
+check_case('restoring a revision replaces every language', $all, get_post($id)->post_title);
+settings();
 $id = fixture(array('post_title'=>'[:en]Hello[:de]Hallo[:]'));
 classic_payload(array('en'=>'Wrong','de'=>'Falsch'), array('en'=>'Wrong','de'=>'Falsch'));
 $_POST['qtrad_field_post_id'] = $id + 10000;
@@ -578,7 +663,53 @@ $response = rest_do_request($request);
 check_case('custom post type REST autosave succeeds', 200, $response->get_status());
 $autosave = $response->get_data();
 check_case('autosave retains multilingual title', true, isset($autosave['title']['raw']) && strpos($autosave['title']['raw'],'[:es]Hola') !== false);
+// REST: a language that is not enabled is refused, and so is a save over somebody else's text.
+$write = function($id, $params, $route = '') {
+    $request = new WP_REST_Request('POST','/wp/v2/books/'.$id.$route);
+    foreach ($params as $name => $value) $request->set_param($name,$value);
+    $response = rest_do_request($request);
+    clean_post_cache($id);
+    return array($response->get_status(),get_post($id)->post_title,$response->get_data());
+};
+$book = fn($title,$extra = array()) => fixture(array('post_type'=>'qtrad_book','post_title'=>$title) + $extra);
+$brief = fn($result) => array_slice($result,0,2);
+check_case('REST accepts a language code in capitals', array(200,'[:en]Hello[:de]Neu[:es]Hola[:]'), $brief($write($book($all),array('title'=>'Neu','qtrad_language'=>'DE'))));
+foreach (array('es','de_DE','') as $lang) {
+    $result = $write($book($all),array('title'=>'Neu','qtrad_language'=>$lang));
+    check_case('REST refuses the language "'.$lang.'"', array(400,$all,'qtrad_invalid_language'), array($result[0],$result[1],$result[2]['code']));
+}
+check_case('REST refuses it for autosaves', array(400,$all), $brief($write($book($all),array('title'=>'Neu','qtrad_language'=>'es'),'/autosaves')));
+check_case('REST refuses an unknown lang as well', array(400,$all), $brief($write($book($all),array('title'=>'Neu','lang'=>'es'))));
+$media = function($params) use ($all) {
+    $id = wp_insert_attachment(wp_slash(array('post_title'=>$all,'post_content'=>$all,'post_excerpt'=>$all,'post_mime_type'=>'image/png')));
+    $request = new WP_REST_Request('POST','/wp/v2/media/'.$id);
+    foreach ($params as $name => $value) $request->set_param($name,$value);
+    $status = rest_do_request($request)->get_status(); $post = get_post($id);
+    return array($status,$post->post_title,$post->post_content,$post->post_excerpt);
+};
+$german = '[:en]Hello[:de]Neu[:es]Hola[:]';
+check_case('REST changes one language of media texts', array(200,$german,$german,$german), $media(array('title'=>'Neu','description'=>'Neu','caption'=>array('raw'=>'Neu'),'qtrad_language'=>'de')));
+check_case('REST refuses media texts in an unknown language', array(400,$all,$all,$all), $media(array('caption'=>'Neu','qtrad_language'=>'xx')));
+check_case('REST refuses null as a language', array(400,$all), $brief($write($book($all),array('title'=>'Neu','qtrad_language'=>null))));
+check_case('REST accepts complete marker strings with any language', array(200,'[:en]New[:de]Neu[:]'), $brief($write($book($all),array('title'=>'[:en]New[:de]Neu[:]','qtrad_language'=>'es'))));
+$result = $write($book($newer),array('title'=>'[:en]Welcome[:de]Hallo[:es]Hola[:]','qtrad_language'=>'en','qtrad_edits'=>array('title'=>array('en'=>$edit('Hello','Welcome')))));
+check_case('block editor save keeps a newer translation and reports it', array(200,'[:en]Welcome[:de]Aktuell[:es]Hola[:]','[:en]Welcome[:de]Aktuell[:es]Hola[:]'), array($result[0],$result[1],$result[2]['qtrad_stored']['title']));
+$mine = array('title'=>'[:en]Welcome[:de]Meins[:es]Hola[:]','qtrad_language'=>'de','qtrad_edits'=>array('title'=>array('en'=>$edit('Hello','Welcome'),'de'=>$edit('Hallo','Meins'))));
+$result = $write($book($newer),$mine);
+check_case('block editor save over a newer text is refused', array(409,$newer,'qtrad_translation_conflict',array('title'=>array('de')),$newer), array($result[0],$result[1],$result[2]['code'],$result[2]['data']['conflicts'],$result[2]['data']['stored']['title']));
+$result = $write($book($newer,array('post_status'=>'draft','post_author'=>1)),$mine,'/autosaves');
+check_case('draft autosave keeps the newer text and says so', array(200,'[:en]Welcome[:de]Aktuell[:es]Hola[:]',array('title'=>array('de'))), array($result[0],$result[1],(array) $result[2]['qtrad_conflicts']));
+$id = $book($newer,array('post_status'=>'publish'));
+$result = $write($id,$mine,'/autosaves');
+check_case('autosave of a published post holds the user\'s texts', array(200,$newer,'[:en]Welcome[:de]Meins[:es]Hola[:]',false), array($result[0],$result[1],$result[2]['title']['raw'],isset($result[2]['qtrad_stored'])));
+$id = $book('Auto Draft',array('post_status'=>'auto-draft','post_author'=>1));
+$result = $write($id,array('title'=>'[:en]First[:]','status'=>'draft','qtrad_edits'=>array('title'=>array('en'=>$edit('','First')))));
+check_case('a new post has nothing to conflict with', array(200,array('en'=>'First','de'=>'')), array($result[0],qtrad_split($result[1])));
+wp_set_current_user(0);
+check_case('changes give nobody access', array(401,$newer), $brief($write($book($newer,array('post_author'=>1)),$mine)));
+wp_set_current_user(1);
 settings(array('qtrad_settings'=>array('editor_mode'=>'raw','extra_fields'=>'audit_field','write_format'=>'keep')));
+check_case('raw mode REST changes the language it names', array(200,'[:en]Hello[:de]Neu[:es]Hola[:]'), $brief($write($book($all),array('title'=>'Neu','qtrad_language'=>'de'))));
 $request = new WP_REST_Request('POST','/wp/v2/books/'.$id);
 $request->set_param('id',$id); $request->set_param('title','Raw replacement');
 $response = rest_do_request($request);
@@ -887,9 +1018,60 @@ update_post_meta($slug_post, 'qtranslate_slug_es', $unique.'-nueva');
 check_case('a slug index that cannot be written is given up', false, get_option('qtrad_slug_index'));
 update_option('qtrad_slug_index', array('type'=>'post', 'next'=>0, 'ready'=>false, 'errors'=>5, 'failed'=>time() - 60));
 check_case('a failed slug index waits a day', false, qtrad_slug_index_due());
+// The first translated slugs of a site, written straight to the database.
+$stored_slugs = array();
+foreach (array($wpdb->postmeta, $wpdb->termmeta) as $table) {
+    $stored_slugs[$table] = $wpdb->get_results("SELECT * FROM {$table} WHERE meta_key LIKE 'qtranslate\\_slug\\_%' OR meta_key LIKE '\\_qts\\_slug\\_%'", ARRAY_A);
+}
+$no_slugs = function() use ($wpdb) {
+    foreach (array($wpdb->postmeta, $wpdb->termmeta) as $table) $wpdb->query("DELETE FROM {$table} WHERE meta_key LIKE 'qtranslate\\_slug\\_%' OR meta_key LIKE '\\_qts\\_slug\\_%'");
+    wp_cache_flush();
+    delete_option('qtranslate_module_slugs');
+    delete_option('qtrad_slug_index');
+    qtrad_slugs_active('refresh');
+    wp_clear_scheduled_hook('qtrad_build_slug_index');
+};
+$first_post = fixture(array('post_name'=>$unique.'-first','post_status'=>'publish'));
+$first_term = slug_term('First term '.$unique, $unique.'-term');
+foreach (array('qtranslate_slug_', '_qts_slug_') as $prefix) {
+    foreach (array('post'=>array($first_post,'/'.$unique.'-erste/','/'.$unique.'-first/'), 'term'=>array($first_term,'/category/'.$unique.'-erste/','/category/'.$unique.'-term/')) as $type => $first) {
+        $no_slugs();
+        $before = array(qtrad_slugs_active(), slug_resolve_once($first[1],'de'));
+        $wpdb->insert('post' === $type ? $wpdb->postmeta : $wpdb->termmeta, array($type.'_id'=>$first[0],'meta_key'=>$prefix.'de','meta_value'=>$unique.'-erste'));
+        wp_cache_flush();
+        do_action('qtrad_refresh_slugs');
+        $planned = (bool) wp_next_scheduled('qtrad_build_slug_index');
+        $searched = slug_resolve_once($first[1],'de');
+        slug_build();
+        check_case("the first imported $type slug ($prefix) works after qtrad_refresh_slugs", array(array(false,$first[1]),true,$first[2],true,$first[2]), array($before,$planned,$searched,!empty(qtrad_slug_index_state()['ready']),slug_resolve_once($first[1],'de')));
+    }
+}
+$no_slugs();
+$wpdb->insert($wpdb->postmeta, array('post_id'=>$first_post,'meta_key'=>'qtranslate_slug_de','meta_value'=>$unique.'-erste'));
+wp_cache_flush();
+for ($run = 0; $run < 50 && !qtrad_language_index_build(20); $run++);
+$daily = get_option('qtrad_language_index');
+qtrad_language_index_cron();
+$same_day = qtrad_slugs_active();
+update_option('qtrad_language_index', array('checked'=>time() - 2 * DAY_IN_SECONDS) + $daily);
+qtrad_language_index_cron();
+$daily_result = array($same_day,(bool) wp_next_scheduled('qtrad_build_slug_index'),slug_resolve_once('/'.$unique.'-erste/','de'));
+$no_slugs();
+$wpdb->insert($wpdb->postmeta, array('post_id'=>$first_post,'meta_key'=>'qtranslate_slug_de','meta_value'=>$unique.'-erste'));
+wp_cache_flush();
+update_option('qtrad_language_index', array('checked'=>time() - 2 * DAY_IN_SECONDS) + $daily);
+wp_clear_scheduled_hook('qtrad_build_language_index');
+wp_schedule_single_event(time() - 2 * HOUR_IN_SECONDS, 'qtrad_build_language_index');
+qtrad_language_index_overdue();
+check_case('so do admin pages where WP-Cron does not run', array(true,'/'.$unique.'-first/'), array((bool) wp_next_scheduled('qtrad_build_slug_index'),slug_resolve_once('/'.$unique.'-erste/','de')));
+check_case('the daily pass finds the first imported slug', array(false,true,'/'.$unique.'-first/'), $daily_result);
+$no_slugs();
+foreach ($stored_slugs as $table => $rows) foreach ($rows as $row) $wpdb->insert($table, $row);
+wp_cache_flush();
 wp_clear_scheduled_hook('qtrad_build_slug_index');
 delete_option('qtrad_slug_index');
 if (null === $bases_before) delete_option('qtranslate_module_slugs'); else update_option('qtranslate_module_slugs', $bases_before);
+qtrad_slugs_active('refresh');
 unset($GLOBALS['qtrad_slugs_rewritten'], $_SERVER['PATH_INFO'], $_SERVER['PHP_SELF']);
 $_SERVER['REQUEST_URI'] = '/';
 // Custom fields, user profiles, options and extra text filters with language markers.

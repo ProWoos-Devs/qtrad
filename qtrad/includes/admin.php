@@ -140,9 +140,17 @@ function qtrad_enqueue_editor( $hook ) {
 			'editLang'   => qtrad_admin_language(),
 			'editorMode' => qtrad_setting( 'editor_mode', 'lsb' ),
 			'writeFormat'=> qtrad_setting( 'write_format', 'keep' ),
-			'title'      => $post ? $post->post_title : '',
-			'content'    => $post ? $post->post_content : '',
-			'excerpt'    => $post ? $post->post_excerpt : '',
+			// WordPress decodes HTML entities in the top level of this array, never deeper.
+			'raw'        => $post ? qtrad_stored_texts( $post ) : array( 'title' => '', 'content' => '', 'excerpt' => '' ),
+			'conflict'   => array(
+				/* translators: %s: list such as "Title (Deutsch), Content (Deutsch)" */
+				'text'  => __( 'Changed elsewhere after you opened the editor: %s. Which version do you want to keep?', 'qtrad' ),
+				'mine'  => __( 'Save my version', 'qtrad' ),
+				'other' => __( 'Load the newer version', 'qtrad' ),
+				'title' => __( 'Title', 'qtrad' ),
+				'content' => __( 'Content', 'qtrad' ),
+				'excerpt' => __( 'Excerpt', 'qtrad' ),
+			),
 		)
 	);
 }
@@ -190,20 +198,7 @@ function qtrad_languages_box( $post ) {
 	echo '</div><p id="qtrad-language-help">' . esc_html__( 'Choose the language to edit. Tab moves between buttons; Enter or Space selects a language. Other translations are preserved when you save.', 'qtrad' ) . '</p>';
 	echo '<p id="qtrad-language-status" role="status" aria-live="polite" aria-atomic="true"></p>';
 	echo '<noscript><p>' . esc_html__( 'JavaScript is unavailable. Edit the full language markers directly; the language buttons require JavaScript.', 'qtrad' ) . '</p></noscript>';
-	echo '<div id="qtrad-store">';
-	$fields = array(
-		'title'   => $post->post_title,
-		'content' => $post->post_content,
-		'excerpt' => $post->post_excerpt,
-	);
-	foreach ( $fields as $key => $raw ) {
-		$parts = qtrad_split( (string) $raw, $enabled, false );
-		foreach ( $enabled as $lang ) {
-			$value = isset( $parts[ $lang ] ) ? $parts[ $lang ] : '';
-			echo '<textarea class="qtrad-store" name="qtrad_field[' . esc_attr( $key ) . '][' . esc_attr( $lang ) . ']" data-qtrad-store="' . esc_attr( $key ) . '" data-qtrad-lang="' . esc_attr( $lang ) . '" hidden>' . esc_textarea( $value ) . '</textarea>';
-		}
-	}
-	echo '</div>';
+	echo '<input type="hidden" name="qtrad_edits" id="qtrad_edits" value="" />';
 	$format = qtrad_detect_format( (string) $post->post_content );
 	if ( ! $format ) {
 		$format = qtrad_detect_format( (string) $post->post_title );

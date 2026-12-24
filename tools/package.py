@@ -35,6 +35,8 @@ def verify():
             browser = suites.get('browser', {})
             if not browser.get('checks') or browser.get('errors') or not all(check.get('pass') is True for check in browser['checks']): raise RuntimeError('Missing/failing browser validation: ' + cell['id'])
             if not browser.get('accessibility') or any(result.get('violations') for result in browser['accessibility']): raise RuntimeError('Missing/failing axe validation: ' + cell['id'])
+            editing = suites.get('editing', {})
+            if not editing.get('checks') or editing.get('errors') or not all(check.get('pass') is True for check in editing['checks']): raise RuntimeError('Missing/failing editing validation: ' + cell['id'])
             network = suites.get('multisite', {})
             if not network.get('cases') or not all(check.get('pass') is True for check in network['cases']): raise RuntimeError('Missing/failing multisite validation: ' + cell['id'])
     print('Provenance and all %d matrix cells verified against current runtime/test hashes.' % len(cells))

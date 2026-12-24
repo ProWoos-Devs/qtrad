@@ -4,7 +4,7 @@ Tags: multilingual, bilingual, language, translation, i18n
 Requires at least: 5.8
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.14.6
+Stable tag: 1.14.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -62,7 +62,7 @@ With ACF or ACF PRO active, the field types "Text (per language)", "Text area (p
 
 Product names, short descriptions, purchase notes, attribute names and values, payment gateway titles and descriptions, shipping rate labels and email texts with language markers are shown in the visitor's language: on shop and product pages, in the cart and checkout (also the cart and checkout blocks), in mini-cart fragments and in structured data. Attribute values keep their stored form, so variations match in every language. Each order records the customer's language in _user_language, the field qTranslate-XT used; its items are stored in that language, the thank-you page opens in it and customer emails are sent in it, including WooCommerce's own texts when its translation is installed. Emails to the shop use the site's default language. Product fields are edited with language buttons like any post. Email subjects, headings and texts, payment method titles and descriptions on WooCommerce settings screens that use the classic forms, purchase notes and attribute labels get one input per language. The integration filter qtrad_admin_field_rules adds other screens.
 
-Translations of disabled languages are kept until you replace a complete field in raw mode or through a full programmatic update. Ordinary wp_update_post() calls replace the fields they supply. Pass qtrad_language to request an update of one language only. REST saves in language-button mode merge plain values into the language given by qtrad_language or lang, otherwise into the request language. Complete marker strings replace complete fields.
+Translations of disabled languages are kept until you replace a complete field in raw mode or through a full programmatic update. Ordinary wp_update_post() calls replace the fields they supply. Pass qtrad_language, the code of an enabled language, to change one language only; with any other value the texts stay as they are. `qtrad_update_post_translation( $post_id, 'de', array( 'post_title' => 'Hallo' ) )` does the same and returns an error when nothing was saved. REST saves merge plain values into the language given by qtrad_language or lang, otherwise into the request language, and are refused if that language is not enabled. In raw mode, REST saves without qtrad_language replace the fields they supply. Complete marker strings replace complete fields.
 
 = URLs =
 
@@ -118,7 +118,7 @@ Posts, pages, titles, excerpts, term names, the site title and tagline, widgets 
 
 = Does qTrad add anything to the database? =
 
-Up to two tables with derived data. On sites with two or more languages, {prefix}qtrad_missing_translations lists the languages each post has no text in, so that listings by language stay fast on large sites. On sites with translated slugs, {prefix}qtrad_slugs lists those slugs, so that their pages are found quickly. qTrad fills both in the background and keeps them up to date. Posts added or changed while qTrad was not running are picked up within a day. After copying post tables from another site, deactivate and activate qTrad to build them again. Uninstalling removes both tables.
+Up to two tables with derived data. On sites with two or more languages, {prefix}qtrad_missing_translations lists the languages each post has no text in, so that listings by language stay fast on large sites. On sites with translated slugs, {prefix}qtrad_slugs lists those slugs, so that their pages are found quickly. qTrad fills both in the background and keeps them up to date. Posts added or changed while qTrad was not running are picked up within a day. After an import that writes translated slugs straight to the database, `do_action( 'qtrad_refresh_slugs' )` makes qTrad look for them at once. After copying post tables from another site, deactivate and activate qTrad to build them again. Uninstalling removes both tables.
 
 = How do I include a literal marker in content? =
 
@@ -146,10 +146,22 @@ The bundled flag images are unchanged SVGs from flag-icons 7.3.2 by Panayiotis L
 
 == Changelog ==
 
+= 1.14.7 =
+
+* Classic editor: an autosave of a draft keeps the translations. Before, it left only the language on screen in the title, content and excerpt.
+* Media: saving on the media edit screen keeps the other languages of the title, and the language buttons also switch the description and the caption.
+* The editors save only the texts you changed. A translation somebody else, or a translation tool, saved while your editor was open is no longer overwritten. If you both changed the same text, the block editor asks which version to keep; the classic editor keeps the stored one and shows you yours.
+* Edits in a language that is not on screen are always saved: in the block editor also when you switch back before saving, in the classic editor also when the language on screen is still empty, and in previews.
+* Classic visual editor: looking at a text written without paragraph tags no longer joins its paragraphs.
+* HTML entities, such as those that show a tag in a text about HTML, stay as written in the languages you are not editing.
+* `wp_update_post()` with `qtrad_language` changes that language or nothing: capitals are accepted, a language that is not enabled no longer replaces the text (the action `qtrad_language_rejected` reports it), and raw editor mode makes no difference. It also works for media, and for their captions and descriptions in the REST API. The new function `qtrad_update_post_translation()` returns an error instead.
+* The REST API answers 400 when a title, content or excerpt is sent for a language that is not enabled. Before, it changed another language.
+* Translated slugs: the first ones of a site written straight to the database are found within a day, or at once with `do_action( 'qtrad_refresh_slugs' )` after the import.
+
 = 1.14.6 =
 
 * Faster pages under translated slugs on large sites: qTrad finds the post or term of a translated address in a small index table instead of searching post meta. It builds the table in the background and keeps it up to date; until it is complete, everything works as before.
-* A translated slug written straight to the database, by an import for example, is added to the index the first time somebody asks for its address.
+* A translated slug written straight to the database, by an import for example, is added to the index the first time somebody asks for its address, on sites that already had translated slugs.
 * Uninstalling removes the index table. It holds nothing that is not in the post and term meta.
 
 = 1.14.5 =

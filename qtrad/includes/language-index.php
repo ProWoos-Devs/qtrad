@@ -222,13 +222,19 @@ function qtrad_language_index_overdue() {
 	}
 	if ( ! qtrad_language_index_due() ) {
 		wp_clear_scheduled_hook( 'qtrad_build_language_index' );
+		qtrad_slugs_look_again();
 	}
 }
 
 function qtrad_language_index_cron() {
 	// An event planned while another run was finishing the work has nothing left to do.
-	if ( qtrad_language_index_due() && ! qtrad_language_index_build( 20 ) ) {
+	if ( ! qtrad_language_index_due() ) {
+		return;
+	}
+	if ( ! qtrad_language_index_build( 20 ) ) {
 		qtrad_language_index_schedule();
+	} else {
+		qtrad_slugs_look_again();
 	}
 }
 

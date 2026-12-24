@@ -4,7 +4,7 @@
  * post meta has no index on its values. It only names candidates for a requested
  * address; qtrad_slugs_best_match() checks them against the stored slugs, so a row
  * left behind does no harm. A slug missing from the index is found and added when
- * its address would be a 404. It holds derived data only. Until it is built, the
+ * its address would be a 404, once the site is known to have translated slugs. It holds derived data only. Until it is built, the
  * meta tables are searched instead.
  */
 
@@ -21,6 +21,22 @@ function qtrad_register_slug_index_hooks() {
 	add_action( 'admin_init', 'qtrad_slug_index_overdue' );
 	add_action( 'qtrad_build_slug_index', 'qtrad_slug_index_cron' );
 	add_action( 'template_redirect', 'qtrad_slug_index_repair', 0 );
+	// For imports that write slugs straight to the database: do_action( 'qtrad_refresh_slugs' ).
+	add_action( 'qtrad_refresh_slugs', 'qtrad_slug_index_refresh' );
+}
+
+/** Once a day: the first translated slugs of a site may have been written straight to the database. */
+function qtrad_slugs_look_again() {
+	if ( ! qtrad_slugs_active() && qtrad_slugs_active( 'refresh' ) ) {
+		qtrad_slug_index_schedule();
+	}
+}
+
+/** Look again whether this site has translated slugs, and build their index anew. */
+function qtrad_slug_index_refresh() {
+	delete_option( 'qtrad_slug_index' );
+	qtrad_slugs_active( 'refresh' );
+	qtrad_slug_index_schedule();
 }
 
 /**

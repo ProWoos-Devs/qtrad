@@ -219,6 +219,12 @@ $table_prefix = 'qtrad_'; if (!defined('ABSPATH')) define('ABSPATH', __DIR__ . '
             (output / 'browser.stderr.log').write_text(result.stderr)
             if result.returncode: raise RuntimeError('Browser checks failed')
             report['suites']['browser'] = json.loads(result.stdout)
+            command(php + ['tests/wordpress.php', '/site', '--prepare-browser'])
+            result = command(['node', str(ROOT / 'tests/editing.cjs')], check=False)
+            (output / 'editing.json').write_text(result.stdout)
+            (output / 'editing.stderr.log').write_text(result.stderr)
+            if result.returncode: raise RuntimeError('Editing checks failed')
+            report['suites']['editing'] = json.loads(result.stdout)
         if cell.get('browser'):
             command(['docker', 'rm', '-f', server])
             command(php + ['tests/matrix/network.php', '/site'])

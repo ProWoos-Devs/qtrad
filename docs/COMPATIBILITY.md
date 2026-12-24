@@ -1,4 +1,4 @@
-# Compatibility in 1.14.6
+# Compatibility in 1.14.7
 
 qTrad reads comment, bracket and swirly markers and retains shared `qtranslate_*` options. It does not declare `QTX_VERSION`: it is not a particular qTranslate-X release. URL enum constants keep their historical numeric values. Only one qTranslate implementation may be active; the guard runs before exporting predecessor function names, including network-active and renamed packages.
 
@@ -42,7 +42,13 @@ wp_update_post( wp_slash( array(
 ) ) );
 ```
 
-REST plain writes in language-button mode merge into `qtrad_language`, `lang`, or the request's selected language. Full marker strings and raw-editor writes replace complete supplied fields. Classic form translations require an own nonce and matching post ID; unrelated inserts cannot inherit them. Content sanitization remains subject to WordPress capabilities.
+`qtrad_language` must be the code of an enabled language, in any case and in every editor mode. With any other value the title, content and excerpt of an existing post stay as stored, the rest of the update is saved, and the action `qtrad_language_rejected` runs with the value and the post ID. `qtrad_update_post_translation( $post_id, $lang, $fields )` takes texts without slashes and returns the post ID or a `WP_Error`, such as `qtrad_invalid_language`.
+
+REST plain writes merge into `qtrad_language`, `lang`, or the request's selected language. A language that is not enabled is refused with status 400 (`qtrad_invalid_language`). Full marker strings replace complete supplied fields, and so do writes in raw mode that do not give `qtrad_language`.
+
+The editors send the texts they changed (`qtrad_edits`: field, language, the text they started from, the last one they sent and the new one). Other languages keep what is stored. If the stored text of a changed language is neither the one the editor started from nor the one it last sent, a REST save is refused with status 409 (`qtrad_translation_conflict`); the classic editor saves the rest and shows the text it did not save. The comparison is made right before the write, not in the same database transaction, so two saves at the same instant can still overwrite each other. Per-language inputs outside the title, content and excerpt (slugs, SEO fields, ACF, terms) are saved as submitted.
+
+Classic form translations require an own nonce and matching post ID; unrelated inserts cannot inherit them. Content sanitization remains subject to WordPress capabilities.
 
 Configured scalar custom metadata translates on public reads and merges plain updates in the selected edit/request language. Raw arrays/objects are not translated as scalar fields. Repeated rows and previous-value conditions are respected. Use a complete marker string for a complete multilingual metadata replacement. `_qtrad_*` keys are reserved for internal metadata.
 

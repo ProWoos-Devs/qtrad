@@ -2,10 +2,22 @@
 
 All notable changes to **qTrad** are documented in this file. From 1.3.0 on, the same entries appear in the Changelog section of `qtrad/readme.txt`. Versions 1.0.0 to 1.2.1 are the builds made before this repository existed.
 
+## [1.14.7] - 2026-12-24
+
+- Classic editor: an autosave of a draft keeps the translations. Before, it left only the language on screen in the title, content and excerpt.
+- Media: saving on the media edit screen keeps the other languages of the title, and the language buttons also switch the description and the caption.
+- The editors save only the texts you changed. A translation somebody else, or a translation tool, saved while your editor was open is no longer overwritten. If you both changed the same text, the block editor asks which version to keep; the classic editor keeps the stored one and shows you yours.
+- Edits in a language that is not on screen are always saved: in the block editor also when you switch back before saving, in the classic editor also when the language on screen is still empty, and in previews.
+- Classic visual editor: looking at a text written without paragraph tags no longer joins its paragraphs.
+- HTML entities, such as those that show a tag in a text about HTML, stay as written in the languages you are not editing.
+- `wp_update_post()` with `qtrad_language` changes that language or nothing: capitals are accepted, a language that is not enabled no longer replaces the text (the action `qtrad_language_rejected` reports it), and raw editor mode makes no difference. It also works for media, and for their captions and descriptions in the REST API. The new function `qtrad_update_post_translation()` returns an error instead.
+- The REST API answers 400 when a title, content or excerpt is sent for a language that is not enabled. Before, it changed another language.
+- Translated slugs: the first ones of a site written straight to the database are found within a day, or at once with `do_action( 'qtrad_refresh_slugs' )` after the import.
+
 ## [1.14.6] - 2026-12-24
 
 - Faster pages under translated slugs on large sites: qTrad finds the post or term of a translated address in a small index table instead of searching post meta. It builds the table in the background and keeps it up to date; until it is complete, everything works as before.
-- A translated slug written straight to the database, by an import for example, is added to the index the first time somebody asks for its address.
+- A translated slug written straight to the database, by an import for example, is added to the index the first time somebody asks for its address, on sites that already had translated slugs.
 - Uninstalling removes the index table. It holds nothing that is not in the post and term meta.
 
 ## [1.14.5] - 2026-12-23

@@ -5,6 +5,7 @@ if ( ! defined( 'ABSPATH' ) ) { exit; }
 function qtrad_register_field_hooks() {
 	add_action( 'wp_after_insert_post', 'qtrad_index_languages', 10, 2 );
 	add_filter( 'wp_insert_post_data', 'qtrad_filter_insert_post', 9, 2 );
+	add_filter( 'wp_insert_attachment_data', 'qtrad_filter_insert_post', 9, 2 );
 	add_action( 'edit_terms', 'qtrad_capture_term_name', 10, 2 );
 	add_action( 'edited_term', 'qtrad_save_term', 10, 3 );
 	add_action( 'created_term', 'qtrad_save_term', 10, 3 );
@@ -92,11 +93,38 @@ function qtrad_filter_insert_post( $data, $postarr ) {
 		&& ! empty( $_POST['qtrad_field'] ) && is_array( $_POST['qtrad_field'] )
 		&& ( ! isset( $data['post_type'] ) || $data['post_type'] !== 'revision' );
 	$raw = wp_unslash( $data );
+	$revision = isset( $data['post_type'] ) && $data['post_type'] === 'revision';
+	// The preview of a published post is an autosave made from the form. Other revisions are snapshots of the post.
+	$preview = $revision && $existing && isset( $data['post_name'] ) && $data['post_name'] === $existing->ID . '-autosave-v1';
+	$edits = $existing && ( ! $revision || $preview ) ? qtrad_posted_edits( $existing->ID, $postarr ) : null;
+	$form = $edits !== null && isset( $_POST['qtrad_edits'] );
+	$copies = array();
+	// Null here means that the caller names no language.
+	$target = is_array( $postarr ) && array_key_exists( 'qtrad_language', $postarr ) ? qtrad_enabled_code( $postarr['qtrad_language'] ) : null;
+	if ( '' === $target ) {
+		/**
+		 * Fires when wp_insert_post() or wp_update_post() gets a qtrad_language that is not an enabled language.
+		 * Existing titles, contents and excerpts stay as they are, except those given with language markers.
+		 *
+		 * @param mixed $language Value of qtrad_language.
+		 * @param int   $post_id  Post ID, 0 for a new post.
+		 */
+		do_action( 'qtrad_language_rejected', $postarr['qtrad_language'], $existing ? (int) $existing->ID : 0 );
+	}
 	$map = array( 'post_title' => 'title', 'post_content' => 'content', 'post_excerpt' => 'excerpt' );
 	foreach ( $map as $column => $key ) {
 		if ( ! isset( $raw[ $column ] ) || ! is_string( $raw[ $column ] ) ) { continue; }
 		$previous = $existing && isset( $existing->$column ) ? (string) $existing->$column : '';
-		if ( $from_js && isset( $_POST['qtrad_field'][ $key ] ) && is_array( $_POST['qtrad_field'][ $key ] ) ) {
+		if ( $edits !== null && isset( $edits[ $key ] ) ) {
+			$merged = qtrad_merge_edits( qtrad_editing_base( $existing, $column ), $edits[ $key ], $key, true, $preview );
+			$raw[ $column ] = $merged['value'];
+			foreach ( $merged['conflicts'] as $lang ) {
+				$copies[ $key ][ $lang ] = $edits[ $key ][ $lang ]['to'];
+			}
+		} elseif ( $form && ! isset( $_POST[ 'title' === $key ? 'post_title' : $key ] ) ) {
+			// The form has no such field.
+			$raw[ $column ] = $previous;
+		} elseif ( $from_js && isset( $_POST['qtrad_field'][ $key ] ) && is_array( $_POST['qtrad_field'][ $key ] ) ) {
 			$texts = qtrad_split( $previous, null, false );
 			foreach ( qtrad_enabled_languages() as $lang ) {
 				if ( array_key_exists( $lang, $_POST['qtrad_field'][ $key ] ) ) {
@@ -120,15 +148,24 @@ function qtrad_filter_insert_post( $data, $postarr ) {
 		} else {
 			// Ordinary programmatic updates and revision restores replace the supplied
 			// fields. Callers can request a partial language update explicitly.
-			$lang = isset( $postarr['qtrad_language'] ) ? $postarr['qtrad_language'] : qtrad_request_edit_lang();
-			$context = isset( $postarr['qtrad_language'] ) || ( $existing && (
+			if ( $target === '' ) {
+				if ( $existing && ! qtrad_has_lang_tags( $raw[ $column ] ) ) { $raw[ $column ] = $previous; }
+				continue;
+			}
+			$lang = $target !== null ? $target : qtrad_request_edit_lang();
+			$context = $target !== null || ( $existing && qtrad_setting( 'editor_mode', 'lsb' ) !== 'raw' && (
 				( isset( $_POST['post_ID'] ) && (int) $_POST['post_ID'] === (int) $existing->ID )
 				|| ( $id && $id === (int) $existing->ID )
 			) );
-			if ( $context && is_string( $lang ) && qtrad_is_enabled( $lang ) && qtrad_setting( 'editor_mode', 'lsb' ) !== 'raw' ) {
+			if ( $context && qtrad_is_enabled( $lang ) ) {
 				$raw[ $column ] = qtrad_merge_field( $raw[ $column ], $previous, $lang, $key === 'content' ? 'content' : 'text' );
 			}
 		}
+	}
+	if ( $form && ! $preview ) {
+		qtrad_keep_conflict_copy( $existing->ID, $copies );
+	} elseif ( $edits !== null && ! $preview ) {
+		$GLOBALS['qtrad_draft_conflicts'][ $existing->ID ] = array_map( 'array_keys', $copies );
 	}
 	if ( isset( $raw['post_title'] ) && qtrad_has_lang_tags( $raw['post_title'] ) ) {
 		$plain = qtrad_use_language( $raw['post_title'], qtrad_default_language(), false, true );
@@ -140,19 +177,29 @@ function qtrad_filter_insert_post( $data, $postarr ) {
 
 /** The REST controller handles authentication, capabilities and sanitization. */
 function qtrad_filter_rest_post( $prepared, $request ) {
-	if ( is_wp_error( $prepared ) || qtrad_setting( 'editor_mode', 'lsb' ) === 'raw' ) { return $prepared; }
-	$lang = $request->get_param( 'qtrad_language' );
-	if ( ! is_string( $lang ) || ! qtrad_is_enabled( $lang ) ) { $lang = $request->get_param( 'lang' ); }
-	if ( ! is_string( $lang ) || ! qtrad_is_enabled( $lang ) ) { $lang = qtrad_current_language(); }
-	$lang = strtolower( $lang );
+	if ( is_wp_error( $prepared ) ) { return $prepared; }
+	$lang = qtrad_rest_target( $request );
+	// Without a language, raw mode replaces the fields it is given.
+	if ( $lang === null && qtrad_setting( 'editor_mode', 'lsb' ) === 'raw' ) { return $prepared; }
+	if ( $lang === null ) { $lang = qtrad_current_language(); }
 	$id = (int) $request->get_param( 'id' );
 	$nonce = $request->get_param( 'qtrad_editor_nonce' );
-	if ( $id && is_string( $nonce ) && wp_verify_nonce( $nonce, 'qtrad_field_' . $id ) && current_user_can( 'edit_post', $id ) ) {
+	if ( $id && is_string( $nonce ) && wp_verify_nonce( $nonce, 'qtrad_field_' . $id ) && current_user_can( 'edit_post', $id ) && $lang !== '' ) {
 		update_user_meta( get_current_user_id(), 'qtrad_edit_language', $lang );
 	}
 	$previous = $request->get_param( 'id' ) ? get_post( (int) $request->get_param( 'id' ) ) : null;
+	$edits = qtrad_rest_edits( $request );
+	if ( $edits && $edits['mode'] === 'save' && $edits['conflicts'] ) { return qtrad_conflict_error( $edits ); }
+	// An autosave of a draft keeps both: the newer text in the post, the user's in the editor.
+	if ( $edits ) { $GLOBALS['qtrad_draft_conflicts'][ $id ] = $edits['conflicts']; }
 	foreach ( array( 'post_title', 'post_content', 'post_excerpt' ) as $column ) {
 		if ( isset( $prepared->$column ) && is_string( $prepared->$column ) ) {
+			if ( $edits && isset( $edits['values'][ $column ] ) ) { $prepared->$column = $edits['values'][ $column ]; continue; }
+			// Refused before it gets here, unless another plugin calls the controller itself.
+			if ( $lang === '' ) {
+				if ( $previous && ! qtrad_has_lang_tags( $prepared->$column ) ) { $prepared->$column = $previous->$column; }
+				continue;
+			}
 			$prepared->$column = qtrad_merge_field( $prepared->$column, $previous ? $previous->$column : '', $lang, $column === 'post_content' ? 'content' : 'text' );
 		}
 	}

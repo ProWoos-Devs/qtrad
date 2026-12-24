@@ -214,6 +214,7 @@ function qtrad_merge_field( $incoming, $existing, $lang, $kind = 'text' ) {
 		return $incoming;
 	}
 	$enabled = qtrad_enabled_languages();
+	$lang    = strtolower( (string) $lang );
 	if ( ! in_array( $lang, $enabled, true ) ) {
 		$lang = qtrad_default_language();
 	}

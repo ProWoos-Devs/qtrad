@@ -31,6 +31,8 @@ Serve the site on localhost port 8931 with a WordPress-aware router. Install Pla
 node tests/browser.cjs tests/results/wordpress-6.8.json /path/to/axe-core/axe.min.js > tests/results/browser-wordpress-6.8.json
 ```
 
+`node tests/editing.cjs` runs against the same fixture: translations saved by another client while the block, classic or media editor is open, conflicts, autosaves of drafts and new posts, text typed during a save, and HTML entities in the other languages.
+
 The browser test covers HTTP/REST routing, the block and classic editors, repeated saves, keyboard focus/status, RTL inside the block-editor iframe, clean save state, dropdown behavior, no-JavaScript fallback, forced colors, 320-pixel layouts, invalid settings/error focus, custom language creation and preservation of a disabled site title. Axe checks plugin controls using WCAG A/AA tags through WCAG 2.2. Incomplete axe results require manual review; zero automated violations is not a site-wide conformance claim.
 
 ## Conflict guard

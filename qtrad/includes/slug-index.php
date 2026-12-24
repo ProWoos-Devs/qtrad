@@ -84,12 +84,19 @@ function qtrad_slug_index_lookup( $type, $values, $lang ) {
  */
 function qtrad_slug_index_search( $type, $values, $lang, $ids = null ) {
 	global $wpdb;
-	$table  = 'post' === $type ? $wpdb->postmeta : $wpdb->termmeta;
-	$column = 'post' === $type ? 'post_id' : 'term_id';
-	$in     = implode( ',', array_fill( 0, count( $values ), '%s' ) );
-	$only   = $ids ? "{$column} IN (" . implode( ',', array_map( 'intval', $ids ) ) . ') AND' : '';
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Slugs are looked up by value across objects. $in holds one %s per value, $only integers.
-	return array_map( 'intval', $wpdb->get_col( $wpdb->prepare( "SELECT {$column} FROM {$table} WHERE {$only} meta_key IN (%s, %s) AND meta_value IN ($in) GROUP BY {$column} ORDER BY MIN(meta_id) LIMIT 50", array_merge( qtrad_slugs_meta_keys( $lang ), $values ) ) ) );
+	$in   = implode( ',', array_fill( 0, count( $values ), '%s' ) );
+	$all  = $ids ? 0 : 1;
+	$ids  = $ids ? $ids : array( 0 );
+	$only = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
+	$args = array_merge( array( $all ), $ids, qtrad_slugs_meta_keys( $lang ), $values );
+	// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Slugs are looked up by value across objects. $only holds one %d per ID and $in one %s per value; the first %d turns the ID condition off.
+	if ( 'post' === $type ) {
+		$found = $wpdb->get_col( $wpdb->prepare( "SELECT post_id FROM {$wpdb->postmeta} WHERE (%d = 1 OR post_id IN ($only)) AND meta_key IN (%s, %s) AND meta_value IN ($in) GROUP BY post_id ORDER BY MIN(meta_id) LIMIT 50", $args ) );
+	} else {
+		$found = $wpdb->get_col( $wpdb->prepare( "SELECT term_id FROM {$wpdb->termmeta} WHERE (%d = 1 OR term_id IN ($only)) AND meta_key IN (%s, %s) AND meta_value IN ($in) GROUP BY term_id ORDER BY MIN(meta_id) LIMIT 50", $args ) );
+	}
+	// phpcs:enable
+	return array_map( 'intval', $found );
 }
 
 function qtrad_slug_index_table_exists() {
@@ -223,14 +230,16 @@ function qtrad_slug_index_build( $seconds = 20 ) {
 	$like       = array( $wpdb->esc_like( 'qtranslate_slug_' ) . '%', $wpdb->esc_like( '_qts_slug_' ) . '%' );
 	$suppressed = $wpdb->suppress_errors( true );
 	do {
-		$table  = 'post' === $state['type'] ? $wpdb->postmeta : $wpdb->termmeta;
-		$column = 'post' === $state['type'] ? 'post_id' : 'term_id';
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Copies slugs in ranges of meta IDs into the plugin's own table; the names are WordPress's.
-		$first   = $wpdb->get_var( $wpdb->prepare( "SELECT meta_id FROM {$table} WHERE meta_id > %d ORDER BY meta_id LIMIT 1", $state['next'] ) );
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Copies slugs in ranges of meta IDs into the plugin's own table.
+		$first   = 'post' === $state['type']
+			? $wpdb->get_var( $wpdb->prepare( "SELECT meta_id FROM {$wpdb->postmeta} WHERE meta_id > %d ORDER BY meta_id LIMIT 1", $state['next'] ) )
+			: $wpdb->get_var( $wpdb->prepare( "SELECT meta_id FROM {$wpdb->termmeta} WHERE meta_id > %d ORDER BY meta_id LIMIT 1", $state['next'] ) );
 		$written = '' === $wpdb->last_error;
 		$last    = (int) $first + 19999;
 		if ( $written && $first ) {
-			$written = false !== $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$wpdb->prefix}qtrad_slugs (slug, language, object_type, object_id) SELECT LEFT(meta_value, 191), IF(LEFT(meta_key, 1) = '_', SUBSTRING(meta_key, 11), SUBSTRING(meta_key, 17)), %s, {$column} FROM {$table} FORCE INDEX (PRIMARY) WHERE meta_id BETWEEN %d AND %d AND (meta_key LIKE %s OR meta_key LIKE %s) AND meta_value <> ''", $state['type'], $first, $last, $like[0], $like[1] ) );
+			$written = false !== ( 'post' === $state['type']
+				? $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$wpdb->prefix}qtrad_slugs (slug, language, object_type, object_id) SELECT LEFT(meta_value, 191), IF(LEFT(meta_key, 1) = '_', SUBSTRING(meta_key, 11), SUBSTRING(meta_key, 17)), 'post', post_id FROM {$wpdb->postmeta} FORCE INDEX (PRIMARY) WHERE meta_id BETWEEN %d AND %d AND (meta_key LIKE %s OR meta_key LIKE %s) AND meta_value <> ''", $first, $last, $like[0], $like[1] ) )
+				: $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$wpdb->prefix}qtrad_slugs (slug, language, object_type, object_id) SELECT LEFT(meta_value, 191), IF(LEFT(meta_key, 1) = '_', SUBSTRING(meta_key, 11), SUBSTRING(meta_key, 17)), 'term', term_id FROM {$wpdb->termmeta} FORCE INDEX (PRIMARY) WHERE meta_id BETWEEN %d AND %d AND (meta_key LIKE %s OR meta_key LIKE %s) AND meta_value <> ''", $first, $last, $like[0], $like[1] ) ) );
 		}
 		// phpcs:enable
 		if ( ! $written ) {

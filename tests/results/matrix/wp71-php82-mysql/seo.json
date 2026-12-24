@@ -3,8 +3,8 @@
         "wordpress": "7.1.2",
         "php": "8.2.37"
     },
-    "passed": 112,
-    "total": 112,
+    "passed": 118,
+    "total": 118,
     "cases": [
         {
             "case": "Translated base and slug are used for a category",
@@ -497,6 +497,18 @@
             "actual": false
         },
         {
+            "case": "Internal sitemap data removed post/7",
+            "pass": true,
+            "expected": false,
+            "actual": false
+        },
+        {
+            "case": "Internal sitemap data removed post/7",
+            "pass": true,
+            "expected": false,
+            "actual": false
+        },
+        {
             "case": "Internal sitemap data removed post/8",
             "pass": true,
             "expected": false,
@@ -509,12 +521,6 @@
             "actual": false
         },
         {
-            "case": "Internal sitemap data removed post/9",
-            "pass": true,
-            "expected": false,
-            "actual": false
-        },
-        {
             "case": "Internal sitemap data removed post/10",
             "pass": true,
             "expected": false,
@@ -527,7 +533,19 @@
             "actual": false
         },
         {
-            "case": "Internal sitemap data removed post/10",
+            "case": "Internal sitemap data removed post/11",
+            "pass": true,
+            "expected": false,
+            "actual": false
+        },
+        {
+            "case": "Internal sitemap data removed post/11",
+            "pass": true,
+            "expected": false,
+            "actual": false
+        },
+        {
+            "case": "Internal sitemap data removed post/11",
             "pass": true,
             "expected": false,
             "actual": false
@@ -654,6 +672,24 @@
         },
         {
             "case": "Internal sitemap data removed qtrad_book/1",
+            "pass": true,
+            "expected": false,
+            "actual": false
+        },
+        {
+            "case": "Internal sitemap data removed qtrad_book/2",
+            "pass": true,
+            "expected": false,
+            "actual": false
+        },
+        {
+            "case": "Internal sitemap data removed qtrad_book/2",
+            "pass": true,
+            "expected": false,
+            "actual": false
+        },
+        {
+            "case": "Internal sitemap data removed qtrad_book/2",
             "pass": true,
             "expected": false,
             "actual": false
@@ -727,8 +763,8 @@
         {
             "case": "Paginated sitemap has no duplicates",
             "pass": true,
-            "expected": 46,
-            "actual": 46
+            "expected": 52,
+            "actual": 52
         },
         {
             "case": "XML expansion retains extensions",
@@ -739,57 +775,57 @@
     ],
     "fixtures": {
         "translated": {
-            "id": 5009,
+            "id": 5010,
             "slug": "qtrad-seo-translated",
             "url": "http://127.0.0.1:8931/qtrad-seo-translated/"
         },
         "missing": {
-            "id": 5010,
+            "id": 5011,
             "slug": "qtrad-seo-missing",
             "url": "http://127.0.0.1:8931/qtrad-seo-missing/"
         },
         "german": {
-            "id": 5011,
+            "id": 5012,
             "slug": "qtrad-seo-german",
             "url": "http://127.0.0.1:8931/qtrad-seo-german/"
         },
         "zero": {
-            "id": 5012,
+            "id": 5013,
             "slug": "qtrad-seo-zero",
             "url": "http://127.0.0.1:8931/qtrad-seo-zero/"
         },
         "empty": {
-            "id": 5013,
+            "id": 5014,
             "slug": "qtrad-seo-empty",
             "url": "http://127.0.0.1:8931/qtrad-seo-empty/"
         },
         "disabled": {
-            "id": 5014,
+            "id": 5015,
             "slug": "qtrad-seo-disabled",
             "url": "http://127.0.0.1:8931/qtrad-seo-disabled/"
         },
         "draft": {
-            "id": 5015,
+            "id": 5016,
             "slug": "qtrad-seo-draft",
-            "url": "http://127.0.0.1:8931/?p=5015"
+            "url": "http://127.0.0.1:8931/?p=5016"
         },
         "private": {
-            "id": 5016,
+            "id": 5017,
             "slug": "qtrad-seo-private",
             "url": "http://127.0.0.1:8931/qtrad-seo-private/"
         },
         "password": {
-            "id": 5017,
+            "id": 5018,
             "slug": "qtrad-seo-password",
             "url": "http://127.0.0.1:8931/qtrad-seo-password/"
         },
         "book": {
-            "id": 5018,
+            "id": 5019,
             "slug": "qtrad-seo-book",
             "url": "http://127.0.0.1:8931/qtrad_book/qtrad-seo-book/"
         },
         "slugged": {
-            "id": 5019,
+            "id": 5020,
             "slug": "qtrad-seo-slugged",
             "url": "http://127.0.0.1:8931/qtrad-seo-slugged/",
             "slugs": {
@@ -798,7 +834,7 @@
             }
         },
         "category": {
-            "id": 8,
+            "id": 9,
             "slug": "qtrad-seo-category",
             "slugs": {
                 "de": "qtrad-seo-kategorie"
@@ -808,11 +844,11 @@
             }
         },
         "english_tag": {
-            "id": 9,
+            "id": 10,
             "slug": "qtrad-seo-english-tag"
         },
         "translated_tag": {
-            "id": 10,
+            "id": 11,
             "slug": "qtrad-seo-translated-tag"
         }
     }

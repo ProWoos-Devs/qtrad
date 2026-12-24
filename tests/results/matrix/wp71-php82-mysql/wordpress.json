@@ -3,10 +3,10 @@
         "wordpress": "7.1.2",
         "php": "8.2.37"
     },
-    "browser_post_id": 5008,
+    "browser_post_id": 5009,
     "browser_post_slug": "qtrad-audit-browser",
-    "passed": 332,
-    "total": 332,
+    "passed": 395,
+    "total": 395,
     "cases": [
         {
             "case": "Canonical activation file is qtrad.php",
@@ -799,6 +799,604 @@
             }
         },
         {
+            "case": "partial update of de in lsb mode",
+            "pass": true,
+            "expected": [
+                "[:en]Hello[:de]Neu[:es]Hola[:]",
+                "[:en]Hello[:de]Text[:es]Hola[:]",
+                "[:en]Hello[:de]Kurz[:es]Hola[:]"
+            ],
+            "actual": [
+                "[:en]Hello[:de]Neu[:es]Hola[:]",
+                "[:en]Hello[:de]Text[:es]Hola[:]",
+                "[:en]Hello[:de]Kurz[:es]Hola[:]"
+            ]
+        },
+        {
+            "case": "partial update of DE in lsb mode",
+            "pass": true,
+            "expected": [
+                "[:en]Hello[:de]Neu[:es]Hola[:]",
+                "[:en]Hello[:de]Text[:es]Hola[:]",
+                "[:en]Hello[:de]Kurz[:es]Hola[:]"
+            ],
+            "actual": [
+                "[:en]Hello[:de]Neu[:es]Hola[:]",
+                "[:en]Hello[:de]Text[:es]Hola[:]",
+                "[:en]Hello[:de]Kurz[:es]Hola[:]"
+            ]
+        },
+        {
+            "case": "update of the language \"es\" in lsb mode changes no text",
+            "pass": true,
+            "expected": [
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                7,
+                [
+                    [
+                        "es",
+                        26
+                    ]
+                ]
+            ],
+            "actual": [
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                7,
+                [
+                    [
+                        "es",
+                        26
+                    ]
+                ]
+            ]
+        },
+        {
+            "case": "update of the language \"de_DE\" in lsb mode changes no text",
+            "pass": true,
+            "expected": [
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                7,
+                [
+                    [
+                        "de_DE",
+                        28
+                    ]
+                ]
+            ],
+            "actual": [
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                7,
+                [
+                    [
+                        "de_DE",
+                        28
+                    ]
+                ]
+            ]
+        },
+        {
+            "case": "update of the language \"\" in lsb mode changes no text",
+            "pass": true,
+            "expected": [
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                7,
+                [
+                    [
+                        "",
+                        30
+                    ]
+                ]
+            ],
+            "actual": [
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                7,
+                [
+                    [
+                        "",
+                        30
+                    ]
+                ]
+            ]
+        },
+        {
+            "case": "update of the language false in lsb mode changes no text",
+            "pass": true,
+            "expected": [
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                7,
+                [
+                    [
+                        false,
+                        32
+                    ]
+                ]
+            ],
+            "actual": [
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                7,
+                [
+                    [
+                        false,
+                        32
+                    ]
+                ]
+            ]
+        },
+        {
+            "case": "update of the language null in lsb mode changes no text",
+            "pass": true,
+            "expected": [
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                7,
+                [
+                    [
+                        null,
+                        34
+                    ]
+                ]
+            ],
+            "actual": [
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                7,
+                [
+                    [
+                        null,
+                        34
+                    ]
+                ]
+            ]
+        },
+        {
+            "case": "update of the language [\"de\"] in lsb mode changes no text",
+            "pass": true,
+            "expected": [
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                7,
+                [
+                    [
+                        [
+                            "de"
+                        ],
+                        36
+                    ]
+                ]
+            ],
+            "actual": [
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                7,
+                [
+                    [
+                        [
+                            "de"
+                        ],
+                        36
+                    ]
+                ]
+            ]
+        },
+        {
+            "case": "partial update of de in raw mode",
+            "pass": true,
+            "expected": [
+                "[:en]Hello[:de]Neu[:es]Hola[:]",
+                "[:en]Hello[:de]Text[:es]Hola[:]",
+                "[:en]Hello[:de]Kurz[:es]Hola[:]"
+            ],
+            "actual": [
+                "[:en]Hello[:de]Neu[:es]Hola[:]",
+                "[:en]Hello[:de]Text[:es]Hola[:]",
+                "[:en]Hello[:de]Kurz[:es]Hola[:]"
+            ]
+        },
+        {
+            "case": "partial update of DE in raw mode",
+            "pass": true,
+            "expected": [
+                "[:en]Hello[:de]Neu[:es]Hola[:]",
+                "[:en]Hello[:de]Text[:es]Hola[:]",
+                "[:en]Hello[:de]Kurz[:es]Hola[:]"
+            ],
+            "actual": [
+                "[:en]Hello[:de]Neu[:es]Hola[:]",
+                "[:en]Hello[:de]Text[:es]Hola[:]",
+                "[:en]Hello[:de]Kurz[:es]Hola[:]"
+            ]
+        },
+        {
+            "case": "update of the language \"es\" in raw mode changes no text",
+            "pass": true,
+            "expected": [
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                7,
+                [
+                    [
+                        "es",
+                        42
+                    ]
+                ]
+            ],
+            "actual": [
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                7,
+                [
+                    [
+                        "es",
+                        42
+                    ]
+                ]
+            ]
+        },
+        {
+            "case": "update of the language \"de_DE\" in raw mode changes no text",
+            "pass": true,
+            "expected": [
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                7,
+                [
+                    [
+                        "de_DE",
+                        44
+                    ]
+                ]
+            ],
+            "actual": [
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                7,
+                [
+                    [
+                        "de_DE",
+                        44
+                    ]
+                ]
+            ]
+        },
+        {
+            "case": "update of the language \"\" in raw mode changes no text",
+            "pass": true,
+            "expected": [
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                7,
+                [
+                    [
+                        "",
+                        46
+                    ]
+                ]
+            ],
+            "actual": [
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                7,
+                [
+                    [
+                        "",
+                        46
+                    ]
+                ]
+            ]
+        },
+        {
+            "case": "update of the language false in raw mode changes no text",
+            "pass": true,
+            "expected": [
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                7,
+                [
+                    [
+                        false,
+                        48
+                    ]
+                ]
+            ],
+            "actual": [
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                7,
+                [
+                    [
+                        false,
+                        48
+                    ]
+                ]
+            ]
+        },
+        {
+            "case": "update of the language null in raw mode changes no text",
+            "pass": true,
+            "expected": [
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                7,
+                [
+                    [
+                        null,
+                        50
+                    ]
+                ]
+            ],
+            "actual": [
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                7,
+                [
+                    [
+                        null,
+                        50
+                    ]
+                ]
+            ]
+        },
+        {
+            "case": "update of the language [\"de\"] in raw mode changes no text",
+            "pass": true,
+            "expected": [
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                7,
+                [
+                    [
+                        [
+                            "de"
+                        ],
+                        52
+                    ]
+                ]
+            ],
+            "actual": [
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                7,
+                [
+                    [
+                        [
+                            "de"
+                        ],
+                        52
+                    ]
+                ]
+            ]
+        },
+        {
+            "case": "complete marker strings do not depend on the language",
+            "pass": true,
+            "expected": "[:en]New[:de]Neu[:]",
+            "actual": "[:en]New[:de]Neu[:]"
+        },
+        {
+            "case": "translation helper saves one language",
+            "pass": true,
+            "expected": [
+                56,
+                "[:en]Hello[:de]C:\\Neu[:es]Hola[:]"
+            ],
+            "actual": [
+                56,
+                "[:en]Hello[:de]C:\\Neu[:es]Hola[:]"
+            ]
+        },
+        {
+            "case": "translation helper reports what it refuses",
+            "pass": true,
+            "expected": [
+                "qtrad_invalid_language",
+                "qtrad_invalid_text",
+                "qtrad_invalid_text",
+                "qtrad_invalid_post"
+            ],
+            "actual": [
+                "qtrad_invalid_language",
+                "qtrad_invalid_text",
+                "qtrad_invalid_text",
+                "qtrad_invalid_post"
+            ]
+        },
+        {
+            "case": "media take partial updates",
+            "pass": true,
+            "expected": [
+                "[:en]Hello[:de]Neu[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]"
+            ],
+            "actual": [
+                "[:en]Hello[:de]Neu[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]"
+            ]
+        },
+        {
+            "case": "classic save keeps a newer translation",
+            "pass": true,
+            "expected": "[:en]Welcome[:de]Aktuell[:es]Hola[:]",
+            "actual": "[:en]Welcome[:de]Aktuell[:es]Hola[:]"
+        },
+        {
+            "case": "nothing is left to report",
+            "pass": true,
+            "expected": false,
+            "actual": false
+        },
+        {
+            "case": "a field without changes stays as stored",
+            "pass": true,
+            "expected": "[:en]Hello[:de]Aktuell[:es]Hola[:]",
+            "actual": "[:en]Hello[:de]Aktuell[:es]Hola[:]"
+        },
+        {
+            "case": "a text both changed stays as stored, the others are saved",
+            "pass": true,
+            "expected": [
+                "[:en]Welcome[:de]Aktuell[:es]Hola[:]",
+                {
+                    "title": {
+                        "de": "Mein \"Text\""
+                    }
+                }
+            ],
+            "actual": [
+                "[:en]Welcome[:de]Aktuell[:es]Hola[:]",
+                {
+                    "title": {
+                        "de": "Mein \"Text\""
+                    }
+                }
+            ]
+        },
+        {
+            "case": "the unsaved text is shown",
+            "pass": true,
+            "expected": true,
+            "actual": true
+        },
+        {
+            "case": "the next save replaces it",
+            "pass": true,
+            "expected": [
+                "[:en]Welcome[:de]Mein Text[:es]Hola[:]",
+                false
+            ],
+            "actual": [
+                "[:en]Welcome[:de]Mein Text[:es]Hola[:]",
+                false
+            ]
+        },
+        {
+            "case": "both wrote the same text",
+            "pass": true,
+            "expected": "[:en]Welcome[:de]Mein Text[:es]Hola[:]",
+            "actual": "[:en]Welcome[:de]Mein Text[:es]Hola[:]"
+        },
+        {
+            "case": "an autosaved draft is what the editor sent last",
+            "pass": true,
+            "expected": "[:en]Welcome[:de]Weiter[:es]Hola[:]",
+            "actual": "[:en]Welcome[:de]Weiter[:es]Hola[:]"
+        },
+        {
+            "case": "a text changed back undoes its autosave",
+            "pass": true,
+            "expected": "[:en]Welcome[:de]Aktuell[:es]Hola[:]",
+            "actual": "[:en]Welcome[:de]Aktuell[:es]Hola[:]"
+        },
+        {
+            "case": "a text changed back is no conflict",
+            "pass": true,
+            "expected": [
+                "[:en]Welcome[:de]Aktuell[:es]Hola[:]",
+                false
+            ],
+            "actual": [
+                "[:en]Welcome[:de]Aktuell[:es]Hola[:]",
+                false
+            ]
+        },
+        {
+            "case": "two languages get the same text",
+            "pass": true,
+            "expected": "Same",
+            "actual": "Same"
+        },
+        {
+            "case": "one lost answer after another",
+            "pass": true,
+            "expected": "[:en]Third[:de]Hallo[:es]Hola[:]",
+            "actual": "[:en]Third[:de]Hallo[:es]Hola[:]"
+        },
+        {
+            "case": "a \"more\" tag of another language is no conflict",
+            "pass": true,
+            "expected": {
+                "value": "[:en]a[:de]d2[:]<!--more-->[:en]b[:]",
+                "conflicts": []
+            },
+            "actual": {
+                "value": "[:en]a[:de]d2[:]<!--more-->[:en]b[:]",
+                "conflicts": []
+            }
+        },
+        {
+            "case": "a form that shows an empty language is saved",
+            "pass": true,
+            "expected": "[:en]Changed[:]",
+            "actual": "[:en]Changed[:]"
+        },
+        {
+            "case": "a field the form does not have stays as stored",
+            "pass": true,
+            "expected": "Fish & Chips",
+            "actual": "Fish & Chips"
+        },
+        {
+            "case": "titles are sanitized",
+            "pass": true,
+            "expected": "[:en]Bold[:de]Hallo[:es]Hola[:]",
+            "actual": "[:en]Bold[:de]Hallo[:es]Hola[:]"
+        },
+        {
+            "case": "changes for another post are ignored",
+            "pass": true,
+            "expected": false,
+            "actual": false
+        },
+        {
+            "case": "changes without a valid nonce are ignored",
+            "pass": true,
+            "expected": false,
+            "actual": false
+        },
+        {
+            "case": "another plugin may change the post in the same request",
+            "pass": true,
+            "expected": "[:en]By plugin[:de]Vom Plugin[:]",
+            "actual": "[:en]By plugin[:de]Vom Plugin[:]"
+        },
+        {
+            "case": "restoring a revision replaces every language",
+            "pass": true,
+            "expected": "[:en]Hello[:de]Hallo[:es]Hola[:]",
+            "actual": "[:en]Hello[:de]Hallo[:es]Hola[:]"
+        },
+        {
             "case": "wrong form identity cannot overwrite target",
             "pass": true,
             "expected": "Full value",
@@ -934,20 +1532,20 @@
             "case": "indexed zero translation remains visible",
             "pass": true,
             "expected": [
-                25
+                87
             ],
             "actual": [
-                25
+                87
             ]
         },
         {
             "case": "legacy zero translation remains visible",
             "pass": true,
             "expected": [
-                25
+                87
             ],
             "actual": [
-                25
+                87
             ]
         },
         {
@@ -985,32 +1583,32 @@
             "pass": true,
             "expected": {
                 "en": [
-                    27,
-                    28,
-                    29,
-                    30,
-                    31
+                    89,
+                    90,
+                    91,
+                    92,
+                    93
                 ],
                 "de": [
-                    27,
-                    30,
-                    31,
-                    33
+                    89,
+                    92,
+                    93,
+                    95
                 ]
             },
             "actual": {
                 "en": [
-                    27,
-                    28,
-                    29,
-                    30,
-                    31
+                    89,
+                    90,
+                    91,
+                    92,
+                    93
                 ],
                 "de": [
-                    27,
-                    30,
-                    31,
-                    33
+                    89,
+                    92,
+                    93,
+                    95
                 ]
             }
         },
@@ -1047,26 +1645,26 @@
             "pass": true,
             "expected": {
                 "languages": "de,en",
-                "build": 208951782,
+                "build": 3016036453,
                 "pass": "done",
-                "next": 25,
-                "since": 1798070937,
-                "top": 34,
-                "started": 1798070937,
+                "next": 87,
+                "since": 1798076233,
+                "top": 96,
+                "started": 1798076233,
                 "ready": true,
-                "checked": 1798070937,
+                "checked": 1798076233,
                 "errors": 0
             },
             "actual": {
                 "languages": "de,en",
-                "build": 208951782,
+                "build": 3016036453,
                 "pass": "done",
-                "next": 25,
-                "since": 1798070937,
-                "top": 34,
-                "started": 1798070937,
+                "next": 87,
+                "since": 1798076233,
+                "top": 96,
+                "started": 1798076233,
                 "ready": true,
-                "checked": 1798070937,
+                "checked": 1798076233,
                 "errors": 0
             }
         },
@@ -1216,12 +1814,12 @@
             "case": "the Missing in filter lists what the index holds",
             "pass": true,
             "expected": [
-                29,
-                32
+                91,
+                94
             ],
             "actual": [
-                29,
-                32
+                91,
+                94
             ]
         },
         {
@@ -1252,12 +1850,12 @@
             "case": "the new language finds the same posts",
             "pass": true,
             "expected": [
-                31,
-                32
+                93,
+                94
             ],
             "actual": [
-                31,
-                32
+                93,
+                94
             ]
         },
         {
@@ -1301,6 +1899,260 @@
             "pass": true,
             "expected": true,
             "actual": true
+        },
+        {
+            "case": "REST accepts a language code in capitals",
+            "pass": true,
+            "expected": [
+                200,
+                "[:en]Hello[:de]Neu[:es]Hola[:]"
+            ],
+            "actual": [
+                200,
+                "[:en]Hello[:de]Neu[:es]Hola[:]"
+            ]
+        },
+        {
+            "case": "REST refuses the language \"es\"",
+            "pass": true,
+            "expected": [
+                400,
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "qtrad_invalid_language"
+            ],
+            "actual": [
+                400,
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "qtrad_invalid_language"
+            ]
+        },
+        {
+            "case": "REST refuses the language \"de_DE\"",
+            "pass": true,
+            "expected": [
+                400,
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "qtrad_invalid_language"
+            ],
+            "actual": [
+                400,
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "qtrad_invalid_language"
+            ]
+        },
+        {
+            "case": "REST refuses the language \"\"",
+            "pass": true,
+            "expected": [
+                400,
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "qtrad_invalid_language"
+            ],
+            "actual": [
+                400,
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "qtrad_invalid_language"
+            ]
+        },
+        {
+            "case": "REST refuses it for autosaves",
+            "pass": true,
+            "expected": [
+                400,
+                "[:en]Hello[:de]Hallo[:es]Hola[:]"
+            ],
+            "actual": [
+                400,
+                "[:en]Hello[:de]Hallo[:es]Hola[:]"
+            ]
+        },
+        {
+            "case": "REST refuses an unknown lang as well",
+            "pass": true,
+            "expected": [
+                400,
+                "[:en]Hello[:de]Hallo[:es]Hola[:]"
+            ],
+            "actual": [
+                400,
+                "[:en]Hello[:de]Hallo[:es]Hola[:]"
+            ]
+        },
+        {
+            "case": "REST changes one language of media texts",
+            "pass": true,
+            "expected": [
+                200,
+                "[:en]Hello[:de]Neu[:es]Hola[:]",
+                "[:en]Hello[:de]Neu[:es]Hola[:]",
+                "[:en]Hello[:de]Neu[:es]Hola[:]"
+            ],
+            "actual": [
+                200,
+                "[:en]Hello[:de]Neu[:es]Hola[:]",
+                "[:en]Hello[:de]Neu[:es]Hola[:]",
+                "[:en]Hello[:de]Neu[:es]Hola[:]"
+            ]
+        },
+        {
+            "case": "REST refuses media texts in an unknown language",
+            "pass": true,
+            "expected": [
+                400,
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]"
+            ],
+            "actual": [
+                400,
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]",
+                "[:en]Hello[:de]Hallo[:es]Hola[:]"
+            ]
+        },
+        {
+            "case": "REST refuses null as a language",
+            "pass": true,
+            "expected": [
+                400,
+                "[:en]Hello[:de]Hallo[:es]Hola[:]"
+            ],
+            "actual": [
+                400,
+                "[:en]Hello[:de]Hallo[:es]Hola[:]"
+            ]
+        },
+        {
+            "case": "REST accepts complete marker strings with any language",
+            "pass": true,
+            "expected": [
+                200,
+                "[:en]New[:de]Neu[:]"
+            ],
+            "actual": [
+                200,
+                "[:en]New[:de]Neu[:]"
+            ]
+        },
+        {
+            "case": "block editor save keeps a newer translation and reports it",
+            "pass": true,
+            "expected": [
+                200,
+                "[:en]Welcome[:de]Aktuell[:es]Hola[:]",
+                "[:en]Welcome[:de]Aktuell[:es]Hola[:]"
+            ],
+            "actual": [
+                200,
+                "[:en]Welcome[:de]Aktuell[:es]Hola[:]",
+                "[:en]Welcome[:de]Aktuell[:es]Hola[:]"
+            ]
+        },
+        {
+            "case": "block editor save over a newer text is refused",
+            "pass": true,
+            "expected": [
+                409,
+                "[:en]Hello[:de]Aktuell[:es]Hola[:]",
+                "qtrad_translation_conflict",
+                {
+                    "title": [
+                        "de"
+                    ]
+                },
+                "[:en]Hello[:de]Aktuell[:es]Hola[:]"
+            ],
+            "actual": [
+                409,
+                "[:en]Hello[:de]Aktuell[:es]Hola[:]",
+                "qtrad_translation_conflict",
+                {
+                    "title": [
+                        "de"
+                    ]
+                },
+                "[:en]Hello[:de]Aktuell[:es]Hola[:]"
+            ]
+        },
+        {
+            "case": "draft autosave keeps the newer text and says so",
+            "pass": true,
+            "expected": [
+                200,
+                "[:en]Welcome[:de]Aktuell[:es]Hola[:]",
+                {
+                    "title": [
+                        "de"
+                    ]
+                }
+            ],
+            "actual": [
+                200,
+                "[:en]Welcome[:de]Aktuell[:es]Hola[:]",
+                {
+                    "title": [
+                        "de"
+                    ]
+                }
+            ]
+        },
+        {
+            "case": "autosave of a published post holds the user's texts",
+            "pass": true,
+            "expected": [
+                200,
+                "[:en]Hello[:de]Aktuell[:es]Hola[:]",
+                "[:en]Welcome[:de]Meins[:es]Hola[:]",
+                false
+            ],
+            "actual": [
+                200,
+                "[:en]Hello[:de]Aktuell[:es]Hola[:]",
+                "[:en]Welcome[:de]Meins[:es]Hola[:]",
+                false
+            ]
+        },
+        {
+            "case": "a new post has nothing to conflict with",
+            "pass": true,
+            "expected": [
+                200,
+                {
+                    "en": "First",
+                    "de": ""
+                }
+            ],
+            "actual": [
+                200,
+                {
+                    "en": "First",
+                    "de": ""
+                }
+            ]
+        },
+        {
+            "case": "changes give nobody access",
+            "pass": true,
+            "expected": [
+                401,
+                "[:en]Hello[:de]Aktuell[:es]Hola[:]"
+            ],
+            "actual": [
+                401,
+                "[:en]Hello[:de]Aktuell[:es]Hola[:]"
+            ]
+        },
+        {
+            "case": "raw mode REST changes the language it names",
+            "pass": true,
+            "expected": [
+                200,
+                "[:en]Hello[:de]Neu[:es]Hola[:]"
+            ],
+            "actual": [
+                200,
+                "[:en]Hello[:de]Neu[:es]Hola[:]"
+            ]
         },
         {
             "case": "raw mode REST permits full plain replacement",
@@ -1553,32 +2405,32 @@
         {
             "case": "post link takes the slug of its language",
             "pass": true,
-            "expected": "http://127.0.0.1:8931/s6b2c629a1d88e-hallo/",
-            "actual": "http://127.0.0.1:8931/s6b2c629a1d88e-hallo/"
+            "expected": "http://127.0.0.1:8931/s6b2c7749d4b33-hallo/",
+            "actual": "http://127.0.0.1:8931/s6b2c7749d4b33-hallo/"
         },
         {
             "case": "qTranslate Slug meta is read",
             "pass": true,
-            "expected": "http://127.0.0.1:8931/s6b2c629a1d88e-hola/",
-            "actual": "http://127.0.0.1:8931/s6b2c629a1d88e-hola/"
+            "expected": "http://127.0.0.1:8931/s6b2c7749d4b33-hola/",
+            "actual": "http://127.0.0.1:8931/s6b2c7749d4b33-hola/"
         },
         {
             "case": "language without a translated slug keeps the stored one",
             "pass": true,
-            "expected": "http://127.0.0.1:8931/s6b2c629a1d88e-hello/",
-            "actual": "http://127.0.0.1:8931/s6b2c629a1d88e-hello/"
+            "expected": "http://127.0.0.1:8931/s6b2c7749d4b33-hello/",
+            "actual": "http://127.0.0.1:8931/s6b2c7749d4b33-hello/"
         },
         {
             "case": "links follow the current language",
             "pass": true,
-            "expected": "http://127.0.0.1:8931/s6b2c629a1d88e-hallo/",
-            "actual": "http://127.0.0.1:8931/s6b2c629a1d88e-hallo/"
+            "expected": "http://127.0.0.1:8931/s6b2c7749d4b33-hallo/",
+            "actual": "http://127.0.0.1:8931/s6b2c7749d4b33-hallo/"
         },
         {
             "case": "language-neutral links keep the stored slug",
             "pass": true,
-            "expected": "http://127.0.0.1:8931/s6b2c629a1d88e-hello/",
-            "actual": "http://127.0.0.1:8931/s6b2c629a1d88e-hello/"
+            "expected": "http://127.0.0.1:8931/s6b2c7749d4b33-hello/",
+            "actual": "http://127.0.0.1:8931/s6b2c7749d4b33-hello/"
         },
         {
             "case": "SEO URL of another language uses its slug",
@@ -1589,26 +2441,26 @@
         {
             "case": "child page link uses the translated slug of its parent",
             "pass": true,
-            "expected": "http://127.0.0.1:8931/s6b2c629a1d88e-eltern/s6b2c629a1d88e-child/",
-            "actual": "http://127.0.0.1:8931/s6b2c629a1d88e-eltern/s6b2c629a1d88e-child/"
+            "expected": "http://127.0.0.1:8931/s6b2c7749d4b33-eltern/s6b2c7749d4b33-child/",
+            "actual": "http://127.0.0.1:8931/s6b2c7749d4b33-eltern/s6b2c7749d4b33-child/"
         },
         {
             "case": "page link translates every level",
             "pass": true,
-            "expected": "http://127.0.0.1:8931/s6b2c629a1d88e-eltern/s6b2c629a1d88e-kind/",
-            "actual": "http://127.0.0.1:8931/s6b2c629a1d88e-eltern/s6b2c629a1d88e-kind/"
+            "expected": "http://127.0.0.1:8931/s6b2c7749d4b33-eltern/s6b2c7749d4b33-kind/",
+            "actual": "http://127.0.0.1:8931/s6b2c7749d4b33-eltern/s6b2c7749d4b33-kind/"
         },
         {
             "case": "category link uses the translated slug of its parent",
             "pass": true,
-            "expected": "http://127.0.0.1:8931/category/s6b2c629a1d88e-kategorie/s6b2c629a1d88e-sub/",
-            "actual": "http://127.0.0.1:8931/category/s6b2c629a1d88e-kategorie/s6b2c629a1d88e-sub/"
+            "expected": "http://127.0.0.1:8931/category/s6b2c7749d4b33-kategorie/s6b2c7749d4b33-sub/",
+            "actual": "http://127.0.0.1:8931/category/s6b2c7749d4b33-kategorie/s6b2c7749d4b33-sub/"
         },
         {
             "case": "category link without a translation is unchanged",
             "pass": true,
-            "expected": "http://127.0.0.1:8931/category/s6b2c629a1d88e-cat/s6b2c629a1d88e-sub/",
-            "actual": "http://127.0.0.1:8931/category/s6b2c629a1d88e-cat/s6b2c629a1d88e-sub/"
+            "expected": "http://127.0.0.1:8931/category/s6b2c7749d4b33-cat/s6b2c7749d4b33-sub/",
+            "actual": "http://127.0.0.1:8931/category/s6b2c7749d4b33-cat/s6b2c7749d4b33-sub/"
         },
         {
             "case": "path swap leaves host and query alone",
@@ -1619,122 +2471,122 @@
         {
             "case": "translated post address maps to the stored one",
             "pass": true,
-            "expected": "/s6b2c629a1d88e-hello/",
-            "actual": "/s6b2c629a1d88e-hello/"
+            "expected": "/s6b2c7749d4b33-hello/",
+            "actual": "/s6b2c7749d4b33-hello/"
         },
         {
             "case": "page number and query string survive the mapping",
             "pass": true,
-            "expected": "/s6b2c629a1d88e-hello/2/?x=1",
-            "actual": "/s6b2c629a1d88e-hello/2/?x=1"
+            "expected": "/s6b2c7749d4b33-hello/2/?x=1",
+            "actual": "/s6b2c7749d4b33-hello/2/?x=1"
         },
         {
             "case": "slug of another language is not mapped",
             "pass": true,
-            "expected": "/s6b2c629a1d88e-hallo/",
-            "actual": "/s6b2c629a1d88e-hallo/"
+            "expected": "/s6b2c7749d4b33-hallo/",
+            "actual": "/s6b2c7749d4b33-hallo/"
         },
         {
             "case": "stored address is left alone",
             "pass": true,
-            "expected": "/s6b2c629a1d88e-hello/",
-            "actual": "/s6b2c629a1d88e-hello/"
+            "expected": "/s6b2c7749d4b33-hello/",
+            "actual": "/s6b2c7749d4b33-hello/"
         },
         {
             "case": "translated page path maps to the stored path",
             "pass": true,
-            "expected": "/s6b2c629a1d88e-parent/s6b2c629a1d88e-child/",
-            "actual": "/s6b2c629a1d88e-parent/s6b2c629a1d88e-child/"
+            "expected": "/s6b2c7749d4b33-parent/s6b2c7749d4b33-child/",
+            "actual": "/s6b2c7749d4b33-parent/s6b2c7749d4b33-child/"
         },
         {
             "case": "translated parent with a stored child maps",
             "pass": true,
-            "expected": "/s6b2c629a1d88e-parent/s6b2c629a1d88e-child/",
-            "actual": "/s6b2c629a1d88e-parent/s6b2c629a1d88e-child/"
+            "expected": "/s6b2c7749d4b33-parent/s6b2c7749d4b33-child/",
+            "actual": "/s6b2c7749d4b33-parent/s6b2c7749d4b33-child/"
         },
         {
             "case": "translated category feed maps to the stored path",
             "pass": true,
-            "expected": "/category/s6b2c629a1d88e-cat/s6b2c629a1d88e-sub/feed/",
-            "actual": "/category/s6b2c629a1d88e-cat/s6b2c629a1d88e-sub/feed/"
+            "expected": "/category/s6b2c7749d4b33-cat/s6b2c7749d4b33-sub/feed/",
+            "actual": "/category/s6b2c7749d4b33-cat/s6b2c7749d4b33-sub/feed/"
         },
         {
             "case": "PATH_INFO and PHP_SELF follow the mapped path",
             "pass": true,
             "expected": [
-                "/s6b2c629a1d88e-hello/",
-                "/index.php/s6b2c629a1d88e-hello/"
+                "/s6b2c7749d4b33-hello/",
+                "/index.php/s6b2c7749d4b33-hello/"
             ],
             "actual": [
-                "/s6b2c629a1d88e-hello/",
-                "/index.php/s6b2c629a1d88e-hello/"
+                "/s6b2c7749d4b33-hello/",
+                "/index.php/s6b2c7749d4b33-hello/"
             ]
         },
         {
             "case": "category in the post address is translated",
             "pass": true,
-            "expected": "http://127.0.0.1:8931/s6b2c629a1d88e-kategorie/s6b2c629a1d88e-sub/s6b2c629a1d88e-hallo/",
-            "actual": "http://127.0.0.1:8931/s6b2c629a1d88e-kategorie/s6b2c629a1d88e-sub/s6b2c629a1d88e-hallo/"
+            "expected": "http://127.0.0.1:8931/s6b2c7749d4b33-kategorie/s6b2c7749d4b33-sub/s6b2c7749d4b33-hallo/",
+            "actual": "http://127.0.0.1:8931/s6b2c7749d4b33-kategorie/s6b2c7749d4b33-sub/s6b2c7749d4b33-hallo/"
         },
         {
             "case": "post under a translated category maps to the stored address",
             "pass": true,
-            "expected": "/s6b2c629a1d88e-cat/s6b2c629a1d88e-sub/s6b2c629a1d88e-plain/",
-            "actual": "/s6b2c629a1d88e-cat/s6b2c629a1d88e-sub/s6b2c629a1d88e-plain/"
+            "expected": "/s6b2c7749d4b33-cat/s6b2c7749d4b33-sub/s6b2c7749d4b33-plain/",
+            "actual": "/s6b2c7749d4b33-cat/s6b2c7749d4b33-sub/s6b2c7749d4b33-plain/"
         },
         {
             "case": "post slug stays stored where a request could not be mapped back",
             "pass": true,
-            "expected": "http://127.0.0.1:8931/s6b2c629a1d88e-hello-40/",
-            "actual": "http://127.0.0.1:8931/s6b2c629a1d88e-hello-40/"
+            "expected": "http://127.0.0.1:8931/s6b2c7749d4b33-hello-120/",
+            "actual": "http://127.0.0.1:8931/s6b2c7749d4b33-hello-120/"
         },
         {
             "case": "post name with an extension is translated",
             "pass": true,
-            "expected": "http://127.0.0.1:8931/s6b2c629a1d88e-hallo.html",
-            "actual": "http://127.0.0.1:8931/s6b2c629a1d88e-hallo.html"
+            "expected": "http://127.0.0.1:8931/s6b2c7749d4b33-hallo.html",
+            "actual": "http://127.0.0.1:8931/s6b2c7749d4b33-hallo.html"
         },
         {
             "case": "post name with an extension maps to the stored address",
             "pass": true,
-            "expected": "/s6b2c629a1d88e-hello.html",
-            "actual": "/s6b2c629a1d88e-hello.html"
+            "expected": "/s6b2c7749d4b33-hello.html",
+            "actual": "/s6b2c7749d4b33-hello.html"
         },
         {
             "case": "new translated slug is stored in the qTranslate-XT key",
             "pass": true,
             "expected": [
-                "s6b2c629a1d88e-neu",
-                "s6b2c629a1d88e-neu"
+                "s6b2c7749d4b33-neu",
+                "s6b2c7749d4b33-neu"
             ],
             "actual": [
-                "s6b2c629a1d88e-neu",
-                "s6b2c629a1d88e-neu"
+                "s6b2c7749d4b33-neu",
+                "s6b2c7749d4b33-neu"
             ]
         },
         {
             "case": "slug taken by a translation in that language gets a suffix",
             "pass": true,
-            "expected": "s6b2c629a1d88e-hallo-2",
-            "actual": "s6b2c629a1d88e-hallo-2"
+            "expected": "s6b2c7749d4b33-hallo-2",
+            "actual": "s6b2c7749d4b33-hallo-2"
         },
         {
             "case": "slug taken by a stored slug gets a suffix",
             "pass": true,
-            "expected": "s6b2c629a1d88e-plain-2",
-            "actual": "s6b2c629a1d88e-plain-2"
+            "expected": "s6b2c7749d4b33-plain-2",
+            "actual": "s6b2c7749d4b33-plain-2"
         },
         {
             "case": "same slug is free in another language",
             "pass": true,
-            "expected": "s6b2c629a1d88e-hallo",
-            "actual": "s6b2c629a1d88e-hallo"
+            "expected": "s6b2c7749d4b33-hallo",
+            "actual": "s6b2c7749d4b33-hallo"
         },
         {
             "case": "unchanged slug keeps its value",
             "pass": true,
-            "expected": "s6b2c629a1d88e-plain-2",
-            "actual": "s6b2c629a1d88e-plain-2"
+            "expected": "s6b2c7749d4b33-plain-2",
+            "actual": "s6b2c7749d4b33-plain-2"
         },
         {
             "case": "feed names are not usable as slugs",
@@ -1759,50 +2611,50 @@
             "pass": true,
             "expected": [
                 "",
-                "s6b2c629a1d88e-hola",
-                "http://127.0.0.1:8931/s6b2c629a1d88e-hello/"
+                "s6b2c7749d4b33-hola",
+                "http://127.0.0.1:8931/s6b2c7749d4b33-hello/"
             ],
             "actual": [
                 "",
-                "s6b2c629a1d88e-hola",
-                "http://127.0.0.1:8931/s6b2c629a1d88e-hello/"
+                "s6b2c7749d4b33-hola",
+                "http://127.0.0.1:8931/s6b2c7749d4b33-hello/"
             ]
         },
         {
             "case": "page slug is unique among pages with the same parent",
             "pass": true,
-            "expected": "s6b2c629a1d88e-kind-2",
-            "actual": "s6b2c629a1d88e-kind-2"
+            "expected": "s6b2c7749d4b33-kind-2",
+            "actual": "s6b2c7749d4b33-kind-2"
         },
         {
             "case": "page slug may repeat under another parent",
             "pass": true,
-            "expected": "s6b2c629a1d88e-kind",
-            "actual": "s6b2c629a1d88e-kind"
+            "expected": "s6b2c7749d4b33-kind",
+            "actual": "s6b2c7749d4b33-kind"
         },
         {
             "case": "term slug is unique within its taxonomy",
             "pass": true,
-            "expected": "s6b2c629a1d88e-kategorie-2",
-            "actual": "s6b2c629a1d88e-kategorie-2"
+            "expected": "s6b2c7749d4b33-kategorie-2",
+            "actual": "s6b2c7749d4b33-kategorie-2"
         },
         {
             "case": "meta box saves a sanitized slug",
             "pass": true,
-            "expected": "s6b2c629a1d88e-uber-uns",
-            "actual": "s6b2c629a1d88e-uber-uns"
+            "expected": "s6b2c7749d4b33-uber-uns",
+            "actual": "s6b2c7749d4b33-uber-uns"
         },
         {
             "case": "meta box ignores a wrong nonce or another post",
             "pass": true,
-            "expected": "s6b2c629a1d88e-uber-uns",
-            "actual": "s6b2c629a1d88e-uber-uns"
+            "expected": "s6b2c7749d4b33-uber-uns",
+            "actual": "s6b2c7749d4b33-uber-uns"
         },
         {
             "case": "term form saves a sanitized slug",
             "pass": true,
-            "expected": "s6b2c629a1d88e-unter",
-            "actual": "s6b2c629a1d88e-unter"
+            "expected": "s6b2c7749d4b33-unter",
+            "actual": "s6b2c7749d4b33-unter"
         },
         {
             "case": "bases are saved sanitized, next to settings qTrad does not own",
@@ -1829,50 +2681,50 @@
         {
             "case": "category link uses the translated base",
             "pass": true,
-            "expected": "http://127.0.0.1:8931/rubrik/thema/s6b2c629a1d88e-kategorie/s6b2c629a1d88e-sub/",
-            "actual": "http://127.0.0.1:8931/rubrik/thema/s6b2c629a1d88e-kategorie/s6b2c629a1d88e-sub/"
+            "expected": "http://127.0.0.1:8931/rubrik/thema/s6b2c7749d4b33-kategorie/s6b2c7749d4b33-sub/",
+            "actual": "http://127.0.0.1:8931/rubrik/thema/s6b2c7749d4b33-kategorie/s6b2c7749d4b33-sub/"
         },
         {
             "case": "language without a translated base keeps the stored one",
             "pass": true,
-            "expected": "http://127.0.0.1:8931/category/s6b2c629a1d88e-cat/s6b2c629a1d88e-sub/",
-            "actual": "http://127.0.0.1:8931/category/s6b2c629a1d88e-cat/s6b2c629a1d88e-sub/"
+            "expected": "http://127.0.0.1:8931/category/s6b2c7749d4b33-cat/s6b2c7749d4b33-sub/",
+            "actual": "http://127.0.0.1:8931/category/s6b2c7749d4b33-cat/s6b2c7749d4b33-sub/"
         },
         {
             "case": "address under a translated base maps to the stored one",
             "pass": true,
-            "expected": "/category/s6b2c629a1d88e-cat/s6b2c629a1d88e-sub/",
-            "actual": "/category/s6b2c629a1d88e-cat/s6b2c629a1d88e-sub/"
+            "expected": "/category/s6b2c7749d4b33-cat/s6b2c7749d4b33-sub/",
+            "actual": "/category/s6b2c7749d4b33-cat/s6b2c7749d4b33-sub/"
         },
         {
             "case": "address from before the base was translated still maps",
             "pass": true,
-            "expected": "/category/s6b2c629a1d88e-cat/s6b2c629a1d88e-sub/page/2/",
-            "actual": "/category/s6b2c629a1d88e-cat/s6b2c629a1d88e-sub/page/2/"
+            "expected": "/category/s6b2c7749d4b33-cat/s6b2c7749d4b33-sub/page/2/",
+            "actual": "/category/s6b2c7749d4b33-cat/s6b2c7749d4b33-sub/page/2/"
         },
         {
             "case": "term without a translated slug maps under a translated base",
             "pass": true,
-            "expected": "/category/s6b2c629a1d88e-plaincat/",
-            "actual": "/category/s6b2c629a1d88e-plaincat/"
+            "expected": "/category/s6b2c7749d4b33-plaincat/",
+            "actual": "/category/s6b2c7749d4b33-plaincat/"
         },
         {
             "case": "custom post type link uses the translated base",
             "pass": true,
-            "expected": "http://127.0.0.1:8931/bucher/s6b2c629a1d88e-book/",
-            "actual": "http://127.0.0.1:8931/bucher/s6b2c629a1d88e-book/"
+            "expected": "http://127.0.0.1:8931/bucher/s6b2c7749d4b33-book/",
+            "actual": "http://127.0.0.1:8931/bucher/s6b2c7749d4b33-book/"
         },
         {
             "case": "custom post type address under a translated base maps to the stored one",
             "pass": true,
-            "expected": "/slugbooks/s6b2c629a1d88e-book/",
-            "actual": "/slugbooks/s6b2c629a1d88e-book/"
+            "expected": "/slugbooks/s6b2c7749d4b33-book/",
+            "actual": "/slugbooks/s6b2c7749d4b33-book/"
         },
         {
             "case": "custom post type address with translated base and slug maps",
             "pass": true,
-            "expected": "/slugbooks/s6b2c629a1d88e-book/",
-            "actual": "/slugbooks/s6b2c629a1d88e-book/"
+            "expected": "/slugbooks/s6b2c7749d4b33-book/",
+            "actual": "/slugbooks/s6b2c7749d4b33-book/"
         },
         {
             "case": "the index gives the same answers as searching post meta",
@@ -1890,40 +2742,40 @@
             "case": "new slugs are recorded",
             "pass": true,
             "expected": [
-                "de:s6b2c629a1d88e-eins",
-                "es:s6b2c629a1d88e-uno"
+                "de:s6b2c7749d4b33-eins",
+                "es:s6b2c7749d4b33-uno"
             ],
             "actual": [
-                "de:s6b2c629a1d88e-eins",
-                "es:s6b2c629a1d88e-uno"
+                "de:s6b2c7749d4b33-eins",
+                "es:s6b2c7749d4b33-uno"
             ]
         },
         {
             "case": "changed and removed slugs are recorded",
             "pass": true,
             "expected": [
-                "de:s6b2c629a1d88e-zwei"
+                "de:s6b2c7749d4b33-zwei"
             ],
             "actual": [
-                "de:s6b2c629a1d88e-zwei"
+                "de:s6b2c7749d4b33-zwei"
             ]
         },
         {
             "case": "a row left behind does not open the post",
             "pass": true,
-            "expected": "/s6b2c629a1d88e-stale/",
-            "actual": "/s6b2c629a1d88e-stale/"
+            "expected": "/s6b2c7749d4b33-stale/",
+            "actual": "/s6b2c7749d4b33-stale/"
         },
         {
             "case": "a long encoded slug maps",
             "pass": true,
             "expected": [
                 true,
-                "/s6b2c629a1d88e-indexed/"
+                "/s6b2c7749d4b33-indexed/"
             ],
             "actual": [
                 true,
-                "/s6b2c629a1d88e-indexed/"
+                "/s6b2c7749d4b33-indexed/"
             ]
         },
         {
@@ -1931,11 +2783,11 @@
             "pass": true,
             "expected": [
                 "/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaac/",
-                "/s6b2c629a1d88e-indexed/"
+                "/s6b2c7749d4b33-indexed/"
             ],
             "actual": [
                 "/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaac/",
-                "/s6b2c629a1d88e-indexed/"
+                "/s6b2c7749d4b33-indexed/"
             ]
         },
         {
@@ -1948,11 +2800,11 @@
             "case": "when the index cannot be read post meta is searched",
             "pass": true,
             "expected": [
-                "/s6b2c629a1d88e-hello/",
+                "/s6b2c7749d4b33-hello/",
                 true
             ],
             "actual": [
-                "/s6b2c629a1d88e-hello/",
+                "/s6b2c7749d4b33-hello/",
                 true
             ]
         },
@@ -1960,11 +2812,11 @@
             "case": "an address two objects share keeps its owner",
             "pass": true,
             "expected": [
-                "/s6b2c629a1d88e-shared-post/",
+                "/s6b2c7749d4b33-shared-post/",
                 []
             ],
             "actual": [
-                "/s6b2c629a1d88e-shared-post/",
+                "/s6b2c7749d4b33-shared-post/",
                 []
             ]
         },
@@ -1973,11 +2825,11 @@
             "pass": true,
             "expected": [
                 true,
-                "/s6b2c629a1d88e-late/"
+                "/s6b2c7749d4b33-late/"
             ],
             "actual": [
                 true,
-                "/s6b2c629a1d88e-late/"
+                "/s6b2c7749d4b33-late/"
             ]
         },
         {
@@ -1986,13 +2838,13 @@
             "expected": [
                 [],
                 [
-                    "de:s6b2c629a1d88e-import"
+                    "de:s6b2c7749d4b33-import"
                 ]
             ],
             "actual": [
                 [],
                 [
-                    "de:s6b2c629a1d88e-import"
+                    "de:s6b2c7749d4b33-import"
                 ]
             ]
         },
@@ -2015,8 +2867,8 @@
         {
             "case": "a slug written to the database is not in the index",
             "pass": true,
-            "expected": "/s6b2c629a1d88e-direkt/",
-            "actual": "/s6b2c629a1d88e-direkt/"
+            "expected": "/s6b2c7749d4b33-direkt/",
+            "actual": "/s6b2c7749d4b33-direkt/"
         },
         {
             "case": "a page that is found needs no repair",
@@ -2040,23 +2892,23 @@
             "case": "a 404 adds the slug and asks again",
             "pass": true,
             "expected": [
-                "http://127.0.0.1:8931/de/s6b2c629a1d88e-direkt/",
+                "http://127.0.0.1:8931/de/s6b2c7749d4b33-direkt/",
                 [
-                    "de:s6b2c629a1d88e-direkt"
+                    "de:s6b2c7749d4b33-direkt"
                 ]
             ],
             "actual": [
-                "http://127.0.0.1:8931/de/s6b2c629a1d88e-direkt/",
+                "http://127.0.0.1:8931/de/s6b2c7749d4b33-direkt/",
                 [
-                    "de:s6b2c629a1d88e-direkt"
+                    "de:s6b2c7749d4b33-direkt"
                 ]
             ]
         },
         {
             "case": "and the slug maps from then on",
             "pass": true,
-            "expected": "/s6b2c629a1d88e-indexed/",
-            "actual": "/s6b2c629a1d88e-indexed/"
+            "expected": "/s6b2c7749d4b33-indexed/",
+            "actual": "/s6b2c7749d4b33-indexed/"
         },
         {
             "case": "a repaired address is not redirected again",
@@ -2079,8 +2931,8 @@
         {
             "case": "and maps in full",
             "pass": true,
-            "expected": "/s6b2c629a1d88e-parent/s6b2c629a1d88e-child/",
-            "actual": "/s6b2c629a1d88e-parent/s6b2c629a1d88e-child/"
+            "expected": "/s6b2c7749d4b33-parent/s6b2c7749d4b33-child/",
+            "actual": "/s6b2c7749d4b33-parent/s6b2c7749d4b33-child/"
         },
         {
             "case": "a deleted post leaves the index",
@@ -2121,8 +2973,8 @@
         {
             "case": "until then post meta is searched",
             "pass": true,
-            "expected": "/s6b2c629a1d88e-hello/",
-            "actual": "/s6b2c629a1d88e-hello/"
+            "expected": "/s6b2c7749d4b33-hello/",
+            "actual": "/s6b2c7749d4b33-hello/"
         },
         {
             "case": "admin pages build the slug index where WP-Cron does not run",
@@ -2141,55 +2993,55 @@
             "pass": true,
             "expected": [
                 [
-                    "s6b2c629a1d88e-hallo",
+                    "s6b2c7749d4b33-hallo",
                     "de",
                     "post",
-                    "40"
+                    "120"
                 ],
                 [
-                    "s6b2c629a1d88e-hola",
+                    "s6b2c7749d4b33-hola",
                     "es",
                     "post",
-                    "40"
+                    "120"
                 ],
                 [
-                    "s6b2c629a1d88e-eltern",
+                    "s6b2c7749d4b33-eltern",
                     "de",
                     "post",
-                    "42"
+                    "122"
                 ],
                 [
-                    "s6b2c629a1d88e-kind",
+                    "s6b2c7749d4b33-kind",
                     "de",
                     "post",
-                    "43"
+                    "123"
                 ],
                 [
-                    "s6b2c629a1d88e-uber-uns",
+                    "s6b2c7749d4b33-uber-uns",
                     "de",
                     "post",
-                    "44"
+                    "124"
                 ],
                 [
-                    "s6b2c629a1d88e-kind-2",
+                    "s6b2c7749d4b33-kind-2",
                     "de",
                     "post",
-                    "45"
+                    "125"
                 ],
                 [
-                    "s6b2c629a1d88e-kind",
+                    "s6b2c7749d4b33-kind",
                     "de",
                     "post",
-                    "46"
+                    "126"
                 ],
                 [
-                    "s6b2c629a1d88e-buch",
+                    "s6b2c7749d4b33-buch",
                     "de",
                     "post",
-                    "47"
+                    "127"
                 ],
                 [
-                    "s6b2c629a1d88e-kategorie",
+                    "s6b2c7749d4b33-kategorie",
                     "de",
                     "term",
                     "5"
@@ -2197,55 +3049,55 @@
             ],
             "actual": [
                 [
-                    "s6b2c629a1d88e-hallo",
+                    "s6b2c7749d4b33-hallo",
                     "de",
                     "post",
-                    "40"
+                    "120"
                 ],
                 [
-                    "s6b2c629a1d88e-hola",
+                    "s6b2c7749d4b33-hola",
                     "es",
                     "post",
-                    "40"
+                    "120"
                 ],
                 [
-                    "s6b2c629a1d88e-eltern",
+                    "s6b2c7749d4b33-eltern",
                     "de",
                     "post",
-                    "42"
+                    "122"
                 ],
                 [
-                    "s6b2c629a1d88e-kind",
+                    "s6b2c7749d4b33-kind",
                     "de",
                     "post",
-                    "43"
+                    "123"
                 ],
                 [
-                    "s6b2c629a1d88e-uber-uns",
+                    "s6b2c7749d4b33-uber-uns",
                     "de",
                     "post",
-                    "44"
+                    "124"
                 ],
                 [
-                    "s6b2c629a1d88e-kind-2",
+                    "s6b2c7749d4b33-kind-2",
                     "de",
                     "post",
-                    "45"
+                    "125"
                 ],
                 [
-                    "s6b2c629a1d88e-kind",
+                    "s6b2c7749d4b33-kind",
                     "de",
                     "post",
-                    "46"
+                    "126"
                 ],
                 [
-                    "s6b2c629a1d88e-buch",
+                    "s6b2c7749d4b33-buch",
                     "de",
                     "post",
-                    "47"
+                    "127"
                 ],
                 [
-                    "s6b2c629a1d88e-kategorie",
+                    "s6b2c7749d4b33-kategorie",
                     "de",
                     "term",
                     "5"
@@ -2256,11 +3108,11 @@
             "case": "without its table post meta is searched",
             "pass": true,
             "expected": [
-                "/s6b2c629a1d88e-hello/",
+                "/s6b2c7749d4b33-hello/",
                 false
             ],
             "actual": [
-                "/s6b2c629a1d88e-hello/",
+                "/s6b2c7749d4b33-hello/",
                 false
             ]
         },
@@ -2275,6 +3127,128 @@
             "pass": true,
             "expected": false,
             "actual": false
+        },
+        {
+            "case": "the first imported post slug (qtranslate_slug_) works after qtrad_refresh_slugs",
+            "pass": true,
+            "expected": [
+                [
+                    false,
+                    "/s6b2c7749d4b33-erste/"
+                ],
+                true,
+                "/s6b2c7749d4b33-first/",
+                true,
+                "/s6b2c7749d4b33-first/"
+            ],
+            "actual": [
+                [
+                    false,
+                    "/s6b2c7749d4b33-erste/"
+                ],
+                true,
+                "/s6b2c7749d4b33-first/",
+                true,
+                "/s6b2c7749d4b33-first/"
+            ]
+        },
+        {
+            "case": "the first imported term slug (qtranslate_slug_) works after qtrad_refresh_slugs",
+            "pass": true,
+            "expected": [
+                [
+                    false,
+                    "/category/s6b2c7749d4b33-erste/"
+                ],
+                true,
+                "/category/s6b2c7749d4b33-term/",
+                true,
+                "/category/s6b2c7749d4b33-term/"
+            ],
+            "actual": [
+                [
+                    false,
+                    "/category/s6b2c7749d4b33-erste/"
+                ],
+                true,
+                "/category/s6b2c7749d4b33-term/",
+                true,
+                "/category/s6b2c7749d4b33-term/"
+            ]
+        },
+        {
+            "case": "the first imported post slug (_qts_slug_) works after qtrad_refresh_slugs",
+            "pass": true,
+            "expected": [
+                [
+                    false,
+                    "/s6b2c7749d4b33-erste/"
+                ],
+                true,
+                "/s6b2c7749d4b33-first/",
+                true,
+                "/s6b2c7749d4b33-first/"
+            ],
+            "actual": [
+                [
+                    false,
+                    "/s6b2c7749d4b33-erste/"
+                ],
+                true,
+                "/s6b2c7749d4b33-first/",
+                true,
+                "/s6b2c7749d4b33-first/"
+            ]
+        },
+        {
+            "case": "the first imported term slug (_qts_slug_) works after qtrad_refresh_slugs",
+            "pass": true,
+            "expected": [
+                [
+                    false,
+                    "/category/s6b2c7749d4b33-erste/"
+                ],
+                true,
+                "/category/s6b2c7749d4b33-term/",
+                true,
+                "/category/s6b2c7749d4b33-term/"
+            ],
+            "actual": [
+                [
+                    false,
+                    "/category/s6b2c7749d4b33-erste/"
+                ],
+                true,
+                "/category/s6b2c7749d4b33-term/",
+                true,
+                "/category/s6b2c7749d4b33-term/"
+            ]
+        },
+        {
+            "case": "so do admin pages where WP-Cron does not run",
+            "pass": true,
+            "expected": [
+                true,
+                "/s6b2c7749d4b33-first/"
+            ],
+            "actual": [
+                true,
+                "/s6b2c7749d4b33-first/"
+            ]
+        },
+        {
+            "case": "the daily pass finds the first imported slug",
+            "pass": true,
+            "expected": [
+                false,
+                true,
+                "/s6b2c7749d4b33-first/"
+            ],
+            "actual": [
+                false,
+                true,
+                "/s6b2c7749d4b33-first/"
+            ]
         },
         {
             "case": "custom field with markers is read in the current language",
@@ -2782,12 +3756,12 @@
             "case": "missing-translation filter lists the posts without German",
             "pass": true,
             "expected": [
-                5004,
-                5006
+                5005,
+                5007
             ],
             "actual": [
-                5004,
-                5006
+                5005,
+                5007
             ]
         },
         {

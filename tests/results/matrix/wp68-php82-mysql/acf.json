@@ -37,16 +37,16 @@
                 "[:en]Std[:de]Standard[:]",
                 "[:en]https://example.com/en[:de]https://example.com/de[:]",
                 "Just text",
-                "[:en]5030[:]",
-                "[:en]5029[:de]5028[:]"
+                "[:en]5031[:]",
+                "[:en]5030[:de]5029[:]"
             ],
             "actual": [
                 "[:en]Hello[:de]Hallo[:]",
                 "[:en]Std[:de]Standard[:]",
                 "[:en]https://example.com/en[:de]https://example.com/de[:]",
                 "Just text",
-                "[:en]5030[:]",
-                "[:en]5029[:de]5028[:]"
+                "[:en]5031[:]",
+                "[:en]5030[:de]5029[:]"
             ]
         },
         {
@@ -57,14 +57,14 @@
                 "Standard",
                 "https://example.com/de",
                 "Just text",
-                5028
+                5029
             ],
             "actual": [
                 "Hallo",
                 "Standard",
                 "https://example.com/de",
                 "Just text",
-                5028
+                5029
             ]
         },
         {
@@ -72,31 +72,31 @@
             "pass": true,
             "expected": [
                 "Hello",
-                5030,
-                5029
+                5031,
+                5030
             ],
             "actual": [
                 "Hello",
-                5030,
-                5029
+                5031,
+                5030
             ]
         },
         {
             "case": "image without a translation in the language falls back too",
             "pass": true,
-            "expected": 5030,
-            "actual": 5030
+            "expected": 5031,
+            "actual": 5031
         },
         {
             "case": "with every custom field translated, ACF fields still fall back without a prefix",
             "pass": true,
             "expected": [
                 "Hello",
-                5029
+                5030
             ],
             "actual": [
                 "Hello",
-                5029
+                5030
             ]
         },
         {

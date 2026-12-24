@@ -3,8 +3,8 @@
         "wordpress": "5.8",
         "php": "7.4.33"
     },
-    "passed": 17,
-    "total": 17,
+    "passed": 19,
+    "total": 19,
     "cases": [
         {
             "case": "Child site languages are separate, default first",
@@ -128,6 +128,52 @@
             "actual": [
                 [],
                 []
+            ]
+        },
+        {
+            "case": "Refreshing slugs after an import finds the first one of the child site",
+            "pass": true,
+            "expected": [
+                false,
+                true,
+                [
+                    [
+                        3
+                    ],
+                    []
+                ]
+            ],
+            "actual": [
+                false,
+                true,
+                [
+                    [
+                        3
+                    ],
+                    []
+                ]
+            ]
+        },
+        {
+            "case": "It leaves the main site alone",
+            "pass": true,
+            "expected": [
+                "1",
+                {
+                    "type": "term",
+                    "next": 20000,
+                    "ready": true,
+                    "errors": 0
+                }
+            ],
+            "actual": [
+                "1",
+                {
+                    "type": "term",
+                    "next": 20000,
+                    "ready": true,
+                    "errors": 0
+                }
             ]
         },
         {

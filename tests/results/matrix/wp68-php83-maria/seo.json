@@ -739,57 +739,57 @@
     ],
     "fixtures": {
         "translated": {
-            "id": 56,
+            "id": 5009,
             "slug": "qtrad-seo-translated",
             "url": "http://127.0.0.1:8931/qtrad-seo-translated/"
         },
         "missing": {
-            "id": 57,
+            "id": 5010,
             "slug": "qtrad-seo-missing",
             "url": "http://127.0.0.1:8931/qtrad-seo-missing/"
         },
         "german": {
-            "id": 58,
+            "id": 5011,
             "slug": "qtrad-seo-german",
             "url": "http://127.0.0.1:8931/qtrad-seo-german/"
         },
         "zero": {
-            "id": 59,
+            "id": 5012,
             "slug": "qtrad-seo-zero",
             "url": "http://127.0.0.1:8931/qtrad-seo-zero/"
         },
         "empty": {
-            "id": 60,
+            "id": 5013,
             "slug": "qtrad-seo-empty",
             "url": "http://127.0.0.1:8931/qtrad-seo-empty/"
         },
         "disabled": {
-            "id": 61,
+            "id": 5014,
             "slug": "qtrad-seo-disabled",
             "url": "http://127.0.0.1:8931/qtrad-seo-disabled/"
         },
         "draft": {
-            "id": 62,
+            "id": 5015,
             "slug": "qtrad-seo-draft",
-            "url": "http://127.0.0.1:8931/?p=62"
+            "url": "http://127.0.0.1:8931/?p=5015"
         },
         "private": {
-            "id": 63,
+            "id": 5016,
             "slug": "qtrad-seo-private",
             "url": "http://127.0.0.1:8931/qtrad-seo-private/"
         },
         "password": {
-            "id": 64,
+            "id": 5017,
             "slug": "qtrad-seo-password",
             "url": "http://127.0.0.1:8931/qtrad-seo-password/"
         },
         "book": {
-            "id": 65,
+            "id": 5018,
             "slug": "qtrad-seo-book",
             "url": "http://127.0.0.1:8931/qtrad_book/qtrad-seo-book/"
         },
         "slugged": {
-            "id": 66,
+            "id": 5019,
             "slug": "qtrad-seo-slugged",
             "url": "http://127.0.0.1:8931/qtrad-seo-slugged/",
             "slugs": {

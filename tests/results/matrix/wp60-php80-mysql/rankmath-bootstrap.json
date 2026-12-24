@@ -5,6 +5,12 @@
     ],
     "seo_owner": "rankmath",
     "language_index": true,
+    "slug_index": {
+        "type": "term",
+        "next": 20000,
+        "ready": true,
+        "errors": 0
+    },
     "yoast_xml": null,
     "yoast_sitemaps": false,
     "sitemap_rewrites": {

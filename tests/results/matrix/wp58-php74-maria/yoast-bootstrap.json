@@ -5,6 +5,12 @@
     ],
     "seo_owner": "yoast",
     "language_index": true,
+    "slug_index": {
+        "type": "term",
+        "next": 20000,
+        "ready": true,
+        "errors": 0
+    },
     "yoast_xml": true,
     "yoast_sitemaps": true,
     "sitemap_rewrites": {

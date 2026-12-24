@@ -37,16 +37,16 @@
                 "[:en]Std[:de]Standard[:]",
                 "[:en]https://example.com/en[:de]https://example.com/de[:]",
                 "Just text",
-                "[:en]77[:]",
-                "[:en]76[:de]75[:]"
+                "[:en]5030[:]",
+                "[:en]5029[:de]5028[:]"
             ],
             "actual": [
                 "[:en]Hello[:de]Hallo[:]",
                 "[:en]Std[:de]Standard[:]",
                 "[:en]https://example.com/en[:de]https://example.com/de[:]",
                 "Just text",
-                "[:en]77[:]",
-                "[:en]76[:de]75[:]"
+                "[:en]5030[:]",
+                "[:en]5029[:de]5028[:]"
             ]
         },
         {
@@ -57,14 +57,14 @@
                 "Standard",
                 "https://example.com/de",
                 "Just text",
-                75
+                5028
             ],
             "actual": [
                 "Hallo",
                 "Standard",
                 "https://example.com/de",
                 "Just text",
-                75
+                5028
             ]
         },
         {
@@ -72,31 +72,31 @@
             "pass": true,
             "expected": [
                 "Hello",
-                77,
-                76
+                5030,
+                5029
             ],
             "actual": [
                 "Hello",
-                77,
-                76
+                5030,
+                5029
             ]
         },
         {
             "case": "image without a translation in the language falls back too",
             "pass": true,
-            "expected": 77,
-            "actual": 77
+            "expected": 5030,
+            "actual": 5030
         },
         {
             "case": "with every custom field translated, ACF fields still fall back without a prefix",
             "pass": true,
             "expected": [
                 "Hello",
-                76
+                5029
             ],
             "actual": [
                 "Hello",
-                76
+                5029
             ]
         },
         {

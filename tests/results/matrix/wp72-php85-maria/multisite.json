@@ -3,8 +3,8 @@
         "wordpress": "7.2",
         "php": "8.5.14"
     },
-    "passed": 14,
-    "total": 14,
+    "passed": 17,
+    "total": 17,
     "cases": [
         {
             "case": "Child site languages are separate, default first",
@@ -97,10 +97,50 @@
             "actual": true
         },
         {
+            "case": "Child site does not use the main site slug index",
+            "pass": true,
+            "expected": [],
+            "actual": []
+        },
+        {
+            "case": "Child site has its own slug index",
+            "pass": true,
+            "expected": [
+                [
+                    3
+                ],
+                []
+            ],
+            "actual": [
+                [
+                    3
+                ],
+                []
+            ]
+        },
+        {
+            "case": "Main site does not see it",
+            "pass": true,
+            "expected": [
+                [],
+                []
+            ],
+            "actual": [
+                [],
+                []
+            ]
+        },
+        {
             "case": "Network activation resets every site",
             "pass": true,
-            "expected": false,
-            "actual": false
+            "expected": [
+                false,
+                false
+            ],
+            "actual": [
+                false,
+                false
+            ]
         }
     ]
 }

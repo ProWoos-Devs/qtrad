@@ -151,6 +151,7 @@ The bundled flag images are unchanged SVGs from flag-icons 7.3.2 by Panayiotis L
 * Undo and redo no longer mix languages. In the block editor, undoing past a change of language takes you back to that language with its own text; before, the text of one language could end up in, and be saved as, another. In the classic visual editor, undo stays within the language on screen.
 * Block editor: Save and Publish stay available while a language without texts is on screen, as long as another language has some. The last text of a language can be removed and saved there too.
 * Classic editor: a "more" tag added or removed at the very end of a text is saved when it is the only change.
+* Block editor: after a save, texts somebody else changed in the meantime are up to date in every field and language, so editing them no longer asks which version to keep.
 
 = 1.14.7 =
 

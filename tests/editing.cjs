@@ -220,6 +220,33 @@ let chromium; try { ({chromium} = require('playwright')); } catch { ({chromium} 
   await page.evaluate(() => wp.data.dispatch('core/editor').autosave());
   check('A draft autosave works there too', [(await raw(id)).title, await now()], ['[:en]Hello 2[:]', 'de||']);
 
+  // Both languages without content: a block added after a change of language is saved.
+  const insert = text => page.evaluate(value => wp.data.dispatch('core/block-editor').insertBlocks(wp.blocks.createBlock('core/paragraph', {content: value})), text).then(() => page.waitForTimeout(300));
+  for (const steps of [['de'], ['de', 'en'], ['de', 'undo']]) {
+    id = (await api('posts', {title: '[:en]Hello[:de]Hallo[:]', status: 'draft'})).id;
+    await open(id); await page.waitForTimeout(300);
+    for (const step of steps) { if (step === 'undo') await history('undo'); else await language(step); await page.waitForTimeout(300); }
+    await insert('Added');
+    const lang = (await now()).slice(0, 2);
+    check('A block added to an empty text after ' + steps.join(', ') + ' is saved', [lang, await save(), plainText((await raw(id)).content.replace('<!--:' + lang + '-->', lang + ':'))], [steps.length > 1 ? 'en' : 'de', true, (steps.length > 1 ? 'en' : 'de') + ':Added']);
+  }
+
+  // An excerpt with an invisible character of its own: the one the editor adds is still not stored.
+  id = (await api('posts', {title: '[:en]Hello[:de]Hallo[:]', excerpt: '[:de]a\u200bb[:]', status: 'publish'})).id;
+  await open(id); await language('de');
+  check('Such an excerpt is shown as it is', await page.evaluate(() => wp.data.select('core/editor').getEditedPostAttribute('excerpt')), 'a\u200bb');
+  await page.evaluate(() => wp.data.dispatch('core/editor').editPost({title: '', excerpt: ''})); await page.waitForTimeout(200);
+  check('and can be removed', [await save(), (await raw(id)).title, (await api('posts/' + id + '?context=edit')).excerpt.raw], [true, '[:en]Hello[:]', '']);
+
+  // A text somebody else changed, in a field not edited here, is up to date after a save.
+  id = await two();
+  await api('posts/' + id, {title: 'Theirs', qtrad_language: 'en'}); await api('posts/' + id, {title: 'Ihrer', qtrad_language: 'de'});
+  await page.evaluate(() => wp.data.dispatch('core/editor').editPost({excerpt: 'Short'})); await save();
+  check('Another field shows the newer text after a save', await now(), 'en|Theirs|One');
+  await edit('Mine'); await language('de');
+  check('also in the other language', await now(), 'de|Ihrer|Eins');
+  check('and can be edited without a conflict', [await save(), (await raw(id)).title], [true, '[:en]Mine[:de]Ihrer[:]']);
+
   await page.goto(base + '/wp-admin/post-new.php');
   await page.waitForFunction(() => window.wp?.data?.select('core/editor')?.getCurrentPostId());
   await page.locator('.qtrad-lsb__btn[data-qtrad-lang="de"]:enabled').waitFor({state: 'attached'});
@@ -361,6 +388,14 @@ let chromium; try { ({chromium} = require('playwright')); } catch { ({chromium} 
   check('Redo neither', [await inEditor('redo'), await inEditor('redo')], ['Eins zwei', 'Eins zwei']);
   await submit();
   check('Both languages are saved', (await raw(id)).content, '[:en]One two[:de]Eins zwei[:]');
+
+  // The same with a change of language made in the plain field.
+  id = await create('publish', '[:en]One[:de]Eins[:]');
+  await open(id, true); await inVisual(); await typeVisual(' two');
+  await page.locator('#content-html').click(); await language('de'); await page.locator('#content-tmce').click(); await inVisual(); await page.waitForTimeout(100);
+  check('Undo after a change of language in the plain field stays in the language too', [await inEditor('undo'), await inEditor('undo'), await inEditor('undo')], ['Eins', 'Eins', 'Eins']);
+  await submit();
+  check('and both languages are saved', (await raw(id)).content, '[:en]One two[:de]Eins[:]');
 
   // A "more" tag at the end as the only edit.
   id = await create('publish', '[:en]Tea[:de]Tee[:]');

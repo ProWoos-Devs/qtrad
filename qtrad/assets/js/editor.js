@@ -60,7 +60,11 @@
   }
   function onScreen(texts, key, lang) { return texts[key][lang] || (key === 'excerpt' ? filler(texts, lang) : ''); }
   function withoutFiller(key, value) {
-    return key === 'excerpt' && typeof value === 'string' && (loaded.excerpt[state.active] || '').indexOf(FILLER) < 0 ? value.replace(FILLER, '') : value;
+    if (key !== 'excerpt' || typeof value !== 'string') return value;
+    // An excerpt may have such characters of its own.
+    var own = loaded.excerpt[state.active] || '';
+    if (value === FILLER) return own === FILLER ? value : '';
+    return own.indexOf(FILLER) < 0 || value.indexOf(FILLER) === 0 && own.indexOf(FILLER) !== 0 ? value.replace(FILLER, '') : value;
   }
   function mark(lang, announce) {
     state.active = lang;
@@ -123,10 +127,14 @@
   }
   // Without blocks, blank lines stand for paragraphs, which the visual editor needs as tags.
   function paragraphs(ed) { return ed.getParam('wpautop', true) && window.wp && wp.editor && wp.editor.autop && wp.editor.removep; }
+  var staleUndo = false;
+  function forgetUndo(ed) { if (ed.undoManager) { ed.undoManager.clear(); ed.undoManager.add(); } }
   function showContent(ed, text) {
     if (ed) ed.setContent(paragraphs(ed) ? wp.editor.autop(text) : text);
     // Undo stays within the language on screen.
-    if (ed && ed.undoManager) { ed.undoManager.clear(); ed.undoManager.add(); }
+    if (ed) forgetUndo(ed);
+    // In the plain field the visual editor still has the steps of the text before: they go when it is shown again.
+    staleUndo = !ed;
     shown = { text: text, value: classicContent() };
   }
   // The visual editor writes HTML its own way. That alone is no edit.
@@ -186,7 +194,7 @@
           var value = onScreen(state, key, lang), now = select.getEditedPostAttribute(key);
           if (key === 'content' ? !same(now, value) : now !== value) attrs[key] = value;
         });
-        if ('content' in attrs) attrs.blocks = wp.blocks.parse(attrs.content);
+        if ('content' in attrs) attrs.blocks = blocksOf(attrs.content);
         if (Object.keys(attrs).length) dispatch.editPost(attrs, { undoIgnore: true });
         keepUnsaved(select, lang);
       }
@@ -203,6 +211,15 @@
       }
       return block;
     });
+  }
+  /* WordPress 5.8 does not notice an empty list of blocks replaced by another empty one, and then takes
+   * the next block added for that replacement: it is on screen but never saved. An empty paragraph,
+   * which is what WordPress shows there and saves as nothing, makes the two differ. */
+  function blocksOf(text, previous) {
+    var list = preserveBlockIds(wp.blocks.parse(text), previous || []), blocks = wp.data.select('core/block-editor');
+    if (list.length || !cfg.emptyParagraph || !wp.blocks.createBlock || !wp.blocks.getDefaultBlockName || !blocks || !blocks.getBlocks || blocks.getBlocks().length) return list;
+    var name = wp.blocks.getDefaultBlockName();
+    return name ? [wp.blocks.createBlock(name)] : list;
   }
   function capture() {
     if (state.classic) {
@@ -240,7 +257,7 @@
           // The blocks go with the texts, so that one undo step holds all of them.
           if ('content' in attrs && wp.blocks) {
             var blocks = wp.data.select('core/block-editor'), post = current(select);
-            attrs.blocks = preserveBlockIds(wp.blocks.parse(attrs.content), post && post.blocks || blocks && blocks.getBlocks && blocks.getBlocks() || []);
+            attrs.blocks = blocksOf(attrs.content, post && post.blocks || blocks && blocks.getBlocks && blocks.getBlocks());
           }
           if (turn) {
             dispatch.editPost({ qtrad_screen: from }, { undoIgnore: true });
@@ -373,7 +390,8 @@
           data[key] = payload[key];
           partial.push(key);
         });
-        var before = snapshot(complete, partial);
+        // The answer has all texts, so those not sent are brought up to date as well.
+        var before = snapshot(complete, fields.filter(function (key) { return complete.indexOf(key) < 0; }));
         data.qtrad_edits = takeEdits(partial);
         data.qtrad_language = state.active;
         if (cfg.fieldNonce) data.qtrad_editor_nonce = cfg.fieldNonce;
@@ -434,9 +452,15 @@
       });
       // Shown again after the plain field, with the text from there.
       ed.on('show', function () {
-        var again = shown = { text: typed(), value: classicContent() };
+        var again = shown = { text: typed(), value: classicContent() }, forget = staleUndo;
+        staleUndo = false;
+        if (forget) forgetUndo(ed);
         // WordPress then takes its cursor mark out.
-        window.setTimeout(function () { if (shown === again && !ed.isHidden()) again.value = classicContent(); }, 0);
+        window.setTimeout(function () {
+          if (shown !== again || ed.isHidden()) return;
+          again.value = classicContent();
+          if (forget) forgetUndo(ed);
+        }, 0);
       });
     }
     if (window.tinymce && window.tinymce.on) {

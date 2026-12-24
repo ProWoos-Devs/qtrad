@@ -140,6 +140,7 @@ function qtrad_enqueue_editor( $hook ) {
 			'editLang'   => qtrad_admin_language(),
 			'editorMode' => qtrad_setting( 'editor_mode', 'lsb' ),
 			'writeFormat'=> qtrad_setting( 'write_format', 'keep' ),
+			'emptyParagraph' => version_compare( get_bloginfo( 'version' ), '5.9', '<' ),
 			// WordPress decodes HTML entities in the top level of this array, never deeper.
 			'raw'        => $post ? qtrad_stored_texts( $post ) : array( 'title' => '', 'content' => '', 'excerpt' => '' ),
 			'conflict'   => array(

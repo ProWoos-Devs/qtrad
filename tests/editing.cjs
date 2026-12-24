@@ -251,6 +251,19 @@ let chromium; try { ({chromium} = require('playwright')); } catch { ({chromium} 
   check('also in the other language', await now(), 'de|Ihrer|Eins');
   check('and can be edited without a conflict', [await save(), (await raw(id)).title], [true, '[:en]Mine[:de]Ihrer[:]']);
 
+  id = (await api('posts', {title: '[:en]Hello[:]', status: 'publish'})).id;
+  await open(id); await language('de'); await page.waitForTimeout(200);
+  await excerptText('Hallo\u200b Welt');
+  check('nor when typed around', [await save(), (await api('posts/' + id + '?context=edit')).excerpt.raw], [true, '<!--:de-->Hallo Welt<!--:-->']);
+
+  // A "more" tag at the end belongs to the other language and stays there, also with later saves.
+  id = (await api('posts', {title: '[:en]Hello[:de]Hallo[:]', content: '[:de]Tee[:]<!--more-->', status: 'publish'})).id;
+  await open(id); await page.waitForTimeout(300);
+  await page.evaluate(() => wp.data.dispatch('core/block-editor').resetBlocks([wp.blocks.createBlock('core/freeform', {content: 'New'})])); await page.waitForTimeout(300);
+  const first = await save(), firstContent = (await raw(id)).content;
+  await edit('Hello 2');
+  check('A first text keeps the "more" tag of another language', [first, firstContent, await save(), (await raw(id)).content, (await saveable())[1]], [true, '[:en]New[:de]Tee[:]<!--more-->', true, '[:en]New[:de]Tee[:]<!--more-->', false]);
+
   // A plugin that writes to the post itself does not bring the newer text on screen.
   const pluginWrites = post => page.evaluate(path => wp.apiFetch({path, method: 'POST', data: {comment_status: 'closed'}}), '/wp/v2/posts/' + post).then(() => page.waitForTimeout(200));
   id = await two();
@@ -413,6 +426,13 @@ let chromium; try { ({chromium} = require('playwright')); } catch { ({chromium} 
   check('Redo neither', [await inEditor('redo'), await inEditor('redo')], ['Eins zwei', 'Eins zwei']);
   await submit();
   check('Both languages are saved', (await raw(id)).content, '[:en]One two[:de]Eins zwei[:]');
+
+  // A first text, autosaved, keeps the "more" tag of another language.
+  id = await create('draft', '[:de]Tee[:]<!--more-->');
+  await open(id, true); await plain('New'); await autosave();
+  await Promise.all([page.waitForNavigation(), page.locator('#save-post').click()]);
+  check('The "more" tag of another language stays after an autosave', (await raw(id)).content, '[:en]New[:de]Tee[:]<!--more-->');
+  await page.locator('#content-tmce').click();
 
   // The same with a change of language made in the plain field.
   id = await create('publish', '[:en]One[:de]Eins[:]');

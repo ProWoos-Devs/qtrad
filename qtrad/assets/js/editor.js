@@ -5,7 +5,7 @@
   var enabled = cfg.enabled || [], fields = ['title', 'content', 'excerpt'];
   var state = { active: enabled.indexOf(cfg.editLang) >= 0 ? cfg.editLang : enabled[0], formats: {}, ready: false, presenting: false };
   // What the server last gave us and what we last sent, by field and language: a save names both, so newer texts are not overwritten.
-  var loaded = {}, sent = {}, newer = {}, shown = null, stored = cfg.raw || {};
+  var loaded = {}, sent = {}, newer = {}, tagged = null, shown = null, stored = cfg.raw || {};
   fields.forEach(function (key) {
     state[key] = codec.split(stored[key] || '', enabled, false);
     loaded[key] = copy(state[key]); sent[key] = {};
@@ -52,13 +52,17 @@
   }
   /* WordPress saves nothing while the title, content and excerpt on screen are all empty. When another
    * language has text, an invisible character in the empty excerpt keeps Save available. It is never stored. */
-  var FILLER = '\u200b';
+  var FILLER = '\u200b', placed = {};
   function filler(texts, lang) {
     return !fields.some(function (key) { return texts[key][lang]; }) && fields.some(function (key) {
       return Object.keys(texts[key]).some(function (code) { return texts[key][code]; });
     }) ? FILLER : '';
   }
-  function onScreen(texts, key, lang) { return texts[key][lang] || (key === 'excerpt' ? filler(texts, lang) : ''); }
+  function onScreen(texts, key, lang) {
+    var added = !texts[key][lang] && key === 'excerpt' ? filler(texts, lang) : '';
+    if (added) placed[lang] = true;
+    return texts[key][lang] || added;
+  }
   function withoutFiller(key, value) {
     if (key !== 'excerpt' || typeof value !== 'string') return value;
     // An excerpt may have such characters of its own.
@@ -66,7 +70,9 @@
     if (value === FILLER) return own === FILLER ? value : '';
     // Typed next to it, the filler is at one end.
     if (value.charAt(0) === FILLER && own.charAt(0) !== FILLER) return value.slice(1);
-    return value.slice(-1) === FILLER && own.slice(-1) !== FILLER ? value.slice(0, -1) : value;
+    if (value.slice(-1) === FILLER && own.slice(-1) !== FILLER) return value.slice(0, -1);
+    // Or typed on both sides of it.
+    return placed[state.active] && own.indexOf(FILLER) < 0 ? value.replace(FILLER, '') : value;
   }
   function mark(lang, announce) {
     state.active = lang;
@@ -305,6 +311,9 @@
         if (edited) {
           loaded[key][lang] = text; delete sent[key][lang];
           if (!touched && lang !== state.active) state[key][lang] = text;
+          // "More" tags at the end that the text got from other languages are not on screen, and not removed here.
+          else if (key === 'content' && text !== old && text.replace(/(?:<!--more-->)+$/i, '') === old) { loaded[key][lang] = old; tagged = { lang: lang, text: text }; }
+          if (key === 'excerpt' && text && !touched) delete placed[lang];
         } else if (!autosave && !touched) {
           delete sent[key][lang];
           // The screen still has the older text, and keeps it if a plugin sent this request instead of the
@@ -511,6 +520,7 @@
    * post would count as changed. */
   function openEmpty(select) {
     if (!filler(state, state.active)) return;
+    placed[state.active] = true;
     var type = select.getCurrentPostType(), record = wp.data.select('core').getEntityRecord('postType', type, select.getCurrentPostId());
     if (record) wp.data.dispatch('core').receiveEntityRecords('postType', type, Object.assign({}, record, { excerpt: Object.assign({}, record.excerpt, { raw: FILLER }) }));
   }
@@ -550,6 +560,10 @@
           }
           if (codec.hasTags(value)) state[key] = codec.split(value, enabled, false);
           else if (typeof value === 'string') state[key][state.active] = fromStore(key, value);
+          if (key === 'content' && tagged) {
+            if (tagged.lang === state.active && same(value, tagged.text)) loaded[key][tagged.lang] = state[key][tagged.lang] = tagged.text;
+            tagged = null;
+          }
         });
         present(state.active);
       }
@@ -558,6 +572,7 @@
       if (!select.getEditedPostAttribute('title') && !select.getEditedPostAttribute('excerpt') && select.isEditedPostEmpty()) {
         capture();
         if (filler(state, state.active)) {
+          placed[state.active] = true;
           state.presenting = true;
           try { wp.data.dispatch('core/editor').editPost({ excerpt: FILLER }, { undoIgnore: true }); } finally { state.presenting = false; }
         }

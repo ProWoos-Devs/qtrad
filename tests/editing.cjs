@@ -256,6 +256,11 @@ let chromium; try { ({chromium} = require('playwright')); } catch { ({chromium} 
   await excerptText('Hallo\u200b Welt');
   check('nor when typed around', [await save(), (await api('posts/' + id + '?context=edit')).excerpt.raw], [true, '<!--:de-->Hallo Welt<!--:-->']);
 
+  id = (await api('posts', {title: '[:en]Hello[:]', status: 'publish'})).id;
+  await open(id); await language('de'); await page.waitForTimeout(200); await edit('Hallo'); await save();
+  await excerptText('a\u200bb');
+  check('One of the text itself stays once the editor\'s own is gone', [await save(), (await api('posts/' + id + '?context=edit')).excerpt.raw], [true, '<!--:de-->a\u200bb<!--:-->']);
+
   // A "more" tag at the end belongs to the other language and stays there, also with later saves.
   id = (await api('posts', {title: '[:en]Hello[:de]Hallo[:]', content: '[:de]Tee[:]<!--more-->', status: 'publish'})).id;
   await open(id); await page.waitForTimeout(300);

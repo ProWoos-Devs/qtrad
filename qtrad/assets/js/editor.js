@@ -63,6 +63,9 @@
     if (added) placed[lang] = true;
     return texts[key][lang] || added;
   }
+  function notePlaced(select, lang) {
+    placed[lang] = String(select.getEditedPostAttribute('excerpt') || '').indexOf(FILLER) >= 0 && (state.excerpt[lang] || '').indexOf(FILLER) < 0;
+  }
   function withoutFiller(key, value) {
     if (key !== 'excerpt' || typeof value !== 'string') return value;
     // An excerpt may have such characters of its own.
@@ -204,6 +207,7 @@
         });
         if ('content' in attrs) attrs.blocks = blocksOf(attrs.content);
         if (Object.keys(attrs).length) dispatch.editPost(attrs, { undoIgnore: true });
+        notePlaced(select, lang);
         keepUnsaved(select, lang);
       }
     } finally { state.presenting = false; }
@@ -274,6 +278,7 @@
           dispatch.editPost(attrs, opening ? { undoIgnore: true } : {});
           if (turn) dispatch.editPost({ qtrad_screen: undefined }, { undoIgnore: true });
         }
+        notePlaced(select, lang);
         keepUnsaved(select, lang);
         if (turn && blockLanguage && attrs.blocks) {
           blockLanguage.set(attrs.blocks, lang);
@@ -313,7 +318,6 @@
           if (!touched && lang !== state.active) state[key][lang] = text;
           // "More" tags at the end that the text got from other languages are not on screen, and not removed here.
           else if (key === 'content' && text !== old && text.replace(/(?:<!--more-->)+$/i, '') === old) { loaded[key][lang] = old; tagged = { lang: lang, text: text }; }
-          if (key === 'excerpt' && text && !touched) delete placed[lang];
         } else if (!autosave && !touched) {
           delete sent[key][lang];
           // The screen still has the older text, and keeps it if a plugin sent this request instead of the

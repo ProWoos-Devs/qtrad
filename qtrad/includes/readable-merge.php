@@ -1638,9 +1638,10 @@ function qtrad_readable_rebuild( $merge, $current ) {
 	$enabled = array_values( array_unique( array_merge( qtrad_enabled_languages(), array_filter( array_keys( $found ) ) ) ) );
 	$main    = qtrad_default_language();
 	if ( isset( $found[ $main ] ) ) {
-		// The default language has an accordion, so the text on top is in another one.
-		$main = qtrad_readable_ask( $merge, $column, 'main', '', '', $parsed['main'], array_values( array_diff( $enabled, array_keys( $found ) ) ) );
-		if ( '' === $main ) {
+		// The default language has an accordion, so the text on top is in another one, perhaps one that is not enabled here.
+		$free = array_diff( $enabled, array_keys( $found ) );
+		$main = qtrad_readable_ask( $merge, $column, 'main', '', '', $parsed['main'], array_merge( array_values( $free ? $free : array_diff( array_keys( qtrad_config( 'locale' ) ), array_keys( $found ) ) ), array( 'discard' ) ) );
+		if ( '' === $main || 'discard' === $main ) {
 			return $stay();
 		}
 	}

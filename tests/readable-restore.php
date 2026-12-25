@@ -554,7 +554,7 @@ check('R5 the table is lost: posts come from their accordions', array($three['po
 check('  all of them, and none twice', array(5, 0, false), array($report['written'], qtrad_readable_rebuild_posts($first)['written'], strpos(implode(array_column(array_slice(dump(), 0, 5), 'post_content')), 'qtrad-')));
 $reset(); $wpdb->query("DELETE FROM {$wpdb->prefix}qtrad_originals"); update_option('qtranslate_default_language', 'de'); qtrad_reset_config();
 $state = qtrad_readable_rebuild_post($ids[0]); $question = qtrad_readable_questions($ids[0]);
-check('R5 with another default language: which language is on top is asked', array('review', array('main'), array('en'), $converted[0]['post_content']), array($state, array_column($question, 'reason'), $question[0]['answers'], get($ids[0])));
+check('R5 with another default language: which language is on top is asked', array('review', array('main'), array('en', 'discard'), $converted[0]['post_content']), array($state, array_column($question, 'reason'), $question[0]['answers'], get($ids[0])));
 check('  answered', array('done', $three['post_content'], array()), array(qtrad_readable_answer($ids[0], $question[0]['key'], 'en'), get($ids[0]), originals()));
 update_option('qtranslate_default_language', 'en'); qtrad_reset_config();
 
@@ -747,7 +747,7 @@ $states = function($id) { return array_values(array_unique(array_column(qtrad_or
 $whole = function($id) use ($three) { return array(get($id, 'post_title'), get($id, 'post_excerpt'), get($id)) === array($three['post_title'], $three['post_excerpt'], $three['post_content']); };
 // The post is read from a server that is behind, or in an older transaction.
 $reset(); $qtrad_old = "{$wpdb->prefix}qtrad_behind"; $wpdb->query("DROP TABLE IF EXISTS $qtrad_old"); $wpdb->query("CREATE TABLE $qtrad_old LIKE {$wpdb->posts}"); $wpdb->insert($qtrad_old, $original[0]);
-$behind = function($query) use ($wpdb, $qtrad_old) { return strpos($query, 'SELECT ID, post_type, post_date') === 0 ? str_replace("FROM {$wpdb->posts} ", "FROM $qtrad_old ", $query) : $query; };
+$behind = function($query) use ($wpdb, $qtrad_old) { return strpos($query, 'SELECT ID, post_type') === 0 ? str_replace("FROM {$wpdb->posts} ", "FROM $qtrad_old ", $query) : $query; };
 add_filter('query', $behind); $report = array(qtrad_readable_undo($ids[0] - 1, 1)['skipped']); qtrad_originals_delete(); remove_filter('query', $behind); $wpdb->query("DROP TABLE $qtrad_old");
 check('Undone after an outdated read: the originals stay', array(array(array(array($ids[0], '', 'edited'))), array('written')), array($report, $states($ids[0])));
 $back(); check('  and come back', true, $whole($ids[0]));
@@ -783,6 +783,40 @@ check('  also when every text was edited', array(array(), whole('New', 'Titel', 
 // A damaged copy with a question.
 $reset(); set($ids[0], array('post_content' => get($ids[0]) . "\n\n" . p('Wohin'))); $back(); $wpdb->query("UPDATE {$wpdb->prefix}qtrad_originals SET questions = LEFT(questions, 20) WHERE object_id = {$ids[0]} AND field = 'post_content'"); $report = $back();
 check('Damaged while its question is open: listed, and can be given up', array(array(array($ids[0], 'post_content', 'damaged')), 'done', true, array()), array($report['skipped'], qtrad_readable_rebuild_post($ids[0], true), $whole($ids[0]), qtrad_originals_rows('post', $ids[0])));
+// The third review of 25 December 2026.
+$new_texts = array('post_title' => 'New', 'post_excerpt' => 'New', 'post_content' => p('New'));
+$titles = array('post_title' => $three['post_title'], 'post_excerpt' => $three['post_excerpt'], 'post_content' => p('Same'));
+$again = function($fields) use ($reset, $ids) { $reset(); qtrad_readable_undo_post($ids[0]); set($ids[0], $fields); qtrad_readable_save($ids[0] - 1, 1); qtrad_readable_write($ids[0] - 1, 1); };
+$again($titles + array('post_date_gmt' => '0000-00-00 00:00:00', 'post_status' => 'draft')); set($ids[0], array('post_date' => '2026-12-01 10:00:00', 'post_title' => 'New', 'post_excerpt' => 'New')); $report = $back();
+check('A draft gets a new date with every save: restored', array(array(), whole('New', 'Titel', 'Título')), array($report['skipped'], get($ids[0], 'post_title')));
+$again($titles); set($ids[0], array('post_date' => '2026-12-01 10:00:00', 'post_title' => 'New', 'post_excerpt' => 'New')); $report = array($back()['skipped'], qtrad_readable_same_post($ids[0]), $back()['skipped']);
+check('Taken for another post, and somebody says that it is the same', array(array(array(array($ids[0], '', 'other')), true, array()), whole('New', 'Titel', 'Título')), array($report, get($ids[0], 'post_title')));
+$open(array()); $back(); $loose = $key('loose'); set($ids[0], array('post_date' => '2026-12-01 10:00:00') + $new_texts); $answer = qtrad_readable_answer($ids[0], $loose, 'de');
+check('An answer does not go into another post', array('other', 'New', p('New')), array($answer, get($ids[0], 'post_title'), get($ids[0])));
+// Made from the accordions, the language on top is asked, and the post is edited before the answer.
+$copy = function() use ($reset, $ids, $wpdb) { $reset(); $wpdb->query("DELETE FROM {$wpdb->prefix}qtrad_originals"); update_option('qtranslate_default_language', 'de'); qtrad_reset_config(); return qtrad_readable_rebuild_post($ids[0]); };
+$german = function() { update_option('qtranslate_default_language', 'en'); update_option('qtranslate_enabled_languages', array('en', 'de', 'es')); qtrad_reset_config(); };
+$copy(); set($ids[0], array('post_title' => 'Newer', 'post_content' => str_replace('Two', 'Second', get($ids[0])))); $state = array(qtrad_readable_answer($ids[0], $key('main'), 'en'), $reasons(), qtrad_readable_answer($ids[0], $key('main'), 'en'));
+check('Edited before the question about the language on top is answered: asked again', array(array('edited', array('main'), 'done'), 'Newer', 'Titel', true, true), array($state, texts(array('fields' => array('post_content' => get($ids[0], 'post_title')), 'questions' => array()))['en'], texts(array('fields' => array('post_content' => get($ids[0], 'post_title')), 'questions' => array()))['de'], strpos(get($ids[0]), 'Second') !== false, strpos(get($ids[0]), 'qtrad-lang-') === false)); $german();
+$copy(); $kept = get($ids[0]); check('  or left as it is', array('done', $kept, array()), array(qtrad_readable_answer($ids[0], $key('main'), 'discard'), get($ids[0]), qtrad_originals_rows('post', $ids[0]))); $german();
+$reset(); $wpdb->query("DELETE FROM {$wpdb->prefix}qtrad_originals"); update_option('qtranslate_enabled_languages', array('de', 'es')); update_option('qtranslate_default_language', 'de'); qtrad_reset_config(); qtrad_readable_rebuild_post($ids[0]); $state = qtrad_readable_answer($ids[0], $key('main'), 'en');
+check('The language on top is not enabled here', array('done', true, true), array($state, strpos(get($ids[0]), 'Two') !== false, qtrad_has_lang_tags(get($ids[0])))); $german();
+// An answer that is not in the post yet is something to lose.
+$open(array()); $back(); add_filter('query', $stop = function($query) use ($wpdb) { if (strpos($query, "UPDATE {$wpdb->posts} SET") === 0) throw new Interrupted(); return $query; });
+try { qtrad_readable_answer($ids[0], $key('loose'), 'de'); } catch (Interrupted $e) {} remove_filter('query', $stop); $count = qtrad_originals_count(); check('An unfinished answer is counted', array(1, 0), array($count['waiting'], $count['questions'])); $back();
+// A written answer stays written while another field has lost its languages.
+$open(array()); $back(); set($ids[0], array('post_title' => 'Another title')); $report = array(qtrad_readable_answer($ids[0], $key('loose'), 'de'), $reasons()); set($ids[0], array('post_content' => str_replace('Eins', 'Erstens', get($ids[0])))); $report[] = qtrad_readable_answer($ids[0], $key('changed'), 'restored');
+check('A written answer is not opened again', array(array('review', array('changed'), 'done'), 1, $three['post_title']), array($report, substr_count(get($ids[0]), 'Wohin'), get($ids[0], 'post_title')));
+// The same text without languages twice, and a decision that stays.
+$open(array('post_title' => 'Another title')); $back(); qtrad_readable_answer($ids[0], $key('changed'), 'restored'); set($ids[0], array('post_title' => 'Another title')); $report = $back();
+check('Loses its languages again to the same text: they come back again', array(array('loose'), $three['post_title']), array($reasons(), get($ids[0], 'post_title')));
+$open(array('post_title' => 'Another title')); $back(); qtrad_readable_answer($ids[0], $key('changed'), 'discard'); $report = array();
+foreach (array('Third title', 'Title') as $text) { set($ids[0], array('post_title' => $text)); $back(); $report[] = array($reasons(), get($ids[0], 'post_title')); }
+check('Kept without languages: not asked again, and they do not come back', array(array(array('loose'), 'Third title'), array(array('loose'), 'Title')), $report); $report = qtrad_readable_answer($ids[0], $key('loose'), 'de'); check('  and the other question can be answered', array('done', 1), array($report, substr_count(get($ids[0]), 'Wohin')));
+$open(array()); $back(); set($ids[0], array('post_content' => p('Lost'))); $report = array(qtrad_readable_answer($ids[0], $key('loose'), 'de'), $reasons());
+check('An older question of a field that has lost its languages: that is asked too', array('edited', array('loose', 'changed')), $report);
+// A long run does not keep the posts in memory.
+$reset(); $back(); check('Restored posts do not stay in memory', array(false, false), array(wp_cache_get($ids[0], 'posts'), wp_cache_get($ids[0], 'post_meta')));
 // The second answer is stopped, and cannot be written any more.
 $reset(); $det = strpos(get($ids[0]), '<!-- wp:details {"className":"qtrad-translation qtrad-lang-es"'); set($ids[0], array('post_content' => substr_replace(get($ids[0]), p('Erster') . "\n\n", $det, 0) . "\n\n" . p('Zweiter'))); $back();
 $loose = array_column(qtrad_readable_questions($ids[0]), 'key', 'new'); $loose = array($loose[p('Erster')], $loose[p('Zweiter')]); $one = qtrad_readable_answer($ids[0], $loose[0], 'de');

@@ -114,19 +114,20 @@ function qtrad_readable_candidates( $after, $limit ) {
 	$types = qtrad_readable_post_types();
 	$in    = implode( ',', array_fill( 0, count( $types ), '%s' ) );
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Reads the stored, unfiltered texts. $in holds one %s per type.
-	$rows = $wpdb->get_results( $wpdb->prepare( "SELECT ID, post_type, post_date, post_title, post_content, post_excerpt FROM {$wpdb->posts} WHERE ID > %d AND post_type IN ($in) AND post_status <> 'auto-draft' AND ( INSTR(post_title, '[:') OR INSTR(post_title, '{:') OR INSTR(post_title, '<!--:') OR INSTR(post_content, '[:') OR INSTR(post_content, '{:') OR INSTR(post_content, '<!--:') OR INSTR(post_excerpt, '[:') OR INSTR(post_excerpt, '{:') OR INSTR(post_excerpt, '<!--:') ) ORDER BY ID LIMIT %d", array_merge( array( $after ), $types, array( $limit ) ) ), ARRAY_A );
+	$rows = $wpdb->get_results( $wpdb->prepare( "SELECT ID, post_type, IF(LEFT(post_date_gmt, 4) = '0000', '', post_date) AS post_date, post_title, post_content, post_excerpt FROM {$wpdb->posts} WHERE ID > %d AND post_type IN ($in) AND post_status <> 'auto-draft' AND ( INSTR(post_title, '[:') OR INSTR(post_title, '{:') OR INSTR(post_title, '<!--:') OR INSTR(post_content, '[:') OR INSTR(post_content, '{:') OR INSTR(post_content, '<!--:') OR INSTR(post_excerpt, '[:') OR INSTR(post_excerpt, '{:') OR INSTR(post_excerpt, '<!--:') ) ORDER BY ID LIMIT %d", array_merge( array( $after ), $types, array( $limit ) ) ), ARRAY_A );
 	return '' === $wpdb->last_error ? $rows : false;
 }
 
 /**
- * The stored, unfiltered texts of a post, null without one.
+ * The stored, unfiltered texts of a post, null without one. Without a date for a draft that has no fixed one,
+ * as WordPress gives it a new one with every save.
  *
  * @throws Qtrad_Readable_Stop When it cannot be read.
  */
 function qtrad_readable_stored_post( $id ) {
 	global $wpdb;
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Past every cache and filter.
-	$post = $wpdb->get_row( $wpdb->prepare( "SELECT ID, post_type, post_date, post_title, post_content, post_excerpt FROM {$wpdb->posts} WHERE ID = %d", $id ), ARRAY_A );
+	$post = $wpdb->get_row( $wpdb->prepare( "SELECT ID, post_type, IF(LEFT(post_date_gmt, 4) = '0000', '', post_date) AS post_date, post_title, post_content, post_excerpt FROM {$wpdb->posts} WHERE ID = %d", $id ), ARRAY_A );
 	if ( '' !== $wpdb->last_error ) {
 		throw new Qtrad_Readable_Stop( 'database' );
 	}

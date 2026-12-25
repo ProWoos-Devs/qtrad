@@ -203,10 +203,17 @@ function qtrad_readable_still_old( $pairs, $now ) {
 	return $found[0] && ! array_intersect( $found[0], $pairs );
 }
 
-/** Function that gives a saved text the new address, if the current one has it. */
-function qtrad_readable_move( $row, $now ) {
+/**
+ * Function that gives a restored text the new address, if the current one has it.
+ *
+ * @param array|null $then The site when it was restored, if known. Its links could still have the address from before.
+ */
+function qtrad_readable_move( $row, $now, $then = null ) {
 	$map   = is_array( $row['map'] ) ? $row['map'] : json_decode( $row['map'], true );
-	$pairs = qtrad_readable_new_address( array( 'map' => is_array( $map ) ? $map : array() ), array( 'home' => get_option( 'home' ), 'siteurl' => get_option( 'siteurl' ) ) );
+	$pairs = qtrad_readable_new_address( array( 'map' => is_array( $map ) ? $map : array() ), qtrad_readable_site_now() );
+	if ( $then && ! qtrad_readable_still_old( qtrad_readable_new_address( array( 'map' => is_array( $map ) ? $map : array() ), $then ), $row['restored'] ) ) {
+		$pairs = qtrad_readable_new_address( array( 'map' => $then ), qtrad_readable_site_now() );
+	}
 	$pairs = qtrad_readable_still_old( $pairs, $now ) ? array() : $pairs;
 	return function ( $text ) use ( $pairs ) { return $pairs ? strtr( $text, $pairs ) : $text; };
 }
@@ -1528,7 +1535,7 @@ function qtrad_readable_merge_content( &$merge, $row, $now ) {
 		}
 	}
 	foreach ( $chosen as $one ) {
-		$merge['changes'][ $column ][] = qtrad_readable_change( 'all' === $one[0] ? '' : $one[0], PHP_INT_MAX, PHP_INT_MAX, "\n\n" . $one[1], array( 'all' => 'all' === $one[0] ) );
+		$merge['changes'][ $column ][] = qtrad_readable_change( 'all' === $one[0] ? '' : $one[0], PHP_INT_MAX, PHP_INT_MAX, "\n\n" . $one[1], 'all' === $one[0] ? array( 'all' => true, 'by' => $main ) : array() );
 	}
 }
 
@@ -2454,7 +2461,8 @@ function qtrad_readable_conflicts( $items, $changes, $total ) {
 				$space = $between( $own['lang'], min( $one, $from ), max( $one, $from ) );
 				$same  = '' === trim( $space ) ? trim( $shared['text'] ) === trim( $own['text'] ) : ( $one < $from ? $shared['text'] . $space === $space . $own['text'] : $own['text'] . $space === $space . $shared['text'] );
 				$same  = $same && empty( $used[ $n ][ $own['lang'] ] );
-				if ( ! $same && ( $one !== $from || $breaks( $shared['text'] ) !== $breaks( $own['text'] ) ) ) {
+				if ( ! $same && ( $one !== $from || $breaks( $shared['text'] ) || $breaks( $own['text'] ) ) ) {
+					// Two new paragraphs at the same place are two paragraphs.
 					continue;
 				}
 			} elseif ( $one === $two ? $one < $from || $one > $to || ( ( $one === $from || $one === $to ) && $breaks( $shared['text'] ) ) : ( $from === $to ? $from <= $one || $from >= $two : $from >= $two || $to <= $one ) ) {

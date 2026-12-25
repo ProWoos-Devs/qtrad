@@ -907,6 +907,32 @@ $gone(); set($ids[0], array('post_content' => '[:en]' . p('Old') . '[:de]' . p('
 check('An old revision without this language, and it is wanted back', array('done', 'Old', 'Alt', true), array($answer, $new[0], $new[1], strpos($new[2], 'Uno') === 0));
 $reset(); set($ids[0], array('post_content' => $spanish(get($ids[0])) . "\n\n" . p('Wohin'))); $back(); qtrad_readable_answer($ids[0], $key('loose'), 'es'); set($ids[0], array('post_content' => p('Plain'))); $back(); qtrad_readable_answer($ids[0], $key('changed'), 'discard');
 check('The same with an answer that gave this language more text: it ends', array('edited', 'done', p('Plain')), array(qtrad_readable_answer($ids[0], $key('removed'), 'keep'), qtrad_readable_answer($ids[0], $key('removed'), 'remove'), get($ids[0])));
+// The sixth review: answers after a later edit, and more than one new paragraph at the end.
+$flat = function($id) { $texts = array(); foreach (array('en', 'de', 'es') as $code) $texts[$code] = trim(preg_replace('~\s+~', ' ', strip_tags(qtrad_readable_text(qtrad_language_blocks(get($id)), $code)['text']))); return $texts; };
+$group = whole(p('One'), p('Eins'), p('Uno')) . "\n\n" . p('Shared') . "\n\n" . whole(p('Three'), p('Drei'), p('Tres'));
+$start = function($edit) use ($ids, $wpdb, $group, $original, $forward, $back) { $wpdb->query("DELETE FROM {$wpdb->prefix}qtrad_originals"); set($ids[0], array('post_content' => $group) + array_intersect_key($original[0], array('post_title' => 1, 'post_excerpt' => 1))); $forward(); set($ids[0], array('post_content' => $edit(get($ids[0])))); $back(); };
+$start(function($text) { return str_replace("Tres</p>\n<!-- /wp:paragraph -->", "Tres</p>\n<!-- /wp:paragraph -->\n\n" . p('Nuevo'), $text) . "\n\n" . p('Below'); });
+check('A paragraph for all languages below, and one at the end of the last accordion: both', array('done', array('en' => 'One Shared Three Below', 'de' => 'Eins Shared Drei Below', 'es' => 'Uno Shared Tres Nuevo Below')), array(qtrad_readable_answer($ids[0], $key('loose'), 'all'), $flat($ids[0])));
+foreach (array('all', 'de') as $one) { $start(function($text) { return $text . "\n\n" . p('Below'); }); set($ids[0], array('post_content' => str_replace(array('One', 'Uno'), array('One more', 'Uno más'), get($ids[0]))));
+    check("Edited in two languages before the answer $one: all of it, and shared text stays shared", array('done', array('en' => 'One more Shared Three' . ($one === 'all' ? ' Below' : ''), 'de' => 'Eins Shared Drei Below', 'es' => 'Uno más Shared Tres' . ($one === 'all' ? ' Below' : '')), 1), array(qtrad_readable_answer($ids[0], $key('loose'), $one), $flat($ids[0]), substr_count(get($ids[0]), 'Shared'))); }
+$start($spanish); set($ids[0], array('post_content' => str_replace('One', 'One more', get($ids[0])))); $answer = qtrad_readable_answer($ids[0], $key('removed'), 'remove');
+check('A language removed after an edit in another one: nothing of it stays', array('done', false, 1), array($answer, isset(array_filter(qtrad_readable_languages(get($ids[0])))['es']), substr_count(get($ids[0]), 'Shared')));
+$start($spanish); set($ids[0], array('post_title' => str_replace('Título', 'Título nuevo', get($ids[0], 'post_title')), 'post_content' => preg_replace('~\[:es\].*?(?=\[:\])~s', '', get($ids[0]))));
+check('Its title edited and its text taken out by hand: "remove" ends it, the new title stays', array('done', 1, 0), array(qtrad_readable_answer($ids[0], $key('removed'), 'remove'), substr_count(get($ids[0], 'post_title'), 'Título nuevo'), substr_count(get($ids[0]), 'Uno')));
+$start(function($text) { return $text . "\n\n" . p('A longer paragraph below'); }); $count = 0; $kill = function($query) use (&$count) { if (preg_match('~^(?:DELETE FROM|UPDATE) \S*qtrad_originals (?:WHERE id|SET edited)~', $query) && ++$count === 2) throw new Interrupted(); return $query; };
+add_filter('query', $kill); try { qtrad_readable_answer($ids[0], $key('loose'), 'de'); } catch (Interrupted $e) {} remove_filter('query', $kill); $there = substr_count(get($ids[0]), 'A longer paragraph below'); set($ids[0], array('post_content' => str_replace(array('Eins', 'Drei'), array('Eins neu', 'Drei neu'), get($ids[0])))); $back();
+check('Stopped after an answer was written, then edited: not asked again', array(1, 1, 0), array($there, substr_count(get($ids[0]), 'A longer paragraph below'), count(qtrad_readable_questions($ids[0]))));
+// The site moves, also to an address that begins with the old one.
+$address = get_option('home'); $moves = array(array('/blog'), array('/blog', '/blog/two'));
+foreach ($moves as $steps) foreach (array('de', 'all', 'restored') as $one) {
+    $at = $address; $home = function() use (&$at) { return $at; }; add_filter('pre_option_home', $home); add_filter('pre_option_siteurl', $home); $link = function($word) use ($address) { return p("$word <a href=\"$address/page\">x</a>"); };
+    $wpdb->query("DELETE FROM {$wpdb->prefix}qtrad_originals"); set($ids[0], array('post_content' => whole($link('One'), $link('Eins'), $link('Uno'))) + array_intersect_key($original[0], array('post_title' => 1, 'post_excerpt' => 1))); $forward();
+    foreach ($steps as $i => $path) { $was = $at; $at = $address . $path; set($ids[0], array('post_content' => str_replace("$was/page", "$at/page", get($ids[0])) . ($i ? '' : "\n\n" . p('Below')))); if (!$i) $back(); }
+    if ($one === 'restored') { set($ids[0], array('post_content' => p('Bare'))); $back(); }
+    $answer = qtrad_readable_answer($ids[0], $key($one === 'restored' ? 'changed' : 'loose'), $one);
+    check('Moved to ' . implode(' and ', $steps) . ", answer $one: the address of now", array($one === 'restored' ? 'review' : 'done', 3, 3), array($answer, substr_count(get($ids[0]), '/page"'), substr_count(get($ids[0]), "\"$at/page\"")));
+    remove_filter('pre_option_home', $home); remove_filter('pre_option_siteurl', $home);
+}
 // The settings change while questions are open.
 foreach (array('discard', 'de') as $one) {
     $open(array()); $back(); $custom = get_option('qtrad_settings'); update_option('qtrad_settings', array('write_format' => 'swirly') + (array) $custom); update_option('qtranslate_language_names', $names = get_option('qtranslate_language_names')); qtrad_reset_config();

@@ -284,7 +284,7 @@ function qtrad_readable_restored( $id, $rows, $damaged, $other = null, $new = tr
 			// Edited right after it was written, not stored as sent, or without its languages. The original stays until somebody has looked.
 			$key         = qtrad_readable_changed_key( $field, $other[ $field ] );
 			$questions   = array_values( array_filter( $questions, function ( $question ) use ( $key ) { return $question['key'] !== $key; } ) );
-			$questions[] = array( 'key' => $key, 'field' => $field, 'reason' => 'changed', 'language' => '', 'old' => $row['restored'], 'new' => $other[ $field ], 'answers' => qtrad_has_lang_tags( $row['restored'] ) ? array( 'restored', 'discard' ) : array( 'discard' ), 'answer' => '' );
+			$questions[] = array( 'key' => $key, 'field' => $field, 'reason' => 'changed', 'language' => '', 'old' => $row['restored'], 'new' => $other[ $field ], 'answers' => qtrad_has_lang_tags( $row['restored'] ) ? array( 'restored', 'discard' ) : array( 'discard' ), 'answer' => '', 'site' => qtrad_readable_site_now() );
 			$rows[ $field ]['questions'] = qtrad_readable_json( $questions );
 			$change = true;
 		}
@@ -488,6 +488,7 @@ function qtrad_readable_write_answers( $id, $rows ) {
 			}
 		}
 	}
+	$sites    = array_column( array_merge( $asked, $notes ), 'site' );
 	$edited   = array_column( $rows, 'edited', 'field' );
 	$restored = array_column( $rows, 'restored', 'field' );
 	$before   = $restored;
@@ -503,8 +504,23 @@ function qtrad_readable_write_answers( $id, $rows ) {
 		$goal[ $field ] = qtrad_readable_later( $restored[ $field ], $before[ $field ], $merged['fields'][ $field ] );
 		$goal[ $field ] = null === $goal[ $field ] ? $merged['fields'][ $field ] : $goal[ $field ];
 	}
-	$ready = false;
-	for ( $try = 0; $try < 3 && ! $ready; $try++ ) {
+	$refuse = function ( $other ) use ( $rows ) {
+		// The questions stay open.
+		foreach ( $rows as $field => $row ) {
+			$questions = json_decode( $row['questions'], true );
+			foreach ( is_array( $questions ) ? $questions : array() as $i => $question ) {
+				$questions[ $i ]['answer'] = empty( $question['written'] ) ? '' : $question['answer'];
+				if ( isset( $other[ $question['key'] ] ) ) {
+					$questions[ $i ]['new'] = $other[ $question['key'] ];
+					$questions[ $i ]['key'] = qtrad_readable_changed_key( $field, $other[ $question['key'] ] );
+				}
+			}
+			qtrad_originals_save_review( array( 'questions' => qtrad_readable_json( $questions ), 'state' => 'review' ) + $row );
+		}
+		return 'edited';
+	};
+	$ready  = false;
+	for ( $try = 0; $try < 4 && ! $ready; $try++ ) {
 		$post = qtrad_readable_stored_post( $id );
 		if ( ! $post ) {
 			return 'deleted';
@@ -513,12 +529,13 @@ function qtrad_readable_write_answers( $id, $rows ) {
 		$new     = array();
 		$other   = array();
 		foreach ( $rows as $field => $row ) {
-			$move          = qtrad_readable_move( $row, $current[ $field ] );
+			$move          = qtrad_readable_move( $row, $current[ $field ], $sites ? $sites[0] : null );
 			$target        = $move( $goal[ $field ] );
 			$new[ $field ] = $current[ $field ] === $move( $restored[ $field ] ) ? $target : qtrad_readable_later( $current[ $field ], $move( $before[ $field ] ), $move( $merged['fields'][ $field ] ) );
-			$gone          = array_filter( $open, function ( $question ) { return ! in_array( $question['answer'], array( 'remove', 'discard' ), true ); } );
-			if ( null === $new[ $field ] && ! $gone && ! array_filter( qtrad_readable_languages( $current[ $field ] ) ) ) {
-				// Somebody has decided to go on without the languages. There is nothing left that this could take away.
+			$adds          = array_filter( $open, function ( $question ) { return ! in_array( $question['answer'], array( 'remove', 'discard' ), true ); } );
+			$about         = in_array( $field, array_column( $open, 'field' ), true );
+			if ( null === $new[ $field ] && ! $adds && ( ! $about || ! array_filter( qtrad_readable_languages( $current[ $field ] ) ) ) ) {
+				// Nothing is left that this could take away, or it is in a title edited since, which the question did not show.
 				$new[ $field ] = $current[ $field ];
 			}
 			foreach ( $open as $question ) {
@@ -535,27 +552,16 @@ function qtrad_readable_write_answers( $id, $rows ) {
 			}
 		}
 		if ( $other || in_array( null, $new, true ) ) {
-			// Changed since in the same language. The question stays open.
-			foreach ( $rows as $field => $row ) {
-				$questions = json_decode( $row['questions'], true );
-				foreach ( is_array( $questions ) ? $questions : array() as $i => $question ) {
-					$questions[ $i ]['answer'] = empty( $question['written'] ) ? '' : $question['answer'];
-					if ( isset( $other[ $question['key'] ] ) ) {
-						$questions[ $i ]['new'] = $other[ $question['key'] ];
-						$questions[ $i ]['key'] = qtrad_readable_changed_key( $field, $other[ $question['key'] ] );
-					}
-				}
-				qtrad_originals_save_review( array( 'questions' => qtrad_readable_json( $questions ), 'state' => 'review' ) + $row );
-			}
-			return 'edited';
+			// Changed since in the same place.
+			return $refuse( $other );
 		}
 		$ready = qtrad_same_texts( $current, $new );
-		if ( ! $ready ) {
+		if ( ! $ready && $try < 3 ) {
 			qtrad_readable_replace( $id, $current, $new, reset( $rows )['token'] );
 		}
 	}
 	if ( ! $ready ) {
-		return 'edited';
+		return $refuse( array() );
 	}
 	clean_post_cache( $id );
 	qtrad_readable_index( $id );
@@ -587,7 +593,7 @@ function qtrad_readable_write_answers( $id, $rows ) {
 
 /**
  * A stored text after an answer. The post may have been edited since it was restored; then only the
- * languages the answer is about change, if they are still as restored.
+ * places the answer is about change, or its languages if they are still as restored.
  *
  * @return string|null Null when they are not.
  */
@@ -597,6 +603,10 @@ function qtrad_readable_later( $current, $restored, $new ) {
 	}
 	if ( $current === $restored ) {
 		return $new;
+	}
+	$both = qtrad_readable_both( $current, $restored, $new );
+	if ( null !== $both ) {
+		return $both;
 	}
 	$now   = qtrad_language_blocks( $current );
 	$old   = qtrad_language_blocks( $restored );
@@ -620,6 +630,11 @@ function qtrad_readable_later( $current, $restored, $new ) {
 		if ( ! $has ) {
 			return null;
 		}
+		$piece = qtrad_readable_new_piece( $from, $to );
+		if ( strlen( $piece ) >= 20 && false !== strpos( $is, $piece ) && false === strpos( $from, $piece ) ) {
+			// Written before a run was stopped, and edited since.
+			continue;
+		}
 		$done = false;
 		if ( rtrim( $is ) !== rtrim( $from ) ) {
 			return null;
@@ -627,6 +642,112 @@ function qtrad_readable_later( $current, $restored, $new ) {
 		$changes[] = qtrad_readable_change( (string) $lang, 0, strlen( $is ), $to, array( 'region' => array( 0, strlen( $is ) ) ) );
 	}
 	return $done ? $current : qtrad_readable_apply( $current, $changes );
+}
+
+/** What is new in a text between what it has in common with the old one. */
+function qtrad_readable_new_piece( $old, $new ) {
+	$size  = min( strlen( $old ), strlen( $new ) );
+	$start = strspn( $old ^ $new, "\0" );
+	$end   = 0;
+	while ( $end < $size - $start && $old[ strlen( $old ) - 1 - $end ] === $new[ strlen( $new ) - 1 - $end ] ) {
+		$end++;
+	}
+	return trim( substr( $new, $start, strlen( $new ) - $start - $end ) );
+}
+
+/**
+ * Two versions of a stored text put together, if they differ from it at other markers and texts between markers.
+ *
+ * @return string|null Null when they do not.
+ */
+function qtrad_readable_both( $one, $old, $two ) {
+	$from  = qtrad_language_blocks( $old );
+	$mine  = qtrad_readable_steps( $from, qtrad_language_blocks( $one ) );
+	$yours = qtrad_readable_steps( $from, qtrad_language_blocks( $two ) );
+	if ( null === $mine || null === $yours ) {
+		return null;
+	}
+	foreach ( $mine as $a ) {
+		foreach ( $yours as $b ) {
+			$point = $a[0] === $a[1] || $b[0] === $b[1];
+			if ( $point ? $a[0] <= $b[1] && $b[0] <= $a[1] : $a[0] < $b[1] && $b[0] < $a[1] ) {
+				// At the same place, or it is not clear which comes first.
+				return null;
+			}
+		}
+	}
+	$steps = array_merge( $mine, $yours );
+	usort( $steps, function ( $a, $b ) { return $b[0] - $a[0]; } );
+	$list = $from;
+	foreach ( $steps as $step ) {
+		array_splice( $list, $step[0], $step[1] - $step[0], $step[2] );
+	}
+	$text  = implode( '', $list );
+	$parts = array_map( 'qtrad_language_blocks', array( $old, $one, $two, $text ) );
+	$has   = array_map( function ( $value ) { return array_filter( qtrad_readable_languages( $value ) ); }, array( $old, $one, $two, $text ) );
+	foreach ( $has[0] + $has[1] + $has[2] + $has[3] as $lang => $yes ) {
+		$texts = array_map( function ( $blocks ) use ( $lang ) { return qtrad_readable_text( $blocks, $lang )['text']; }, $parts );
+		if ( $texts[0] !== $texts[1] && $texts[0] !== $texts[2] ) {
+			if ( isset( $has[0][ $lang ] ) && ( ! isset( $has[1][ $lang ] ) || ! isset( $has[2][ $lang ] ) ) ) {
+				// Removed in one, edited in the other.
+				return null;
+			}
+		} elseif ( $texts[3] !== ( $texts[0] === $texts[1] ? $texts[2] : $texts[1] ) ) {
+			return null;
+		}
+	}
+	return $text;
+}
+
+/**
+ * How one list becomes another.
+ *
+ * @return array[]|null list of array( start, end in the old one, what stands there now ); null when there is too much to compare.
+ */
+function qtrad_readable_steps( $old, $new ) {
+	$start = 0;
+	$end   = 0;
+	$least = min( count( $old ), count( $new ) );
+	while ( $start < $least && $old[ $start ] === $new[ $start ] ) {
+		$start++;
+	}
+	while ( $end < $least - $start && $old[ count( $old ) - 1 - $end ] === $new[ count( $new ) - 1 - $end ] ) {
+		$end++;
+	}
+	$a = array_slice( $old, $start, count( $old ) - $start - $end );
+	$b = array_slice( $new, $start, count( $new ) - $start - $end );
+	$m = count( $a );
+	$n = count( $b );
+	if ( $m * $n > 90000 ) {
+		return null;
+	}
+	$size = array_fill( 0, $m + 1, array_fill( 0, $n + 1, 0 ) );
+	for ( $i = $m - 1; $i >= 0; $i-- ) {
+		for ( $j = $n - 1; $j >= 0; $j-- ) {
+			$size[ $i ][ $j ] = $a[ $i ] === $b[ $j ] ? $size[ $i + 1 ][ $j + 1 ] + 1 : max( $size[ $i + 1 ][ $j ], $size[ $i ][ $j + 1 ] );
+		}
+	}
+	$steps = array();
+	$open  = null;
+	$i     = 0;
+	$j     = 0;
+	while ( $i < $m || $j < $n ) {
+		if ( $i < $m && $j < $n && $a[ $i ] === $b[ $j ] ) {
+			$steps = null === $open ? $steps : array_merge( $steps, array( $open ) );
+			$open  = null;
+			$i++;
+			$j++;
+			continue;
+		}
+		$open = null === $open ? array( $start + $i, $start + $i, array() ) : $open;
+		if ( $j < $n && ( $i === $m || $size[ $i ][ $j + 1 ] >= $size[ $i + 1 ][ $j ] ) ) {
+			$open[2][] = $b[ $j++ ];
+		} else {
+			$i++;
+			$open[1] = $start + $i;
+		}
+	}
+	return null === $open ? $steps : array_merge( $steps, array( $open ) );
 }
 
 /* Posts with accordions but without copies: duplicates, imports, or a lost table. */

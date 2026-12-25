@@ -91,8 +91,8 @@ function qtrad_readable_fits( $texts, $spare = 1 ) {
 		$need += 45 * strlen( $text ) + 1100 * substr_count( $text, '<' ) + 3300 * substr_count( $text, "\n\n" );
 		$size  = max( $size, strlen( $text ) );
 	}
-	// One statement holds the edited text, the result and the questions, in hexadecimal.
-	return ( $limit <= 0 || $need * $spare < $limit - memory_get_usage() ) && 4 * $size * $spare + 65536 < qtrad_originals_packet();
+	// One statement holds the edited text and the result in hexadecimal, and there can be a question with both of them.
+	return ( $limit <= 0 || $need * $spare < $limit - memory_get_usage() ) && ( $spare > 1 ? 6 : 4 ) * $size * $spare + 65536 < qtrad_originals_packet();
 }
 
 /**

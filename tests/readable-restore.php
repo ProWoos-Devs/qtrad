@@ -378,6 +378,7 @@ foreach (array('classic' => function($text) { return $text; }, 'blocks' => 'p') 
     check("Another currency everywhere and another price on top, $label", array('de' => $wrap('Zimmer 12 CHF'), 'en' => $wrap('Room 12 CHF'), 'es' => $wrap('Cuarto 12 CHF')), texts(trip($room, $everywhere(array('EUR' => 'CHF'), $top(array('10' => '12'))))));
     $phone = row($wrap('Tel 20 ' . whole('rooms', 'Zimmer', 'cuartos')));
     check("Added everywhere, and the word beside it changed on top, $label", array('de' => $wrap('ca. 20 Zimmer'), 'en' => $wrap('ca. 20 rooms'), 'es' => $wrap('ca. 20 cuartos')), texts(trip($phone, $everywhere(array('20' => 'ca. 20'), $top(array('Tel ca.' => 'ca.'))))));
+    check("  or changed in one accordion, $label", $wrap('Fon ca. 20 Zimmer'), texts(trip($phone, $everywhere(array('20' => 'ca. 20'), $in('de', array('Tel' => 'Fon')))))['de']);
     $net = row($wrap('Netto Hotel 555, Calle Mar 7, Marbella, Costa Sol ' . whole('rooms', 'Zimmer', 'cuartos')));
     check("Changed everywhere, and the word beside it on top, $label", array('de' => $wrap('Brutto Pension 555, Calle Mar 7, Marbella, Costa Sol Zimmer'), 'en' => $wrap('Brutto Pension 555, Calle Mar 7, Marbella, Costa Sol rooms'), 'es' => $wrap('Brutto Pension 555, Calle Mar 7, Marbella, Costa Sol cuartos')), texts(trip($net, $everywhere(array('Hotel' => 'Pension'), $top(array('Netto' => 'Brutto'))))));
     $end = row($wrap(whole('Our hotel', 'Unser Hotel', 'Casa') . ' 20 EUR ' . whole('net', 'netto', 'neto')));
@@ -777,6 +778,8 @@ add_filter('query', $other); $report = $back(); remove_filter('query', $other); 
 $reset(); $wpdb->delete($wpdb->posts, array('ID' => $ids[0])); $wpdb->insert($wpdb->posts, array('ID' => $ids[0], 'post_type' => 'page', 'post_date' => '2026-12-01 10:00:00', 'post_title' => 'Impressum', 'post_content' => p('Versand'), 'post_excerpt' => '') + $original[0]);
 $report = $back(); check('Another post with the same ID: listed and left alone', array(array(array($ids[0], '', 'other')), 'Impressum', p('Versand'), 3), array($report['skipped'], get($ids[0], 'post_title'), get($ids[0]), count(qtrad_originals_rows('post', $ids[0]))));
 $reset(); set($ids[0], array('post_date' => '2026-12-01 10:00:00', 'post_type' => 'page')); $back(); check('The same post with another date and type is restored', true, $whole($ids[0]));
+$reset(); set($ids[0], array('post_date' => '2026-12-01 10:00:00', 'post_title' => 'New', 'post_excerpt' => 'New', 'post_content' => str_replace('Two', 'Second', get($ids[0])))); $report = $back();
+check('  also when every text was edited', array(array(), whole('New', 'Titel', 'Título')), array($report['skipped'], get($ids[0], 'post_title')));
 // A damaged copy with a question.
 $reset(); set($ids[0], array('post_content' => get($ids[0]) . "\n\n" . p('Wohin'))); $back(); $wpdb->query("UPDATE {$wpdb->prefix}qtrad_originals SET questions = LEFT(questions, 20) WHERE object_id = {$ids[0]} AND field = 'post_content'"); $report = $back();
 check('Damaged while its question is open: listed, and can be given up', array(array(array($ids[0], 'post_content', 'damaged')), 'done', true, array()), array($report['skipped'], qtrad_readable_rebuild_post($ids[0], true), $whole($ids[0]), qtrad_originals_rows('post', $ids[0])));
@@ -791,7 +794,7 @@ check('The second answer cannot be written: the first one stays', array('review'
 $reset(); qtrad_readable_undo_post($ids[0]); set($ids[0], array('post_title' => '[:en]Title 😀[:de]Titel 😀[:]')); $charset = $wpdb->charset; $wpdb->set_charset($wpdb->dbh, 'utf8'); $wpdb->charset = 'utf8'; $report = qtrad_readable_save($ids[0] - 1, 1); $wpdb->charset = $charset; $wpdb->set_charset($wpdb->dbh, $charset);
 check('Characters that do not get through the connection: not converted', array(array(array($ids[0], '', 'charset')), '[:en]Title 😀[:de]Titel 😀[:]'), array($report['skipped'], get($ids[0], 'post_title')));
 // Percent signs count as one byte, a limit can be a text.
-$reset(); qtrad_readable_undo_post($ids[0]); $links = str_repeat('%C3%A4', 60000); set($ids[0], array('post_content' => str_replace('Zwei', $links, $three['post_content']))); $report = array(qtrad_readable_save($ids[0] - 1, 1)['saved'], qtrad_readable_write($ids[0] - 1, 1)['written']); $back();
+$reset(); qtrad_readable_undo_post($ids[0]); $links = str_repeat('%', 300000); set($ids[0], array('post_content' => str_replace('Zwei', $links, $three['post_content']))); $report = array(qtrad_readable_save($ids[0] - 1, 1)['saved'], qtrad_readable_write($ids[0] - 1, 1)['written']); $back();
 check('A text with very many percent signs', array(array(1, 1), str_replace('Zwei', $links, $three['post_content'])), array($report, get($ids[0])));
 $reset(); $report = qtrad_readable_restore(0, '2'); check('A limit given as text', $ids[1], $report['next']); $back();
 // Preview and save look at the size first.

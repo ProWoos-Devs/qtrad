@@ -36,7 +36,7 @@ function qtrad_readable_merge( $rows, $current, $answers = array() ) {
 			continue;
 		}
 		$row = qtrad_readable_moved_site( $rows[ $column ], $current[ $column ] );
-		$now = $current[ $column ];
+		$now = qtrad_readable_line_ends( $row['written'], $current[ $column ] );
 		$merge['texts'][ $column ]   = $row['original'];
 		$merge['changes'][ $column ] = array();
 		if ( $now === $row['written'] || $now === $row['original'] ) {
@@ -76,6 +76,40 @@ function qtrad_readable_merge( $rows, $current, $answers = array() ) {
 		$merge['texts'][ $column ] = $value;
 	}
 	return array( 'fields' => $merge['texts'], 'questions' => $merge['questions'] );
+}
+
+/**
+ * An edited text with the line ends it had. The classic editor and every form send "\r\n" for all
+ * of them, which nobody has typed.
+ */
+function qtrad_readable_line_ends( $written, $now ) {
+	if ( $now === $written || ( false === strpos( $now, "\r" ) && false === strpos( $written, "\r" ) ) ) {
+		return $now;
+	}
+	// Texts at even, line ends at odd places.
+	$old   = preg_split( '~(\r?\n)~', $written, -1, PREG_SPLIT_DELIM_CAPTURE );
+	$new   = preg_split( '~(\r?\n)~', $now, -1, PREG_SPLIT_DELIM_CAPTURE );
+	$lines = function ( $parts ) { return array_values( array_filter( $parts, function ( $i ) { return 0 === $i % 2; }, ARRAY_FILTER_USE_KEY ) ); };
+	$usual = 2 * substr_count( $written, "\r\n" ) > substr_count( $written, "\n" ) ? "\r\n" : "\n";
+	$ends  = array();
+	$at    = array( 0, 0 );
+	$total = array( intdiv( count( $old ) + 1, 2 ), intdiv( count( $new ) + 1, 2 ) );
+	foreach ( array_merge( qtrad_readable_differences( $lines( $old ), $lines( $new ) ), array( array( $total[0], $total[0], $total[1], $total[1] ) ) ) as $gap ) {
+		for ( ; $at[1] < $gap[2]; $at[0]++, $at[1]++ ) {
+			$ends[ $at[1] ] = isset( $old[ 2 * $at[0] + 1 ] ) ? $old[ 2 * $at[0] + 1 ] : $usual;
+		}
+		for ( ; $at[1] < $gap[3]; $at[1]++ ) {
+			// An edited line has the end of the one it was.
+			$line           = 2 * min( $gap[0] + $at[1] - $gap[2], $gap[1] - 1 ) + 1;
+			$ends[ $at[1] ] = $gap[0] < $gap[1] && isset( $old[ $line ] ) ? $old[ $line ] : $usual;
+		}
+		$at = array( $gap[1], $gap[3] );
+	}
+	$text = '';
+	for ( $i = 0; $i < $total[1]; $i++ ) {
+		$text .= $new[ 2 * $i ] . ( isset( $new[ 2 * $i + 1 ] ) ? ( isset( $ends[ $i ] ) ? $ends[ $i ] : $usual ) : '' );
+	}
+	return $text;
 }
 
 /**
@@ -228,12 +262,13 @@ function qtrad_readable_differences( $old, $new ) {
 	if ( $start === $n || $start === $m || ( $n - $start ) * ( $m - $start ) > 1000000 ) {
 		return array( array( $start, $n, $start, $m ) );
 	}
-	// The longest common subsequence, one row of the table per old entry.
+	// The longest common subsequence, one row of the table per old entry. A word counts more than a space.
 	$table = array( $n => array_fill( $start, $m - $start + 1, 0 ) );
 	for ( $i = $n - 1; $i >= $start; $i-- ) {
 		$table[ $i ] = array_fill( $start, $m - $start + 1, 0 );
+		$counts      = '' === trim( $old[ $i ] ) ? 1 : 10;
 		for ( $j = $m - 1; $j >= $start; $j-- ) {
-			$table[ $i ][ $j ] = $old[ $i ] === $new[ $j ] ? $table[ $i + 1 ][ $j + 1 ] + 1 : max( $table[ $i + 1 ][ $j ], $table[ $i ][ $j + 1 ] );
+			$table[ $i ][ $j ] = $old[ $i ] === $new[ $j ] ? $table[ $i + 1 ][ $j + 1 ] + $counts : max( $table[ $i + 1 ][ $j ], $table[ $i ][ $j + 1 ] );
 		}
 	}
 	$result = array();
@@ -285,14 +320,29 @@ function qtrad_readable_gaps( $old, $new ) {
 		if ( $gap[1] - $gap[0] === $gap[3] - $gap[2] ) {
 			// As many parts of the same kinds: each one was changed on its own.
 			$pairs = array();
+			$gone  = array();
+			$added = array();
 			for ( $i = 0; $i < $gap[1] - $gap[0]; $i++ ) {
-				$one = qtrad_readable_kinds( substr( $old, $old_units[ $gap[0] + $i ][0], $old_units[ $gap[0] + $i ][1] - $old_units[ $gap[0] + $i ][0] ) );
-				$two = qtrad_readable_kinds( substr( $new, $new_units[ $gap[2] + $i ][0], $new_units[ $gap[2] + $i ][1] - $new_units[ $gap[2] + $i ][0] ) );
+				$one         = substr( $old, $old_units[ $gap[0] + $i ][0], $old_units[ $gap[0] + $i ][1] - $old_units[ $gap[0] + $i ][0] );
+				$two         = substr( $new, $new_units[ $gap[2] + $i ][0], $new_units[ $gap[2] + $i ][1] - $new_units[ $gap[2] + $i ][0] );
+				$gone[ $i ]  = array_diff_key( qtrad_readable_words( $one ), qtrad_readable_words( $two ) );
+				$added[ $i ] = array_diff_key( qtrad_readable_words( $two ), qtrad_readable_words( $one ) );
+				$one         = qtrad_readable_kinds( $one );
+				$two         = qtrad_readable_kinds( $two );
 				if ( ( $one ? $one[0] : '' ) !== ( $two ? $two[0] : '' ) ) {
 					$pairs = array( $gap );
 					break;
 				}
 				$pairs[] = array( $gap[0] + $i, $gap[0] + $i + 1, $gap[2] + $i, $gap[2] + $i + 1 );
+			}
+			foreach ( count( $pairs ) > 1 ? $gone : array() as $i => $words ) {
+				foreach ( $added as $j => $others ) {
+					if ( $i !== $j && 2 * count( array_intersect_key( $words, $others ) ) > count( $words ) ) {
+						// Its text is in another one now, so they are not in the same order.
+						$pairs = array( $gap );
+						break 2;
+					}
+				}
 			}
 		}
 		foreach ( $pairs as $pair ) {
@@ -307,7 +357,7 @@ function qtrad_readable_gaps( $old, $new ) {
 /**
  * The changed words of a text.
  *
- * @return array[] array( from, to in the old text, new text ).
+ * @return array[] array( from, to in the old text, new text, whole words before, whole words after ).
  */
 function qtrad_readable_word_changes( $old, $new ) {
 	$cut = function ( $text ) {
@@ -346,6 +396,7 @@ function qtrad_readable_word_changes( $old, $new ) {
 		$to   = $old_at[ $gap[1] ];
 		$text = substr( $new, $new_at[ $gap[2] ], $new_at[ $gap[3] ] - $new_at[ $gap[2] ] );
 		$was  = substr( $old, $from, $to - $from );
+		$both = array( $was, $text );
 		// Without the characters that are the same at both ends, but never in the middle of one.
 		$max  = min( strlen( $was ), strlen( $text ) );
 		$head = strspn( substr( $was, 0, $max ) ^ substr( $text, 0, $max ), "\0" );
@@ -362,7 +413,7 @@ function qtrad_readable_word_changes( $old, $new ) {
 		while ( $tail > 0 && ( qtrad_readable_inside_character( $was, strlen( $was ) - $tail ) || qtrad_readable_inside_character( $text, strlen( $text ) - $tail ) ) ) {
 			--$tail;
 		}
-		$changes[] = array( $from + $head, $to - $tail, substr( $text, 0, strlen( $text ) - $tail ) );
+		$changes[] = array( $from + $head, $to - $tail, substr( $text, 0, strlen( $text ) - $tail ), $both[0], $both[1] );
 	}
 	return $changes;
 }
@@ -467,6 +518,27 @@ function qtrad_readable_merge_main( &$merge, $column, $row, $text, $written, $no
 		$new                     = substr( $now, $part['gap'][2], $part['gap'][3] - $part['gap'][2] );
 		$parts[ $i ]['gone']    = array_diff_key( qtrad_readable_words( $old ), qtrad_readable_words( $new ) );
 		$parts[ $i ]['added']   = array_diff_key( qtrad_readable_words( $new ), qtrad_readable_words( $old ) );
+	}
+	// Text of the language on top that now stands where something shared was has been moved, and so has a shared text
+	// that now stands somewhere else. Neither is a new wording for all languages.
+	foreach ( $parts as $i => $part ) {
+		if ( ! $part['certain'] || ! array_filter( $part['changes'], function ( $change ) { return $change['all'] && '' !== $change['text']; } ) ) {
+			continue;
+		}
+		foreach ( array( array( 'added', 'gone' ), array( 'gone', 'added' ) ) as $way ) {
+			$found = array();
+			foreach ( $parts as $j => $other ) {
+				$here = $i === $j ? array() : array_intersect_key( $part[ $way[0] ], $other[ $way[1] ] );
+				if ( $here ) {
+					$found[ $j ] = count( $here );
+				}
+			}
+			if ( 2 * array_sum( $found ) > count( $part[ $way[0] ] ) ) {
+				arsort( $found );
+				$parts[ $i ]['certain'] = false;
+				$parts[ $i ]['with']    = key( $found );
+			}
+		}
 	}
 	// Text that went from a clear place to an unclear one, or back, is a part of the question. Else it would be missing, or there twice.
 	do {
@@ -623,7 +695,22 @@ function qtrad_readable_main_changes( $original, $items, $own, $text, $lang, $pl
 	$old     = substr( $written, $gap[0], $gap[1] - $gap[0] );
 	$changes = array();
 	$last    = null;
-	foreach ( qtrad_readable_word_changes( $old, $new ) as $change ) {
+	$words   = qtrad_readable_word_changes( $old, $new );
+	$gone    = array();
+	$added   = array();
+	foreach ( $words as $i => $change ) {
+		$gone[ $i ]  = qtrad_readable_words( $change[3] );
+		$added[ $i ] = qtrad_readable_words( $change[4] );
+	}
+	foreach ( $words as $i => $change ) {
+		foreach ( $gone[ $i ] && $added[ $i ] ? array_keys( $words ) : array() as $j ) {
+			if ( $i !== $j && ( 2 * count( array_intersect_key( $gone[ $i ], $added[ $j ] ) ) > count( $gone[ $i ] ) || 2 * count( array_intersect_key( $added[ $i ], $gone[ $j ] ) ) > count( $added[ $i ] ) ) && ! qtrad_readable_only_own( $own, $text, $gap[0], $gap[1] ) ) {
+				// Replaced here and back in another place: moved, not a new wording.
+				return null;
+			}
+		}
+	}
+	foreach ( $words as $change ) {
 		$from  = $gap[0] + $change[0];
 		$to    = $gap[0] + $change[1];
 		$put   = $change[2];
@@ -1490,6 +1577,7 @@ function qtrad_readable_apply( $original, $changes, $main = '' ) {
 			}
 		}
 	}
+	$bytes = implode( '', array_column( $items, 'text' ) );
 	// Changed for all languages in the main text, and by one language in its accordion: that language keeps its own change.
 	foreach ( $removed as $own ) {
 		if ( $own['all'] ) {
@@ -1508,12 +1596,32 @@ function qtrad_readable_apply( $original, $changes, $main = '' ) {
 			}
 		}
 		foreach ( $added as $a => $text ) {
-			if ( '' === $text['lang'] && $text['at'] >= $own['from'] && $text['at'] <= $own['to'] ) {
+			$within = $text['at'] > $own['from'] && $text['at'] < $own['to'];
+			if ( ! $within && ( $text['at'] === $own['from'] || $text['at'] === $own['to'] ) && $changes[ $text['n'] ]['from'] === $changes[ $text['n'] ]['to'] ) {
+				// Put in right next to a word that this language has changed.
+				$within = 1 !== preg_match( '~\s~', $bytes[ $text['at'] === $own['from'] ? $own['from'] : $own['to'] - 1 ] );
+			}
+			if ( '' === $text['lang'] && $within ) {
 				$added[ $a ]['not'][ $own['lang'] ] = true;
 			}
 		}
 	}
 
+	// The same if that language has put something in the middle of it.
+	foreach ( $added as $own ) {
+		foreach ( '' === $own['lang'] ? array() : $removed as $r => $shared ) {
+			if ( '' !== $shared['lang'] || ! $shared['all'] || $shared['n'] === $own['n'] || $own['at'] <= $shared['from'] || $own['at'] >= $shared['to'] ) {
+				continue;
+			}
+			$removed[ $r ]['except'][ $own['lang'] ] = true;
+			$regions[]                               = array( $shared['from'], $shared['to'] );
+			foreach ( $added as $a => $text ) {
+				if ( $text['n'] === $shared['n'] ) {
+					$added[ $a ]['not'][ $own['lang'] ] = true;
+				}
+			}
+		}
+	}
 	// Text put in front of something comes before the text that replaces it.
 	$replaces = function ( $text ) use ( $changes ) { return $changes[ $text['n'] ]['from'] < $changes[ $text['n'] ]['to']; };
 	$added    = array_merge( array_filter( $added, function ( $text ) use ( $replaces ) { return ! $replaces( $text ); } ), array_filter( $added, $replaces ) );

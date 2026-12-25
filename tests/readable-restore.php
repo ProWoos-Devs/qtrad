@@ -123,7 +123,7 @@ check('M7 the same word changed in an accordion: that language keeps its own', a
 check('M7 the word next to it changed in an accordion: that language keeps its own', array('de' => 'Costs zehn Euro.', 'en' => 'Costs ten EUR net.', 'es' => 'Costs diez EUR net.'), $both('Costs ten EUR net', 'de', 'zehn EUR', 'zehn Euro'));
 $two = row(whole('First words here', 'Erste Worte hier', 'Primeras palabras') . "\n\nCosts [:en]ten[:de]zehn[:es]diez[:] EUR in total.");
 $merged = trip($two, array("First words here\n\nCosts ten EUR in total." => "Costs ten EUR in total today.\n\nFirst new words here"));
-check('M7 paragraphs swapped and edited: asked, not mixed', array('de' => "Erste Worte hier\n\nCosts zehn EUR in total.", 'en' => "First words here\n\nCosts ten EUR in total.", 'es' => "Primeras palabras\n\nCosts diez EUR in total.", '?' => array('moved en')), texts($merged));
+check('M7 paragraphs swapped and edited: asked, not mixed', array('de' => "Erste Worte hier\n\nCosts zehn EUR in total.", 'en' => "First words here\n\nCosts ten EUR in total.", 'es' => "Primeras palabras\n\nCosts diez EUR in total.", '?' => array('shared en')), texts($merged));
 check('M7 part of what the main text replaced is changed in an accordion', array('de' => "Erste Worte hier\n\nCosts zehn Franken in total.", 'en' => "First words here\n\nCosts ten USD.", 'es' => "Primeras palabras\n\nCosts diez USD."), texts(trip($two, function(&$now) { $now['post_content'] = str_replace(array('ten EUR in total', 'zehn EUR'), array('ten USD', 'zehn Franken'), $now['post_content']); })));
 check('M4 next to a shared word', array('de' => 'Costs zehn EUR.', 'en' => 'Costs ten million EUR.', 'es' => 'Costs diez EUR.'), texts(trip($costs, array('ten EUR' => 'ten million EUR'))));
 check('M5 a shared word in one accordion', array('de' => 'Kostet zehn EUR.', 'en' => 'Costs ten EUR.', 'es' => 'Costs diez EUR.'), texts(trip($costs, array('Costs zehn' => 'Kostet zehn'))));
@@ -278,6 +278,15 @@ check('Not UTF-8: listed', array($three['post_title'], array('encoding')), array
 $merged = trip($plain, array("One\n\nTwo" => "One <div>\n\nTwo"));
 check('An open element in the main text alone does no harm', str_replace("One\n\nTwo", "One <div>\n\nTwo", $plain['post_content']), $merged['fields']['post_content']);
 
+// Every form sends "\r\n" for all line ends, and older posts have them.
+foreach (array('\\n' => $plain, '\\r\\n' => array_map(function($text) { return str_replace("\n", "\r\n", $text); }, $plain)) as $label => $post) {
+    foreach (array('\\r\\n' => "\r\n", '\\n' => "\n") as $sent => $end) {
+        $form = function($text) use ($end) { return preg_replace('/\r?\n/', $end, $text); };
+        check("$label sent as $sent: not an edit", array($post, array()), array(trip($post, function(&$now) use ($form) { $now = array_map($form, $now); })['fields'] + $post, trip($post, function(&$now) use ($form) { $now = array_map($form, $now); })['questions']));
+        check("$label sent as $sent with edits", str_replace(array('Two', 'Eins'), array('Second', 'Erstens'), $post['post_content']), trip($post, function(&$now) use ($form) { $now['post_content'] = $form(str_replace(array('Two', 'Eins'), array('Second', 'Erstens'), $now['post_content'])); })['fields']['post_content']);
+    }
+}
+
 // Random posts, random edits: no word is lost, none ends up in another language.
 function fuzz($seed) {
     mt_srand($seed);
@@ -373,7 +382,7 @@ function fuzz($seed) {
 $wrong = array(); $kinds = array('merged' => 0, 'asked' => 0);
 $from = (int) (getenv('QTRAD_FUZZ_FROM') ?: 1); $many = (int) (getenv('QTRAD_FUZZ') ?: 600);
 // The numbers at the end once went wrong.
-foreach (array_merge(range($from, $from + $many - 1), array(1611, 1958, 2681, 3030, 3111, 3216, 3308, 5387, 5478, 8034, 22637)) as $seed) { $one = fuzz($seed); if (isset($one['bad'])) $wrong[] = $one; elseif ($one) $kinds[$one[0]]++; }
+foreach (array_merge(range($from, $from + $many - 1), array(1611, 1958, 2681, 3030, 3111, 3216, 3308, 5387, 5478, 8034, 22637, 37257, 53336, 138188, 237632, 302087, 326495)) as $seed) { $one = fuzz($seed); if (isset($one['bad'])) $wrong[] = $one; elseif ($one) $kinds[$one[0]]++; }
 check("$many random posts with random edits", array(0, array(), true), array(count($wrong), array_slice($wrong, 0, 3), $kinds['merged'] > $many / 4));
 if (getenv('QTRAD_FUZZ')) {
     // More of them, by hand and side by side: no database.

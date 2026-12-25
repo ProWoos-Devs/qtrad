@@ -70,6 +70,12 @@ require_once QTRAD_DIR . 'includes/slugs.php';
 require_once QTRAD_DIR . 'includes/slug-index.php';
 require_once QTRAD_DIR . 'includes/slugs-admin.php';
 require_once QTRAD_DIR . 'includes/migration.php';
+require_once QTRAD_DIR . 'includes/readable.php';
+require_once QTRAD_DIR . 'includes/readable-store.php';
+if ( defined( 'WP_CLI' ) && WP_CLI && class_exists( 'WP_CLI' ) ) {
+	require_once QTRAD_DIR . 'includes/class-qtrad-readable-command.php';
+	WP_CLI::add_command( 'qtrad readable', 'Qtrad_Readable_Command' );
+}
 require_once QTRAD_DIR . 'includes/overview.php';
 require_once QTRAD_DIR . 'includes/admin-fields.php';
 

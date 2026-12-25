@@ -6,6 +6,8 @@
  * reinstalling qTrad picks up where it left off.
  *
  * Only data qTrad derives or caches for itself is removed.
+ * The table qtrad_originals stays too: it may hold the only copy of translations
+ * that were taken out of the posts to make them readable without qTrad.
  */
 
 if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {

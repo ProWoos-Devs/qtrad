@@ -395,6 +395,42 @@ check('Written anew on both sides of a shared paragraph', true, $asks('order', t
 $moved = array('original' => whole('http://old.test/a', 'http://old.test/b', 'c'), 'written' => 'http://old.test/a http://old.test/b', 'map' => array('home' => 'http://old.test', 'siteurl' => 'http://old.test')); $home = untrailingslashit(get_option('home'));
 check('One old address typed after a move', array(true, false), array(strpos(qtrad_readable_moved_site($moved, "$home/a http://old.test/x")['original'], "$home/b") !== false, strpos(qtrad_readable_moved_site($moved, 'http://old.test/a http://old.test/x')['original'], "$home/b")));
 
+// The third review of 25 December 2026.
+$all = array('moved' => 'all', 'shared' => 'all', 'repeated' => 'all');
+$own3 = whole(p('One') . "\n\n" . p('Two'), p('Eins') . "\n\n" . p('Zwei'), p('Uno') . "\n\n" . p('Dos'));
+$form5 = '[contact-form-7 id="5"]'; $short = "<!-- wp:shortcode -->\n$form5\n<!-- /wp:shortcode -->";
+$ask = row(whole(p('Welcome') . "\n\n" . p('Write') . "\n\n" . $short, p('Willkommen') . "\n\n" . p('Schreiben') . "\n\n" . $short, p('Bienvenidos') . "\n\n" . p('Escriba') . "\n\n" . $short));
+$texts = texts(trip($ask, $top(array(p('Welcome') . "\n\n" . p('Write') . "\n\n" . $short => $short . "\n\n" . p('Welcome') . "\n\n" . p('Write'))), $all));
+check('A form moved for all languages: their texts stay, and their form moves too', array(array(0, 1, true, true), array(0, 1, true, true)), array_map(function($l, $a, $b) use ($texts, $form5) { return array(strpos($texts[$l], '<!-- wp:shortcode'), substr_count($texts[$l], $form5), strpos($texts[$l], $a) !== false, strpos($texts[$l], $b) !== false); }, array('de', 'es'), array('Willkommen', 'Bienvenidos'), array('Schreiben', 'Escriba')));
+$ask = row(whole("Welcome\n\nWrite\n\n$form5", "Willkommen\n\nSchreiben\n\n$form5", "Bienvenidos\n\nEscriba\n\n$form5"));
+check('  in a classic post', array('de' => "$form5\n\nWillkommen\n\nSchreiben", 'en' => "$form5\n\nWelcome\n\nWrite", 'es' => "$form5\n\nBienvenidos\n\nEscriba"), array_map('rtrim', texts(trip($ask, $top(array("Welcome\n\nWrite\n\n$form5" => "$form5\n\nWelcome\n\nWrite")), $all))));
+$joined = row($own3 . "\n\n" . p('Phone 555 1234')); $texts = texts(trip($joined, $top(array(p('Two') . "\n\n" . p('Phone 555 1234') => p('Two, phone 555 1234'))), $all));
+check('A translated and a shared paragraph joined for all: no other translation goes', array(true, true, true, true), array(strpos($texts['de'], 'Eins') !== false, strpos($texts['de'], 'Zwei') !== false, strpos($texts['es'], 'Uno') !== false, strpos($texts['es'], 'Dos') !== false));
+$texts = texts(trip(row(whole("One\n\nTwo", "Eins\n\nZwei", "Uno\n\nDos") . ' - Phone 555 1234'), $top(array('Two - Phone 555 1234' => 'Call us today')), $all));
+check('  and no two words are joined', array('en' => "One\n\nCall us today", 'de' => "Eins\n\nZwei\n\nCall us today", 'es' => "Uno\n\nDos\n\nCall us today"), $texts);
+$night = row($own3 . "\n\n" . p('10 EUR ' . whole('per night', 'pro Nacht', 'por noche')));
+check('A mixed paragraph moved for all: each language keeps its words', array('de' => p('10 EUR pro Nacht') . "\n\n" . p('Eins') . "\n\n" . p('Zwei'), 'en' => p('10 EUR per night') . "\n\n" . p('One') . "\n\n" . p('Two'), 'es' => p('10 EUR por noche') . "\n\n" . p('Uno') . "\n\n" . p('Dos')), array_map('rtrim', texts(trip($night, $top(array(p('One') . "\n\n" . p('Two') . "\n\n" . p('10 EUR per night') => p('10 EUR per night') . "\n\n" . p('One') . "\n\n" . p('Two'))), $all))));
+$listing = function($x) { return "<!-- wp:list -->\n<ul><li>WLAN</li><li>Sauna</li><li>$x</li></ul>\n<!-- /wp:list -->"; };
+$prices = function($x) { return "<!-- wp:table -->\n<figure class=\"wp-block-table\"><table><tbody><tr><td>Single</td><td>$x</td></tr><tr><td>Double</td><td>80</td></tr></tbody></table></figure>\n<!-- /wp:table -->"; };
+$photo = function($x, $alt = '') { return "<!-- wp:image {\"id\":" . strlen($x) . "} -->\n<figure class=\"wp-block-image\"><img src=\"/$x.jpg\" alt=\"$alt\"/></figure>\n<!-- /wp:image -->"; };
+foreach (array('list' => array($listing('Bar'), $listing('Pool')), 'table' => array($prices('50'), $prices('60')), 'price' => array(p('10 EUR'), p('12 EUR')), 'heading' => array(h('Hotel Sol'), h('Hotel Luna')), 'link' => array(p('<a href="/book">Booking</a>'), p('<a href="/booking">Booking</a>')), 'image' => array($photo('a'), $photo('bb')), 'one word' => array(h('Sol'), h('Luna'))) as $what => $pair) {
+    $post = row($own3 . "\n\n" . $pair[0]); $o = p('One') . "\n\n" . p('Two');
+    check("Moved and slightly changed: asked, $what", true, $asks('moved', trip($post, $top(array("$o\n\n{$pair[0]}" => "{$pair[1]}\n\n$o"))), $post));
+}
+$rooms = row(whole("<h2>Rooms</h2>\n\nTen rooms", "<h2>Zimmer</h2>\n\nZehn Zimmer", "<h2>Cuartos</h2>\n\nDiez cuartos"));
+$merged = trip($rooms, function(&$now) use ($top) { $f = $top(array('Ten' => 'Twelve')); $f($now); $now['post_content'] .= "\n\nNew text"; });
+check('A paragraph below the accordions of a classic post: the edit on top is merged', array(array('loose'), str_replace('Ten', 'Twelve', $rooms['post_content'])), array(array_column($merged['questions'], 'reason'), $merged['fields']['post_content']));
+$bar = row(whole('<ul><li>Beer</li><li>Wine</li></ul>', '<ul><li>Bier</li><li>Wein</li></ul>', '<ul><li>Cerveza</li><li>Vino</li></ul>') . "\n\n" . whole('<h2>Bar</h2>', '<h2>Theke</h2>', '<h2>Barra</h2>'));
+check('Moved for all, and edited in one accordion: that language stays as it is', array('de' => "<ul><li>Bier</li><li>Wein</li></ul>\n\n<h2>Tresen</h2>", 'en' => "<h2>Bar</h2>\n\n<ul><li>Beer</li><li>Wine</li></ul>", 'es' => "<h2>Barra</h2>\n\n<ul><li>Cerveza</li><li>Vino</li></ul>"), array_map('trim', texts(trip($bar, $in('de', array('Theke' => 'Tresen'), $top(array("<ul><li>Beer</li><li>Wine</li></ul>\n\n<h2>Bar</h2>" => "<h2>Bar</h2>\n\n<ul><li>Beer</li><li>Wine</li></ul>"))), $all))));
+$order = row(whole("<p>A one</p><p>B two</p><p>C three</p>", "<p>A eins</p><p>B zwei</p><p>C drei</p>", "<p>A uno</p><p>B dos</p><p>C tres</p>") . "\n\nPhone 555\n\n" . whole('<p>End good</p>', '<p>Ende gut</p>', '<p>Fin bien</p>'));
+$merged = trip($order, $in('de', array('<p>A eins</p><p>B zwei</p><p>C drei</p>' => '<p>C drei</p><p>A eins</p><p>B zwei</p>', '<p>Ende gut</p>' => '<p>Ende</p>')));
+check('Half of a move does not go in while the other half is asked', array(array('order'), $order['post_content']), array(array_column($merged['questions'], 'reason'), $merged['fields']['post_content']));
+$both = function(&$now) use ($top, $in, $own3) { $f = $top(array(p('One') . "\n\n" . p('Two') . "\n\n" . p('10 EUR per night') => p('10 EUR per night') . "\n\n" . p('One') . "\n\n" . p('Two'))); $f($now); $f = $in('de', array(p('Eins') . "\n\n" . p('Zwei') . "\n\n" . p('10 EUR pro Nacht') => p('10 EUR pro Nacht') . "\n\n" . p('Eins') . "\n\n" . p('Zwei'))); $f($now); };
+$texts = texts(trip($night, $both, $all)); check('Moved on top for all, and in one accordion too: there once', array(1, 1, 1), array(substr_count($texts['de'], 'pro Nacht'), substr_count($texts['es'], 'por noche'), substr_count($texts['en'], 'per night')));
+$house = row(str_replace('ALT', whole('House', 'Haus', 'Casa'), $photo('a', 'ALT'))); $texts = texts(trip($house, $in('de', array('alt="Haus"' => 'alt="Unser Haus"'), $top(array('/a.jpg' => '/bb.jpg', '"id":1' => '"id":2')))));
+check('Another picture on top, another description in the accordion', array('de' => $photo('bb', 'Unser Haus'), 'en' => $photo('bb', 'House'), 'es' => $photo('bb', 'Casa')), $texts);
+$swap = row(str_replace(array('Single', 'Double'), array(whole('Single', 'Einzel', 'Individual'), whole('Double', 'Doppel', 'Doble')), $prices('50')));
+check('Rows in another order in one accordion, another price on top', true, strpos(texts(trip($swap, $in('de', array('<tr><td>Einzel</td><td>50</td></tr><tr><td>Doppel</td><td>80</td></tr>' => '<tr><td>Doppel</td><td>80</td></tr><tr><td>Einzel</td><td>50</td></tr>'), $top(array('50' => '60')))))['de'], '<tr><td>Doppel</td><td>80</td></tr><tr><td>Einzel</td><td>60</td></tr>') !== false);
 // Random posts, random edits: no word is lost, none ends up in another language.
 function fuzz($seed) {
     mt_srand($seed);

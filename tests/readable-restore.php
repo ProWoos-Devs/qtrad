@@ -918,6 +918,13 @@ $common = row("Made of oak\n\nHeavy", 'T', whole('A table', 'Ein Tisch', 'Una me
 $merged = trip($common, function(&$now) { $now['post_content'] .= "\n\nLieferung"; }, array('loose' => 'de')); $new = array_map('trim', texts($merged));
 check('Text for one language below a description that all share', array('en' => "Made of oak\n\nHeavy", 'de' => "Made of oak\n\nHeavy\n\nLieferung", 'es' => "Made of oak\n\nHeavy"), $new);
 $merged = trip($common, $top(array("Made of oak\n\nHeavy" => "Heavy\n\nMade of oak"))); check('Paragraphs of a shared description in another order: for all, no question', array(array(), "Heavy\n\nMade of oak"), array($merged['questions'], $merged['fields']['post_content']));
+$blocks = row(p('Made of oak') . "\n\n<!-- wp:shortcode -->\n$form\n<!-- /wp:shortcode -->\n\n" . p('Heavy'), 'T', whole('A table', 'Ein Tisch', 'Una mesa'), 'product'); $other = "<!-- wp:shortcode -->\n$form\n<!-- /wp:shortcode -->\n\n" . p('Made of oak') . "\n\n" . p('Heavy');
+$merged = trip($blocks, $top(array($blocks['post_content'] => $other))); check('Blocks of a shared description in another order: as it is now, to the byte', array(array(), $other), array($merged['questions'], $merged['fields']['post_content']));
+$merged = trip($write, $top(array("Write to us any time\n\n$form" => "Write to us any day [gallery ids=\"1,2\"]"))); check('A form replaced together with the last word above: not for all', array(array('repeated', array('en', 'discard'))), array_map(function($q) { return array($q['reason'], $q['answers']); }, $merged['questions']));
+$steps = row(whole("Come in\n\n$form\n\nBye now\n\nThanks", "Komm herein\n\n$form\n\nBis bald\n\nDanke", "Entra\n\n$form\n\nAdiós\n\nGracias"));
+$merged = trip($steps, function(&$now) { $now['post_content'] = preg_replace('~Komm herein(\s+)Bis bald(\s+)Danke~', 'Bis bald$1Danke$2Komm herein', $now['post_content'], -1, $GLOBALS['times']); });
+check('A paragraph above a form only moved in an accordion: nothing to ask', array(1, array(), 1, 1), array($GLOBALS['times'], $merged['questions'], substr_count(texts($merged)['de'], 'Komm herein'), substr_count(texts($merged)['de'], $form)));
+$merged = trip($steps, function(&$now) { $now['post_content'] = preg_replace('~Komm herein\s+~', '', $now['post_content']); }); check('  taken out: that is listed', array('left'), array_column($merged['questions'], 'reason'));
 // Copies of products: the short description goes back to its place.
 foreach (array('own' => $table, 'shared' => $common) as $kind => $post) {
     $reset(); qtrad_readable_undo_post($ids[0]); set($ids[0], array('post_type' => 'product') + $post); qtrad_readable_save($ids[0] - 1, 1); qtrad_readable_write($ids[0] - 1, 1); $wpdb->query("DELETE FROM {$wpdb->prefix}qtrad_originals");

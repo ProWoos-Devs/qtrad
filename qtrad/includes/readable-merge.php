@@ -1961,8 +1961,7 @@ function qtrad_readable_rebuild( $merge, $rows, $current ) {
 				$body = qtrad_readable_stored_title( $section['title'] ) . "\n\n" . $body;
 			}
 			$texts[ $to ] = isset( $texts[ $to ] ) && '' !== $texts[ $to ] ? $texts[ $to ] . "\n\n" . $body : $body;
-			if ( null !== $section['title'] && ( ! isset( $titles[ $to ] ) || ( $to === $lang && $to !== $main && 1 === count( $list ) ) ) ) {
-				// The accordion of the language itself comes before one that was given to it.
+			if ( null !== $section['title'] && ! isset( $titles[ $to ] ) ) {
 				$titles[ $to ] = qtrad_readable_stored_title( $section['title'] );
 			}
 		}

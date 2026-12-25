@@ -982,14 +982,14 @@ function qtrad_readable_list_around( $text, $at ) {
 /** The block a place in a text is in: array( start, end, name ), null for none. */
 function qtrad_readable_block_around( $text, $at ) {
 	$open = array();
-	preg_match_all( '~<!--\s+(/?)wp:([a-z0-9/_-]+)(?:(?!-->).)*?(/?)-->~s', $text, $tags, PREG_SET_ORDER | PREG_OFFSET_CAPTURE );
+	preg_match_all( qtrad_readable_delimiter(), $text, $tags, PREG_SET_ORDER | PREG_OFFSET_CAPTURE );
 	foreach ( $tags as $tag ) {
 		$end = $tag[0][1] + strlen( $tag[0][0] );
-		if ( '/' === $tag[3][0] ) {
+		if ( ! empty( $tag[5][0] ) ) {
 			continue;
 		}
 		if ( '' === $tag[1][0] ) {
-			$open[] = array( $tag[0][1], $tag[2][0] );
+			$open[] = array( $tag[0][1], preg_replace( '~^core/~', '', $tag[2][0] . $tag[3][0] ) );
 			continue;
 		}
 		$block = array_pop( $open );
@@ -1158,6 +1158,12 @@ function qtrad_readable_main_changes( $original, $items, $own, $text, $lang, $pl
 	if ( qtrad_readable_says_else( $text, $own, array_keys( $edges ), $gap, $words ) ) {
 		return null;
 	}
+	// A caption, a cell or a description in a block with translated words: the others may need theirs.
+	$new_words = function ( $at, $first ) use ( $text, $edges, $gap ) {
+		$around = $first ? qtrad_readable_block_around( $text, $at ) : null;
+		$around = $around ? $around : $gap;
+		return $first && array_filter( array_keys( $edges ), function ( $edge ) use ( $around ) { return $edge > $around[0] && $edge < $around[1]; } );
+	};
 	foreach ( $words as $change ) {
 		$wide = array( $gap[0] + $change[5], $gap[0] + $change[6] );
 		if ( $wide[0] < $wide[1] && 'mixed' !== qtrad_readable_owner( $own, $wide[0], $wide[1] ) ) {
@@ -1175,6 +1181,9 @@ function qtrad_readable_main_changes( $original, $items, $own, $text, $lang, $pl
 		// The address of a link is not a wording, also right beside its translated text.
 		$element = 'shared' === $owner && preg_match( '~^<([a-z][a-z0-9-]*)\b[^<>]*>$~i', substr( $text, $from, $to - $from ), $was ) && preg_match( '~^<([a-z][a-z0-9-]*)\b[^<>]*>$~i', $put, $is ) && $was[1] === $is[1];
 		$last    = array( $to, $element ? '' : $owner );
+		if ( $element && $new_words( $from, preg_match( '~\s(?:alt|title|aria-label|placeholder)\s*=\s*(?:"[^"]*\p{L}|\'[^\']*\p{L})~iu', $put ) && ! preg_match( '~\s(?:alt|title|aria-label|placeholder)\s*=\s*(?:"[^"]*\p{L}|\'[^\']*\p{L})~iu', substr( $text, $from, $to - $from ) ) ) ) {
+			return null;
+		}
 		if ( $element ) {
 			$changes[] = qtrad_readable_change( '', $from, $to, $put, array( 'all' => true, 'by' => $lang ) );
 			continue;
@@ -1258,6 +1267,9 @@ function qtrad_readable_main_changes( $original, $items, $own, $text, $lang, $pl
 					}
 				}
 			}
+			if ( $new_words( $from, null === $place && qtrad_readable_words( $put ) && qtrad_readable_was_empty( $text, $from, $put ) ) ) {
+				return null;
+			}
 			if ( null === $place && qtrad_readable_words( $put ) && $near( $from ) ) {
 				// New words next to a translated one could belong to it.
 				return null;
@@ -1337,6 +1349,15 @@ function qtrad_readable_main_changes( $original, $items, $own, $text, $lang, $pl
 		$changes[] = qtrad_readable_change( '', $from, $to, $put, array( 'all' => true, 'by' => $lang ) );
 	}
 	return $changes;
+}
+
+/** Whether words put in at a place are the first ones of an element or attribute there, or come with an element of their own. */
+function qtrad_readable_was_empty( $text, $at, $put ) {
+	$before = substr( $text, 0, $at );
+	$after  = substr( $text, $at );
+	return ( preg_match( '~=\s*"$~D', $before ) && '"' === substr( $after, 0, 1 ) )
+		|| ( preg_match( '~<[a-z][^<>]*>\s*$~iD', $before ) && preg_match( '~^\s*</~', $after ) )
+		|| preg_match( '~<(?:figcaption|caption|cite|td|th|summary|legend|p|div|h[1-6])\b|\s(?:alt|title|aria-label|placeholder)\s*=~i', $put );
 }
 
 /** Whether text put in at a place is made of whole lines, and does not go on in the words before and after it. */
@@ -1421,8 +1442,9 @@ function qtrad_readable_keeps_markup( $original, $changes, $lang ) {
  * @return array|null main: text above the accordions. sections: list of array( class, attribute: languages
  *                    named, label, title: null without one, body, start: offset of the body ). loose: other text
  *                    among or below the accordions. label: the heading above them. Null when elements are not closed.
+ * @param string $main The main text as it was written: its own boxes stay when somebody has moved the accordions into one.
  */
-function qtrad_readable_parse( $text ) {
+function qtrad_readable_parse( $text, $main = '' ) {
 	if ( null === qtrad_readable_boundaries( $text ) ) {
 		return null;
 	}
@@ -1470,7 +1492,7 @@ function qtrad_readable_parse( $text ) {
 				$inner = qtrad_readable_with_block( $text, $inner, 'details' );
 				$outer = qtrad_readable_with_block( $text, $outer, 'details' );
 				$piece = substr( $text, $inner['start'], $inner['end'] - $inner['start'] );
-				return qtrad_readable_parse( substr( $text, 0, $inner['start'] ) . substr( $text, $inner['end'], $outer['end'] - $inner['end'] ) . "\n\n" . $piece . substr( $text, $outer['end'] ) );
+				return qtrad_readable_parse( substr( $text, 0, $inner['start'] ) . substr( $text, $inner['end'], $outer['end'] - $inner['end'] ) . "\n\n" . $piece . substr( $text, $outer['end'] ), $main );
 			}
 		}
 	}
@@ -1516,7 +1538,7 @@ function qtrad_readable_parse( $text ) {
 			$at       = $cut['end'];
 		}
 		$pieces[] = substr( $text, $at );
-		list( $pieces, $result['around'] ) = qtrad_readable_without_boxes( $pieces );
+		list( $pieces, $result['around'] ) = qtrad_readable_without_boxes( $pieces, $main );
 		$result['main']  = $pieces[0];
 		$result['loose'] = array_slice( $pieces, 1 );
 	}
@@ -1550,11 +1572,12 @@ function qtrad_readable_parse( $text ) {
 
 /**
  * The text before, between and after the accordions without elements and blocks that begin in one piece and end in
- * another: somebody has put a box around the accordions. The columns of such a box go too.
+ * another: somebody has put a box around the accordions. The columns of such a box go too, and what else belongs to it.
+ * A box that was in the main text before stays, and is closed again there.
  *
  * @return array pieces; list of array( the beginning of a box, what the first piece has after it ).
  */
-function qtrad_readable_without_boxes( $pieces ) {
+function qtrad_readable_without_boxes( $pieces, $main = '' ) {
 	static $void = array( 'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr', 'p', 'li', 'dt', 'dd', 'tr', 'td', 'th', 'thead', 'tbody', 'tfoot', 'colgroup', 'option', 'optgroup', 'rt', 'rp' );
 	$list = array();
 	$open = array();
@@ -1582,17 +1605,61 @@ function qtrad_readable_without_boxes( $pieces ) {
 		}
 	}
 	$gone = array();
+	$kept = array();
+	$had  = array();
+	foreach ( $open ? array() : $list as $element ) {
+		$tag         = substr( $pieces[ $element['from'][0] ], $element['from'][1], $element['from'][2] );
+		$had[ $tag ] = ( isset( $had[ $tag ] ) ? $had[ $tag ] : 0 ) + 1;
+	}
 	foreach ( $open ? array() : $list as $i => $element ) {
+		if ( '' !== $main && 0 === $element['from'][0] && 0 !== $element['to'][0] ) {
+			$above = $element['parent'];
+			while ( null !== $above && 'wp:' !== substr( $list[ $above ]['name'], 0, 3 ) ) {
+				$above = $list[ $above ]['parent'];
+			}
+			if ( null !== $above && 'wp:' !== substr( $element['name'], 0, 3 ) ) {
+				// Part of a block, and stays or goes with it.
+				$mine = isset( $kept[ $above ] );
+			} else {
+				$tag  = substr( $pieces[0], $element['from'][1], $element['from'][2] );
+				$mine = false !== strpos( $main, rtrim( substr( $pieces[0], $element['from'][1], $element['from'][2] + 200 ) ) ) || $had[ $tag ] <= substr_count( $main, $tag );
+			}
+			if ( $mine ) {
+				$kept[ $i ] = $element['to'];
+				continue;
+			}
+		}
 		$within = null !== $element['parent'] && isset( $gone[ $element['parent'] ] ) ? $list[ $element['parent'] ]['name'] : '';
 		if ( $element['from'][0] !== $element['to'][0] || ( '' !== $within && 'wp:column' === $element['name'] ) || ( 'wp:column' === $within && 'div' === $element['name'] ) ) {
 			$gone[ $i ] = $element;
 		}
 	}
 	$first = $pieces[0];
-	$cuts  = array_merge( array_column( $gone, 'from' ), array_column( $gone, 'to' ) );
+	foreach ( $gone as $i => $element ) {
+		// What one clicks on, the background of a cover, and the picture beside a text.
+		if ( preg_match( '~\G\s*(?:<summary\b[^>]*>.*?</summary\s*>|(?:<(img|span|div|video)\b[^>]*\bwp-block-cover__(?:image-background|video-background|background|gradient-background)\b[^>]*>(?:\s*</(?:span|div|video)\s*>)?\s*)+|<figure\b[^>]*\bwp-block-media-text__media\b[^>]*>.*?</figure\s*>)~is', $pieces[ $element['from'][0] ], $match, 0, $element['from'][1] + $element['from'][2] ) && 'wp:' !== substr( $element['name'], 0, 3 ) ) {
+			$gone[ $i ]['from'][2] += strlen( $match[0] );
+		}
+		if ( 'div' === $element['name'] && preg_match( '~<figure\b[^>]*\bwp-block-media-text__media\b(?:(?!</figure).)*</figure\s*>\s*$~isD', substr( $pieces[ $element['to'][0] ], 0, $element['to'][1] ), $match ) ) {
+			$gone[ $i ]['to'] = array( $element['to'][0], $element['to'][1] - strlen( $match[0] ), $element['to'][2] + strlen( $match[0] ) );
+		}
+	}
+	$cuts = array_merge( array_column( $gone, 'from' ), array_column( $gone, 'to' ), array_map( function ( $to ) { return array( $to[0], $to[1], 0, "\0" ); }, $kept ) );
 	usort( $cuts, function ( $one, $two ) { return $two[1] - $one[1]; } );
 	foreach ( $cuts as $cut ) {
-		$pieces[ $cut[0] ] = substr_replace( $pieces[ $cut[0] ], '', $cut[1], $cut[2] );
+		$pieces[ $cut[0] ] = substr_replace( $pieces[ $cut[0] ], isset( $cut[3] ) ? $cut[3] : '', $cut[1], $cut[2] );
+	}
+	foreach ( $kept ? $pieces : array() as $n => $piece ) {
+		$at = strpos( $piece, "\0" );
+		if ( false !== $at ) {
+			// The end of the box, and what comes after it in the main text.
+			$pieces[ $n ] = substr( $piece, 0, $at );
+			$top          = rtrim( $pieces[0] );
+			$end          = substr( $top, -60 );
+			$was          = '' === $end ? false : strpos( $main, $end );
+			// With the line break that was there.
+			$pieces[0] = $top . ( false === $was ? '' : substr( $main, $was + strlen( $end ), strspn( $main, " \t\r\n", $was + strlen( $end ) ) ) ) . str_replace( "\0", '', substr( $piece, $at ) );
+		}
 	}
 	$around = array();
 	foreach ( $gone as $element ) {
@@ -1608,7 +1675,7 @@ function qtrad_readable_without_boxes( $pieces ) {
 function qtrad_readable_ask_around( &$merge, $parsed, $label ) {
 	$boxes = array();
 	foreach ( $parsed['around'] as $box ) {
-		if ( ! in_array( trim( wp_strip_all_tags( $box[1] ) ), array( '', trim( wp_strip_all_tags( $label ) ) ), true ) || preg_match( '~<(?:img|iframe|video|audio|form|input|hr)\b~i', $box[1] ) ) {
+		if ( ! in_array( trim( wp_strip_all_tags( $box[1] ) ), array( '', trim( wp_strip_all_tags( $label ) ) ), true ) || preg_match( '~<(?:img|iframe|video|audio|form|input|hr)\b~i', $box[1] ) || '' !== trim( wp_strip_all_tags( $box[0] ) ) ) {
 			$boxes[] = $box[0];
 		}
 	}
@@ -1729,8 +1796,8 @@ function qtrad_readable_merge_content( &$merge, $row, $now ) {
 		}
 		return;
 	}
-	$after = qtrad_readable_parse( $now );
-	$after = null === $after ? qtrad_readable_parse( qtrad_readable_without_wrappers( $now ) ) : $after;
+	$after = qtrad_readable_parse( $now, $above );
+	$after = null === $after ? qtrad_readable_parse( qtrad_readable_without_wrappers( $now ), $above ) : $after;
 	if ( null === $before || null === $after ) {
 		qtrad_readable_ask( $merge, $column, 'markup', '', $row['written'], $now, array( 'discard' ) );
 		return;
@@ -3070,6 +3137,10 @@ function qtrad_readable_merge_attributes( $old, $shared, $own, $always = false )
  * @return string|null Null when it is something else.
  */
 function qtrad_readable_merge_tags( $old, $shared, $own ) {
+	if ( '<!--' === substr( $old, 0, 4 ) && preg_match( '~\[.*\]~s', $old ) ) {
+		// By position, a change could go to another item of a list.
+		return qtrad_readable_merge_attributes( $old, $shared, $own, true );
+	}
 	$merged = qtrad_readable_merge_attributes( $old, $shared, $own );
 	$merged = null === $merged ? qtrad_readable_merge_values( $old, $shared, $own ) : $merged;
 	return null === $merged ? qtrad_readable_merge_attributes( $old, $shared, $own, true ) : $merged;

@@ -516,6 +516,10 @@ function qtrad_readable_write_post( $id, $label = '' ) {
 			// It may have been written before the interruption and edited after it.
 			return 'edited';
 		}
+		if ( ! qtrad_readable_fits_converted( $post ) ) {
+			// Grown since it was saved.
+			return 'large';
+		}
 		$result = qtrad_readable_post( $post, $label );
 		$reason = qtrad_originals_try_save( 'post', $id, $post, $result['fields'], array( 'post_content' => $result['map'] ) );
 		if ( '' !== $reason ) {
@@ -529,7 +533,7 @@ function qtrad_readable_write_post( $id, $label = '' ) {
 function qtrad_readable_has_more( $post, $old, $label ) {
 	foreach ( array_diff_key( array_intersect_key( $post, array( 'post_title' => 1, 'post_content' => 1, 'post_excerpt' => 1 ) ), $old ) as $text ) {
 		if ( qtrad_has_lang_tags( $text ) ) {
-			return (bool) array_diff_key( qtrad_readable_post( $post, $label )['fields'], $old );
+			return ! qtrad_readable_fits_converted( $post ) || array_diff_key( qtrad_readable_post( $post, $label )['fields'], $old );
 		}
 	}
 	return false;

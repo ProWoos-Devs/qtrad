@@ -236,9 +236,11 @@ function qtrad_readable_content( $fields, $is_product, $label ) {
 		$text = rtrim( shortcode_unautop( wpautop( $text ) ) );
 	}
 	$label = '' === $label ? __( 'Other languages', 'qtrad' ) : $label;
+	// A copy of the post has no original. These names tell which language is on top, and what the short description is.
+	$names = 'qtrad-translations qtrad-main-' . $content['main'];
 	$value = ( '' === $text ? '' : $text . "\n\n" ) . ( $block_mode
-		? "<!-- wp:group {\"className\":\"qtrad-translations\"} -->\n<div class=\"wp-block-group qtrad-translations\"><!-- wp:heading -->\n<h2 class=\"wp-block-heading\">" . esc_html( $label ) . "</h2>\n<!-- /wp:heading -->"
-		: "<div class=\"qtrad-translations\">\n<h2>" . esc_html( $label ) . '</h2>' );
+		? "<!-- wp:group {\"className\":\"$names\"} -->\n<div class=\"wp-block-group $names\"><!-- wp:heading -->\n<h2 class=\"wp-block-heading\">" . esc_html( $label ) . "</h2>\n<!-- /wp:heading -->"
+		: "<div class=\"$names\">\n<h2>" . esc_html( $label ) . '</h2>' );
 	$map   = array( 'main' => strlen( $text ), 'formatted' => $formatted, 'sections' => array() );
 	foreach ( $kept as $lang => $chunks ) {
 		$intro = in_array( $lang, $excerpt['found'], true ) && $lang !== $excerpt['main'] ? trim( preg_replace( qtrad_readable_breaks(), '', $excerpt['texts'][ $lang ]['text'] ) ) : '';
@@ -251,7 +253,8 @@ function qtrad_readable_content( $fields, $is_product, $label ) {
 			return 'markup';
 		}
 		$title   = in_array( $lang, $fields['post_title']['found'], true ) ? $fields['post_title']['texts'][ $lang ]['text'] : '';
-		$section = qtrad_readable_section( $lang, qtrad_readable_title( $title ), $block_mode );
+		$short   = '' === $intro ? 0 : count( array_filter( qtrad_readable_units( $intro ), function ( $unit ) use ( $intro ) { return '' !== trim( substr( $intro, $unit[0], $unit[1] - $unit[0] ) ); } ) );
+		$section = qtrad_readable_section( $lang, qtrad_readable_title( $title ), $block_mode, $short );
 		$start   = strlen( $value . $section[0] );
 		$offset  = $start + ( '' === $intro || '' === $body['text'] ? strlen( $intro ) : strlen( $intro ) + 2 );
 		foreach ( $body['parts'] as $i => $part ) {
@@ -269,8 +272,8 @@ function qtrad_readable_content( $fields, $is_product, $label ) {
 }
 
 /** One accordion: what comes before its text and what comes after. */
-function qtrad_readable_section( $lang, $title, $block_mode ) {
-	$class = 'qtrad-translation qtrad-lang-' . $lang;
+function qtrad_readable_section( $lang, $title, $block_mode, $short = 0 ) {
+	$class = 'qtrad-translation qtrad-lang-' . $lang . ( $short ? ' qtrad-short-' . $short : '' );
 	$attrs = 'lang="' . esc_attr( qtrad_readable_lang_attribute( $lang ) ) . '" dir="' . qtrad_language_direction( $lang ) . '"';
 	$name  = esc_html( qtrad_language_name( $lang ) );
 	if ( ! $block_mode ) {

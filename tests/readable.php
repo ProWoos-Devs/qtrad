@@ -39,13 +39,13 @@ function convert(...$args) {
 function p($text) { return "<!-- wp:paragraph -->\n<p>$text</p>\n<!-- /wp:paragraph -->"; }
 /** The text of one accordion. */
 function accordion($content, $lang) {
-    return preg_match('~<details class="[^"]*qtrad-lang-' . $lang . '"[^>]*>(.*?)</details>~s', $content, $match) ? $match[1] : null;
+    return preg_match('~<details class="[^"]*qtrad-lang-' . $lang . '(?: qtrad-short-\d+)?"[^>]*>(.*?)</details>~s', $content, $match) ? $match[1] : null;
 }
 
 // C1: marker formats, classic and block content.
-$classic = "Hello\n\n<div class=\"qtrad-translations\">\n<h2>Other languages</h2>\n<details class=\"qtrad-translation qtrad-lang-de\" lang=\"de\" dir=\"ltr\"><summary>Deutsch</summary>\n\n<h3 class=\"qtrad-title\">Titel</h3>\n\nHallo\n\n</details>\n</div>";
+$classic = "Hello\n\n<div class=\"qtrad-translations qtrad-main-en\">\n<h2>Other languages</h2>\n<details class=\"qtrad-translation qtrad-lang-de\" lang=\"de\" dir=\"ltr\"><summary>Deutsch</summary>\n\n<h3 class=\"qtrad-title\">Titel</h3>\n\nHallo\n\n</details>\n</div>";
 $lock = '<!-- wp:html {"lock":{"move":true,"remove":true}} -->';
-$blocks = p('Hello') . "\n\n<!-- wp:group {\"className\":\"qtrad-translations\"} -->\n<div class=\"wp-block-group qtrad-translations\"><!-- wp:heading -->\n<h2 class=\"wp-block-heading\">Other languages</h2>\n<!-- /wp:heading -->\n\n"
+$blocks = p('Hello') . "\n\n<!-- wp:group {\"className\":\"qtrad-translations qtrad-main-en\"} -->\n<div class=\"wp-block-group qtrad-translations qtrad-main-en\"><!-- wp:heading -->\n<h2 class=\"wp-block-heading\">Other languages</h2>\n<!-- /wp:heading -->\n\n"
     . "<!-- wp:details {\"className\":\"qtrad-translation qtrad-lang-de\"} -->\n<details class=\"wp-block-details qtrad-translation qtrad-lang-de\"><summary><bdo lang=\"de\" dir=\"ltr\">Deutsch</bdo></summary>$lock\n<div lang=\"de\" dir=\"ltr\">\n<!-- /wp:html -->\n\n"
     . "<!-- wp:heading {\"level\":3,\"className\":\"qtrad-title\"} -->\n<h3 class=\"wp-block-heading qtrad-title\">Titel</h3>\n<!-- /wp:heading -->\n\n" . p('Hallo') . "\n\n$lock\n</div>\n<!-- /wp:html --></details>\n<!-- /wp:details --></div>\n<!-- /wp:group -->";
 foreach (array('bracket', 'comment', 'swirly') as $format) {

@@ -623,7 +623,8 @@ function qtrad_readable_try_rebuild( $id, $replace ) {
 	// The post as it is counts as the original, so that an interruption or an open question loses nothing.
 	$token = bin2hex( random_bytes( 16 ) );
 	$fields = array();
-	foreach ( array( 'post_title', 'post_content' ) as $field ) {
+	$short  = '' !== $post['post_excerpt'] && ! qtrad_has_lang_tags( $post['post_excerpt'] ) && 1 === preg_match( '//u', $post['post_excerpt'] ) && array_filter( array_column( $parsed['sections'], 'short' ) );
+	foreach ( $short ? array( 'post_title', 'post_excerpt', 'post_content' ) : array( 'post_title', 'post_content' ) as $field ) {
 		if ( ! isset( $rows[ $field ] ) ) {
 			$fields[ $field ] = array( 'value' => $post[ $field ], 'language' => '' );
 		}

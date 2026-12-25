@@ -287,6 +287,80 @@ foreach (array('\\n' => $plain, '\\r\\n' => array_map(function($text) { return s
     }
 }
 
+// Found by the review of 25 December 2026. $top edits only the text above the accordions, $in only one accordion.
+$top = function($pairs, $more = array()) { return function(&$now) use ($pairs, $more) { $at = strpos($now['post_content'], '<div class="qtrad-translations"'); $at = false === $at ? strpos($now['post_content'], '<!-- wp:group {"className":"qtrad-translations"}') : $at; $now['post_content'] = strtr(strtr(substr($now['post_content'], 0, $at), $pairs) . "\0" . substr($now['post_content'], $at), $more + array("\0" => '')); }; };
+$in = function($lang, $pairs, $first = null) { return function(&$now) use ($lang, $pairs, $first) { if ($first) $first($now); $at = strpos($now['post_content'], "qtrad-lang-$lang\""); $end = strpos($now['post_content'], '</details>', $at); $now['post_content'] = substr($now['post_content'], 0, $at) . strtr(substr($now['post_content'], $at, $end - $at), $pairs) . substr($now['post_content'], $end); }; };
+$asks = function($reason, $merged, $post) { return array($post['post_content'], true) === array($merged['fields']['post_content'], in_array($reason, array_column($merged['questions'], 'reason'), true)); };
+foreach (array('blocks' => 'p', 'classic text' => 'strval') as $label => $wrap) {
+    $room = row($wrap('[:en]Room[:de]Zimmer[:es]Cuarto[:] 10 EUR, code A1'));
+    foreach (array(array('10', '100'), array('A1', 'A12'), array('EUR', 'EUR net'), array('EUR', 'USD'), array('10 EUR', '10'), array('10', '1')) as $pair)
+        check("The same edit in every copy, $label: {$pair[0]} to {$pair[1]}", str_replace($pair[0], $pair[1], $room['post_content']), trip($room, array($pair[0] => $pair[1]))['fields']['post_content']);
+    check("Different in one accordion, $label: it keeps its own", array('en' => $wrap('Room 100 EUR, code A1'), 'de' => $wrap('Zimmer 120 EUR, code A1'), 'es' => $wrap('Cuarto 100 EUR, code A1')), texts(trip($room, $in('de', array('10 EUR' => '120 EUR'), $top(array('10 EUR' => '100 EUR'))))));
+    $costs = row($wrap('Costs [:en]ten[:de]zehn[:es]diez[:] EUR in total.'));
+    foreach (array('Costs ten or eleven USD in total.', 'Only about ten EUR in total.') as $text)
+        check("New words next to a translated one, $label: $text", true, $asks('shared', trip($costs, $top(array('Costs ten EUR in total.' => $text))), $costs));
+    check("  right behind it they are its own, $label", array('de' => $wrap('Costs zehn EUR in total.'), 'en' => $wrap('Costs ten, or eleven, EUR in total.'), 'es' => $wrap('Costs diez EUR in total.')), texts(trip($costs, $top(array('Costs ten EUR' => 'Costs ten, or eleven, EUR')))));
+    $hotline = $wrap('Hotline 555 1234, Mo-Fr 9-17');
+    $moves = row("$hotline\n\n" . whole($wrap('Our rooms') . "\n\n" . $wrap('Our garden'), $wrap('Unsere Zimmer') . "\n\n" . $wrap('Unser Garten'), $wrap('Los cuartos')));
+    $two = $wrap('Our rooms') . "\n\n" . $wrap('Our garden');
+    check("A shared paragraph moved and edited, $label", true, $asks('moved', trip($moves, $top(array("$hotline\n\n$two" => "$two\n\n" . str_replace('1234', '9999', $hotline)))), $moves));
+    check("  put into another one, $label", true, $asks('moved', trip($moves, $top(array("$hotline\n\n$two" => $wrap('Our rooms') . "\n\n" . $wrap('Our garden. Hotline 555 1234, Mo-Fr 9-17')))), $moves));
+    $address = row($wrap('Hotel Sol, Calle Mar 5') . "\n\n" . whole($wrap('Bye'), $wrap('Tschau'), $wrap('Adiós')));
+    $merged = trip($address, $top(array($wrap('Hotel Sol, Calle Mar 5') => $wrap('Hotel Sol, Calle Mar 7') . "\n\n" . $wrap('Our bar is open now.'))));
+    check("A new paragraph below an edited shared one is not for all, $label", array(false, false), array(strpos(texts($merged)['de'], 'Our bar'), strpos(texts($merged)['es'], 'Our bar')));
+    $closed = row($wrap('Closed on Monday') . "\n\n" . whole($wrap('Bye'), $wrap('Tschau'), $wrap('Adiós')));
+    check("Another text instead of a shared one, $label", true, $asks('shared', trip($closed, $top(array('Closed on Monday' => 'Welcome to our summer sale'))), $closed));
+    $city = row($wrap('City [:en]room[:de]Zimmer[:es]cuarto[:] room 5'));
+    $merged = texts(trip($city, $top(array($wrap('City room room 5') => $wrap('City  room 5') . "\n\n" . $wrap('New')))));
+    check("A word taken out next to the same shared one, $label", array($wrap('City Zimmer room 5'), $wrap('City cuarto room 5')), array_map('trim', array($merged['de'], $merged['es'])));
+    $today = row($wrap('Hotline 555 1234 [:en]today[:de]heute[:es]hoy[:]') . "\n\n" . whole($wrap('Our rooms'), $wrap('Unsere Zimmer'), $wrap('Los cuartos')));
+    check("A number changed on top, a paragraph taken out below, $label", $wrap('Hotline 555 9999 heute'), trim(texts(trip($today, $in('de', array("\n\n" . $wrap('Unsere Zimmer') => ''), $top(array('1234' => '9999')))))['de']));
+    check("  or only moved, $label", $wrap('Unsere Zimmer') . "\n\n" . $wrap('Hotline 555 9999 heute'), trim(texts(trip($today, $in('de', array($wrap('Hotline 555 1234 heute') . "\n\n" . $wrap('Unsere Zimmer') => $wrap('Unsere Zimmer') . "\n\n" . $wrap('Hotline 555 1234 heute')), $top(array('1234' => '9999')))))['de']));
+    $three_parts = row(str_replace(array($wrap('Our rooms'), $wrap('Unsere Zimmer'), $wrap('Los cuartos')), array($wrap('Our rooms') . "\n\n" . $wrap('Garden'), $wrap('Unsere Zimmer') . "\n\n" . $wrap('Garten'), $wrap('Los cuartos') . "\n\n" . $wrap('Jardín')), $today['post_content']));
+    $rest = $wrap('Unsere Zimmer') . "\n\n" . $wrap('Garten');
+    foreach (array('heute' => 'heute', '<b>heute</b>' => 'heute and written anew') as $word => $how)
+        check("  moved behind two others, $label, $how", "$rest\n\n" . $wrap("Hotline 555 9999 $word"), trim(texts(trip($three_parts, $in('de', array($wrap('Hotline 555 1234 heute') . "\n\n$rest" => "$rest\n\n" . $wrap("Hotline 555 1234 $word")), $top(array('1234' => '9999')))))['de']));
+    check("Another short text instead of a shared one, $label", true, $asks('shared', trip($closed, $top(array('Closed on Monday' => 'Summer sale'))), $closed));
+    $far = row($wrap('Hotel Sol, Calle Mar 5') . "\n\n" . $wrap('Hotline 555') . "\n\n" . whole($wrap('Bye'), $wrap('Tschau'), $wrap('Adiós')));
+    check("A new paragraph between two shared ones, $label", false, strpos(texts(trip($far, $top(array($wrap('Hotel Sol, Calle Mar 5') => $wrap('Hotel Sol, Calle Mar 7') . "\n\n" . $wrap('Our bar')))))['de'], 'Our bar'));
+    $five = row($wrap('5 [:en]5[:de]fünf[:es]cinco[:] 5'));
+    check("One of three taken out, which one is not certain, $label", true, $asks('shared', trip($five, $top(array('5 5 5' => '5 5'))), $five));
+    $total = row($wrap('Costs [:en]ten[:de]zehn[:es]diez[:] EUR'));
+    check("A word behind a shared text is shared too, $label", str_replace('EUR', 'EUR net', $total['post_content']), trip($total, $top(array('ten EUR' => 'ten EUR net')))['fields']['post_content']);
+}
+$merged = trip($shared, $top(array(p('One') . "\n\n$image\n\n" . p('Two') => p('One') . "\n\n" . p('Two') . "\n\n" . str_replace('alt=""', 'alt="A room"', $image))));
+check('A shared picture moved and edited', true, $asks('moved', $merged, $shared));
+$line = "<!-- wp:separator -->\n<hr class=\"wp-block-separator\"/>\n<!-- /wp:separator -->";
+$ruled = row("$line\n\n" . whole(p('One') . "\n\n" . p('Two'), $de, $es));
+check('A shared line without words moved', true, $asks('moved', trip($ruled, $top(array("$line\n\n" . p('One') . "\n\n" . p('Two') => p('One') . "\n\n" . p('Two') . "\n\n$line"))), $ruled));
+$styled = row(p('Hotel Sol') . "\n\n" . whole(p('One'), p('Eins'), p('Uno')));
+check('A shared paragraph changed to a heading', true, $asks('shared', trip($styled, $top(array(p('Hotel Sol') => h('Hotel Sol')))), $styled));
+$german = row(whole(p('One'), p('Eins'), p('Uno')), '[:de]Titel[:es]Título[:]');
+foreach (array('the same' => array('Neu', 'Neu', array('de' => 'Neu', 'es' => 'Título')), 'different' => array('Oben', 'Unten', array('de' => 'Oben', 'es' => 'Título', '?' => array('both de')))) as $label => $new)
+    check("A title edited on top and in its accordion, $label", $new[2], texts(trip($german, function(&$now) use ($new) { $now['post_title'] = $new[0]; $now['post_content'] = str_replace('>Titel<', ">{$new[1]}<", $now['post_content']); }), 'post_title'));
+check('  the other one chosen', array('de' => 'Unten', 'es' => 'Título'), texts(trip($german, function(&$now) { $now['post_title'] = 'Oben'; $now['post_content'] = str_replace('>Titel<', '>Unten<', $now['post_content']); }, array('both' => 'de')), 'post_title'));
+$section = function($text, $lang) { preg_match("~<!-- wp:details [^>]*qtrad-lang-$lang.*?<!-- /wp:details -->~s", $text, $match); return $match[0]; };
+check('One accordion dragged into another one', $three['post_content'], trip($three, function(&$now) use ($section) { $one = $section($now['post_content'], 'de'); $now['post_content'] = str_replace($one, '', $now['post_content']); $now['post_content'] = str_replace(p('Dos'), p('Dos') . "\n\n$one", $now['post_content']); })['fields']['post_content']);
+$mixed = row("[:en]Hi\n\n[contact-form-7 id=\"1\"][:de]Eins\n\n[contact-form-7 id=\"1\"]\n\nZwei\n\n<!--nextpage-->\n\nDrei[:es]" . p('Uno') . '[:]');
+$merged = texts(trip($mixed, array('Drei' => 'Vier')));
+check('A form and a page break in a classic text next to blocks stay', array(true, true, true, array('left de')), array(strpos($merged['de'], 'Vier') !== false, strpos($merged['de'], '[contact-form-7 id="1"]') !== false, strpos($merged['de'], '<!--nextpage-->') !== false, $merged['?']));
+$contact = "<!-- wp:shortcode -->\n[contact-form-7 id=\"1\"]\n<!-- /wp:shortcode -->";
+$picture = row(whole(p('A') . "\n\n$contact\n\n" . p('B') . "\n\n$image", p('Eins') . "\n\n$contact", p('Uno')));
+foreach (array('', 'discard') as $answer) check("A picture and a form moved, answer '$answer'", $picture['post_content'], trip($picture, $top(array(p('A') . "\n\n$contact\n\n" . p('B') . "\n\n$image" => "$image\n\n$contact\n\n" . p('A') . "\n\n" . p('B'))), $answer ? array('moved' => $answer) : array())['fields']['post_content']);
+$heading = "<!-- wp:heading {\"level\":3,\"className\":\"qtrad-title\"} -->\n<h3 class=\"wp-block-heading qtrad-title\">Titel</h3>\n<!-- /wp:heading -->";
+check('The heading of an accordion moved', $three['post_content'], trip($three, array("$heading\n\n" => '', p('Zwei') => p('Zwei') . "\n\n$heading"))['fields']['post_content']);
+check('  text above it', array('de' => p('Null') . "\n\n$de") + $same, texts(trip($three, array($heading => p('Null') . "\n\n$heading"))));
+$merged = texts(trip($three, array("<div lang=\"de\" dir=\"ltr\">\n" => "<div lang=\"de\" dir=\"ltr\"><p>Hinweis</p>\n")));
+check('Text typed into the locked block', array(true, false, true), array(strpos($merged['de'], '<p>Hinweis</p>') !== false, strpos($merged['de'], '<div'), strpos($merged['de'], $de) !== false));
+$lost = "<!-- wp:html {\"lock\":{\"move\":true,\"remove\":true}} -->\n<div lang=\"de\" dir=\"ltr\">\n<!-- /wp:html -->";
+check('A locked block deleted: the rest is merged', array('en' => p('First') . "\n\n" . p('Two')) + $same, texts(trip($three, array($lost => '', 'One' => 'First'))));
+$number = '<!-- wp:acme/map {"id":12345678901234567891} /-->';
+check('A large number in a block', array('en' => str_replace('7891', '7892', $number), 'de' => p('Eins'), 'es' => p('Uno')), texts(trip(row(whole($number, p('Eins'), p('Uno'))), array('7891' => '7892'))));
+check('A blank line behind a line with a gallery', true, strpos(copies(row(whole('Hi', "Hallo\n\n[gallery ids=\"1\"]\n\nBis bald.", 'Hola')))['post_content']['written'], "[gallery ids=\"1\"]\n\nBis bald.") !== false);
+$rows = array(); for ($i = 0; $i < 300; $i++) $rows[] = p("Row $i [:en]one two[:de]eins zwei[:es]uno dos[:] end");
+$long = row(implode("\n\n", $rows)); $start = microtime(true);
+check('300 shared words changed, in a short time', array(str_replace('Row', 'Line', $long['post_content']), true), array(trip($long, $top(array('Row' => 'Line')))['fields']['post_content'], microtime(true) - $start < 15));
+
 // Random posts, random edits: no word is lost, none ends up in another language.
 function fuzz($seed) {
     mt_srand($seed);
@@ -382,7 +456,7 @@ function fuzz($seed) {
 $wrong = array(); $kinds = array('merged' => 0, 'asked' => 0);
 $from = (int) (getenv('QTRAD_FUZZ_FROM') ?: 1); $many = (int) (getenv('QTRAD_FUZZ') ?: 600);
 // The numbers at the end once went wrong.
-foreach (array_merge(range($from, $from + $many - 1), array(1611, 1958, 2681, 3030, 3111, 3216, 3308, 5387, 5478, 8034, 22637, 37257, 53336, 138188, 237632, 302087, 326495)) as $seed) { $one = fuzz($seed); if (isset($one['bad'])) $wrong[] = $one; elseif ($one) $kinds[$one[0]]++; }
+foreach (array_merge(range($from, $from + $many - 1), array(1018, 12741, 1611, 1958, 2681, 3030, 3111, 3216, 3308, 5387, 5478, 8034, 22637, 37257, 53336, 138188, 237632, 302087, 326495)) as $seed) { $one = fuzz($seed); if (isset($one['bad'])) $wrong[] = $one; elseif ($one) $kinds[$one[0]]++; }
 check("$many random posts with random edits", array(0, array(), true), array(count($wrong), array_slice($wrong, 0, 3), $kinds['merged'] > $many / 4));
 if (getenv('QTRAD_FUZZ')) {
     // More of them, by hand and side by side: no database.
@@ -616,11 +690,33 @@ $move = function() { return 'https://new.example'; }; add_filter('pre_option_hom
 check('Answered after the site has moved', array('done', 2, true), array(qtrad_readable_answer($ids[0], $key, 'de'), substr_count(get($ids[0]), 'https://new.example/x'), strpos(get($ids[0]), 'Wohin') !== false));
 remove_filter('pre_option_home', $move); remove_filter('pre_option_siteurl', $move);
 // Too large for the server, on the way there and on the way back.
-$reset(); $wpdb->query("DELETE FROM {$wpdb->prefix}qtrad_originals"); $long = str_repeat('Wort ', 1000000); set($ids[0], array('post_content' => "[:en]One[:de]{$long}[:]")); set($ids[1], array('post_content' => $plain['post_content'], 'post_title' => $plain['post_title'], 'post_excerpt' => $plain['post_excerpt']));
+$reset(); $wpdb->query("DELETE FROM {$wpdb->prefix}qtrad_originals"); $long = str_repeat('Wort ', 680000); set($ids[0], array('post_content' => "[:en]One[:de]{$long}[:]")); set($ids[1], array('post_content' => $plain['post_content'], 'post_title' => $plain['post_title'], 'post_excerpt' => $plain['post_excerpt']));
 $report = qtrad_readable_save($ids[0] - 1, 2);
 check('Too large: not converted, the next one is', array(array(array($ids[0], '', 'large')), 1), array($report['skipped'], $report['saved']));
 $reset(); set($ids[0], array('post_content' => str_replace('Two', str_repeat('Two ', 3000000), get($ids[0])))); $report = $back();
 check('Grown too large since: listed, the others are restored', array(array(array($ids[0], '', 'large')), array_slice($original, 1), 3), array($report['skipped'], array_slice(dump(), 1), count(originals())));
+
+// The states say that nothing was written, but it was.
+$reset(); edit($ids[0], 'Two', 'Second'); qtrad_originals_set_state(qtrad_originals_claim('post', $ids[0]), 'saved');
+check('Written, but recorded as saved: not replaced, and restored', array(array(array($ids[0], '', 'unmarked')), 'done', str_replace('Two', 'Second', $three['post_content'])), array(array(array($ids[0], '', qtrad_originals_save('post', $ids[0], qtrad_readable_stored_post($ids[0]), array('post_content' => array('value' => 'x', 'language' => 'en'))) === 'pending' ? 'unmarked' : 'replaced')), qtrad_readable_restore_post($ids[0])['state'], get($ids[0])));
+// Undone by another run just before this one writes.
+$reset(); qtrad_readable_undo_post($ids[0]); qtrad_readable_save($ids[0] - 1, 1);
+$other = function($query) use (&$other, $wpdb, $ids) { if (strpos($query, "UPDATE {$wpdb->posts} SET") === 0) { remove_filter('query', $other); qtrad_readable_undo_post($ids[0]); } return $query; };
+add_filter('query', $other); qtrad_readable_write($ids[0] - 1, 1);
+check('Undone by another run just before writing: not written without its original', array($three['post_content'], 0), array(get($ids[0]), count(qtrad_originals_rows('post', $ids[0]))));
+$reset(); qtrad_readable_undo_post($ids[0]); qtrad_readable_save($ids[0] - 1, 1);
+$other = function($query) use (&$other, $wpdb, $ids) { if (strpos($query, "UPDATE {$wpdb->posts} SET") === 0) { remove_filter('query', $other); qtrad_readable_undo_post($ids[0]); qtrad_readable_save($ids[0] - 1, 1); } return $query; };
+add_filter('query', $other); $report = qtrad_readable_write($ids[0] - 1, 1);
+check('  and saved again by it: the overtaken run writes nothing', array($three['post_content'], array('saved')), array(get($ids[0]), array_values(array_unique(array_column(qtrad_originals_rows('post', $ids[0]), 'state')))));
+// An old posts table that is not in UTF-8.
+$table = $wpdb->posts; $latin = $wpdb->prefix . 'latin_posts'; $wpdb->query("DROP TABLE IF EXISTS $latin"); $wpdb->query("CREATE TABLE $latin LIKE $table"); $wpdb->query("ALTER TABLE $latin CONVERT TO CHARACTER SET latin1"); $wpdb->query("DELETE FROM {$wpdb->prefix}qtrad_originals");
+$wpdb->posts = $latin; $umlauts = str_replace('Zwei', 'Größe', $three['post_content']); $greek = '[:en]One[:de]Eins[:]';
+foreach (array($umlauts, $greek) as $i => $text) $wpdb->insert($latin, array('ID' => $first + 900 + $i, 'post_content' => $text) + $original[0]);
+$report = qtrad_readable_save($first + 899, 1); qtrad_readable_write($first + 899, 1); $written = get($first + 900); set($first + 900, array('post_content' => str_replace('Größe', 'Höhe', $written))); $state = qtrad_readable_restore_post($first + 900);
+check('A posts table in latin1', array(1, true, 'done', str_replace('Größe', 'Höhe', $umlauts)), array($report['saved'], strpos($written, 'qtrad-lang-de') !== false, $state['state'], get($first + 900)));
+$report = qtrad_readable_save($first + 900, 1, 'Άλλες γλώσσες');
+check('  which cannot hold the heading: not converted', array(array($first + 901, '', 'charset')), $report['skipped']);
+$wpdb->posts = $table; $wpdb->query("DROP TABLE $latin");
 
 // Two runs at the same post: whatever the other one does between two statements, no text may be lost.
 $words = array('One', 'Two', 'Eins', 'Zwei', 'Uno', 'Dos', 'Title', 'Titel', 'Título', 'Kurz', 'Corto');

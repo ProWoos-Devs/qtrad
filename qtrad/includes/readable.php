@@ -202,7 +202,18 @@ function qtrad_readable_content( $fields, $is_product, $label ) {
 				$repeated[] = array( $range[0], $range[1], 'once' );
 			}
 		}
+		$before = null;
 		foreach ( $chunks as $chunk ) {
+			if ( '' === trim( $chunk['text'] ) && 'html' === $chunk['type'] && null !== $before && $before === $chunk['start'] ) {
+				// The blank line after a line with a shortcode, which else would be in one paragraph with the next one.
+				foreach ( $content['texts'][ $lang ]['own'] as $range ) {
+					if ( $range[0] <= $chunk['start'] && $range[1] >= $chunk['start'] + strlen( $chunk['text'] ) ) {
+						$kept[ $lang ][] = array( 'type' => 'html', 'pieces' => array( array( $chunk['start'], $chunk['start'] + strlen( $chunk['text'] ), $chunk['text'] ) ), 'left' => array() );
+					}
+				}
+				continue;
+			}
+			$before = null;
 			// Shared parts are in the main text.
 			if ( ! qtrad_readable_is_own( $chunk, $content['texts'][ $lang ] ) ) {
 				continue;
@@ -212,6 +223,8 @@ function qtrad_readable_content( $fields, $is_product, $label ) {
 			if ( $chunk['pieces'] ) {
 				$kept[ $lang ][] = $chunk;
 				$block_mode      = $block_mode || 'block' === $chunk['type'];
+				$last            = end( $chunk['pieces'] );
+				$before          = 'html' === $chunk['type'] ? $last[1] : null;
 			}
 		}
 	}

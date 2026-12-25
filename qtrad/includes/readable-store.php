@@ -238,7 +238,7 @@ function qtrad_originals_try_save( $type, $id, $current, $fields, $maps ) {
 	$texts = array();
 	foreach ( $fields as $field => $new ) {
 		array_push( $texts, $current[ $field ], $new['value'], $new['value'] );
-		if ( 'post' === $type && $wpdb->strip_invalid_text_for_column( $wpdb->posts, $field, $new['value'] ) !== $new['value'] ) {
+		if ( 'post' === $type && ! qtrad_readable_can_store( $field, $new['value'] ) ) {
 			return 'charset';
 		}
 	}
@@ -260,6 +260,24 @@ function qtrad_originals_try_save( $type, $id, $current, $fields, $maps ) {
 		$intact = $intact && isset( $fields[ $row['field'] ] ) && $row['original'] === $current[ $row['field'] ] && $row['written'] === $fields[ $row['field'] ]['value'] && qtrad_original_is_intact( $row );
 	}
 	return $intact ? '' : 'damaged';
+}
+
+/** Whether a column of the posts table can hold a text. An old one in latin1 has no place for the name of every language. */
+function qtrad_readable_can_store( $column, $text ) {
+	global $wpdb;
+	if ( ! preg_match( '/[\x80-\xff]/', $text ) ) {
+		return true;
+	}
+	$charset = $wpdb->get_col_charset( $wpdb->posts, $column );
+	if ( ! is_string( $charset ) || 'utf8mb4' === $charset || ! preg_match( '/^[a-z0-9]+$/D', $charset ) ) {
+		return true;
+	}
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The name of a character set.
+	$same = $wpdb->get_var( $wpdb->prepare( "SELECT CONVERT(CONVERT(CONVERT(UNHEX(%s) USING utf8mb4) USING $charset) USING utf8mb4) = CAST(UNHEX(%s) AS BINARY)", bin2hex( $text ), bin2hex( $text ) ) );
+	if ( null === $same || '' !== $wpdb->last_error ) {
+		throw new Qtrad_Readable_Stop( 'database' );
+	}
+	return '1' === (string) $same;
 }
 
 /** Whether a post has its readable version although its rows say that nothing was written. Then they are needed. */

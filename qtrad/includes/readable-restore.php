@@ -561,6 +561,7 @@ function qtrad_readable_write_answers( $id, $rows, $again = false ) {
 	}
 	$answers = array();
 	$written = array();
+	$kept    = array();
 	$notes   = array();
 	$asked   = array();
 	$open    = array();
@@ -569,6 +570,9 @@ function qtrad_readable_write_answers( $id, $rows, $again = false ) {
 		foreach ( is_array( $questions ) ? $questions : array() as $question ) {
 			$answers[ $question['key'] ] = $question['answer'];
 			$written[ $question['key'] ] = empty( $question['written'] ) ? '' : $question['answer'];
+			if ( ! empty( $question['written'] ) && isset( $question['was'] ) ) {
+				$kept[ $question['key'] ] = $question['was'];
+			}
 			if ( '' !== $question['answer'] && empty( $question['written'] ) ) {
 				$open[] = $question;
 			}
@@ -687,7 +691,7 @@ function qtrad_readable_write_answers( $id, $rows, $again = false ) {
 	foreach ( $questions as $i => $question ) {
 		if ( ! empty( $answers[ $question['key'] ] ) ) {
 			// This one is in the post now, and stays if another answer cannot be written.
-			$questions[ $i ] = array( 'answer' => $answers[ $question['key'] ], 'written' => true, 'moved' => $moved, 'was' => empty( $question['was'] ) ? $was : $question['was'] ) + $question;
+			$questions[ $i ] = array( 'answer' => $answers[ $question['key'] ], 'written' => true, 'moved' => $moved, 'was' => isset( $kept[ $question['key'] ] ) ? $kept[ $question['key'] ] : $was ) + $question;
 		}
 	}
 	foreach ( $rows as $field => $row ) {

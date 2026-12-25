@@ -760,7 +760,10 @@ $wpdb->query("UPDATE {$wpdb->prefix}qtrad_originals SET original = 'x' WHERE obj
 check('Made from its accordions, title and excerpt from their originals', array('done', $french, $three['post_excerpt'], $three['post_content'], array()), (function() use ($ids) { return array(qtrad_readable_rebuild_post($ids[0], true), get($ids[0], 'post_title'), get($ids[0], 'post_excerpt'), get($ids[0]), array_values(array_filter(originals(), function($row) use ($ids) { return (int) $row['object_id'] === $ids[0]; }))); })());
 // A damaged title does not stand in the way of the content, and can be given up.
 $reset(); set($ids[0], array('post_content' => get($ids[0]) . "\n\n" . p('Wohin'))); $wpdb->query("UPDATE {$wpdb->prefix}qtrad_originals SET original = 'x' WHERE object_id = {$ids[0]} AND field = 'post_title'"); $back();
-check('An answer next to a damaged copy', array('done', array('post_title'), 'done', array()), array(qtrad_readable_answer($ids[0], qtrad_readable_questions($ids[0])[0]['key'], 'de'), array_column(originals(), 'field'), qtrad_readable_rebuild_post($ids[0], true), originals()));
+$list = array(); foreach (qtrad_readable_questions($ids[0]) as $question) $list[] = array($question['reason'], $question['old'], qtrad_readable_answer($ids[0], $question['key'], $question['reason'] === 'loose' ? 'de' : 'discard')); usort($list, function($one, $two) { return strcmp($one[0] . $one[1], $two[0] . $two[1]); });
+check('An answer next to a damaged copy: its translations are shown before they go', array(array(array('loose', ''), array('title', 'Titel'), array('title', 'Título')), 'done', 1, array('post_title'), 'done', array()), array(array_map(function($one) { return array_slice($one, 0, 2); }, $list), array_slice(array_column($list, 2), -1)[0] === 'invalid' ? 'invalid' : 'done', substr_count(get($ids[0]), 'Wohin'), array_column(originals(), 'field'), qtrad_readable_rebuild_post($ids[0], true), originals()));
+$reset(); $wpdb->query("UPDATE {$wpdb->prefix}qtrad_originals SET original = 'x' WHERE object_id = {$ids[0]} AND field = 'post_title'"); $back();
+check('A damaged title and nothing edited: its translations are shown too', array('Titel', 'Título'), array_column(qtrad_readable_questions($ids[0]), 'old')); foreach (qtrad_readable_questions($ids[0]) as $question) qtrad_readable_answer($ids[0], $question['key'], 'discard'); qtrad_readable_rebuild_post($ids[0], true);
 // The site has moved since the question was opened.
 $link = home_url('/x'); $reset(); $wpdb->query("DELETE FROM {$wpdb->prefix}qtrad_originals"); set($ids[0], array('post_content' => str_replace(array('Eins', 'One'), array("<a href=\"$link\">Eins</a>", "<a href=\"$link\">One</a>"), $three['post_content'])) + array_intersect_key($original[0], array('post_title' => 1, 'post_excerpt' => 1))); $forward();
 set($ids[0], array('post_content' => get($ids[0]) . "\n\n" . p('Wohin'))); $back(); $key = qtrad_readable_questions($ids[0])[0]['key'];
@@ -858,12 +861,12 @@ $german = function() { update_option('qtranslate_default_language', 'en'); updat
 $copy(); set($ids[0], array('post_title' => 'Newer', 'post_content' => str_replace('Two', 'Second', get($ids[0])))); $state = array(qtrad_readable_answer($ids[0], $key('main'), 'en'), $reasons(), qtrad_readable_answer($ids[0], $key('main'), 'en'));
 check('Edited before the question about the language on top is answered: asked again', array(array('edited', array('main'), 'done'), 'Newer', 'Titel', true, true), array($state, texts(array('fields' => array('post_content' => get($ids[0], 'post_title')), 'questions' => array()))['en'], texts(array('fields' => array('post_content' => get($ids[0], 'post_title')), 'questions' => array()))['de'], strpos(get($ids[0]), 'Second') !== false, strpos(get($ids[0]), 'qtrad-lang-') === false)); $german();
 $copy(); $kept = get($ids[0]); $det = strpos($kept, '<!-- wp:details {"className":"qtrad-translation qtrad-lang-es"'); set($ids[0], array('post_content' => substr($kept, 0, $det) . substr($kept, strpos($kept, '<!-- /wp:details -->', $det) + 20))); $back();
-check('An accordion removed before the answer: the copy stays, and it is asked about', array(true, array('removed', 'main')), array(strpos(qtrad_originals_rows('post', $ids[0])['post_content']['original'], 'Uno') !== false, $reasons())); $german();
+check('An accordion removed before the answer: the copy stays', array(true, array('main')), array(strpos(qtrad_originals_rows('post', $ids[0])['post_content']['original'], 'Uno') !== false, $reasons())); $german();
 foreach (array(array('en', 'discard'), array('es', 'en')) as $one) { $copy(); $kept = get($ids[0]); $site(array('en', 'de', 'es'), $one[0]); $answer = qtrad_readable_answer($ids[0], $key('main'), $one[1]);
 check("The default language is changed to {$one[0]} before the answer {$one[1]}", array('done', 'discard' === $one[1], 'discard' === $one[1] ? '' : 'Title'), array($answer, get($ids[0]) === $kept, trim(qtrad_readable_text(qtrad_language_blocks(get($ids[0], 'post_title')), 'en')['text']) === 'Title' && 'en' === $one[1] ? 'Title' : '')); $german(); }
 $spanish = function($text, $new = '') { $det = strpos($text, '<!-- wp:details {"className":"qtrad-translation qtrad-lang-es"'); return substr($text, 0, $det) . $new . substr($text, strpos($text, '<!-- /wp:details -->', $det) + 20); };
 $cut = function($text) { $det = strpos($text, '<!-- wp:details {"className":"qtrad-translation qtrad-lang-de"'); return substr($text, $det, strpos($text, '<!-- /wp:details -->', $det) + 20 - $det); };
-$copy(); $kept = get($ids[0]); set($ids[0], array('post_content' => $spanish($kept, $cut($kept)))); $back();
+$copy(); $kept = get($ids[0]); set($ids[0], array('post_content' => $spanish($kept, $cut($kept)))); $back(); qtrad_readable_answer($ids[0], $key('main'), 'en');
 check('One accordion removed and another one twice before the answer: the removed one is asked about', array(true, true), array(in_array('removed', $reasons(), true), strpos(qtrad_originals_rows('post', $ids[0])['post_content']['original'], 'Uno') !== false)); $german();
 $reset(); $wpdb->query("DELETE FROM {$wpdb->prefix}qtrad_originals"); $kept = get($ids[0]); $post = qtrad_readable_stored_post($ids[0]);
 qtrad_originals_insert('post', $ids[0], $post, array('post_title' => array('value' => $post['post_title'], 'language' => ''), 'post_content' => array('value' => $kept, 'language' => '')), array('post_title' => array('rebuild' => true), 'post_content' => array('rebuild' => true)), 'written', str_repeat('a', 32));
@@ -894,6 +897,24 @@ foreach (array('Third title', 'Title') as $text) { set($ids[0], array('post_titl
 check('Kept without languages: not asked again, and they do not come back', array(array(array('loose'), 'Third title'), array(array('loose'), 'Title')), $report); $report = qtrad_readable_answer($ids[0], $key('loose'), 'de'); check('  and the other question can be answered', array('done', 1), array($report, substr_count(get($ids[0]), 'Wohin')));
 $open(array()); $back(); set($ids[0], array('post_content' => p('Lost'))); $report = array(qtrad_readable_answer($ids[0], $key('loose'), 'de'), $reasons());
 check('An older question of a field that has lost its languages: that is asked too', array('edited', array('loose', 'changed')), $report);
+// The fifth review: an answer is in the post, or it is not accepted.
+$copy(); set($ids[0], array('post_content' => $spanish(get($ids[0])))); $back(); $report = array(qtrad_readable_answer($ids[0], $key('main'), 'discard')); $question = array_values(array_filter(qtrad_readable_questions($ids[0]), function($q) { return $q['reason'] === 'removed'; }))[0];
+check('Left as it is without one accordion: its text is shown before the copy goes', array('review', array('remove'), true, 'done', 0), array($report[0], $question['answers'], strpos($question['old'], 'Uno') !== false, qtrad_readable_answer($ids[0], $question['key'], 'remove'), count(qtrad_originals_rows('post', $ids[0])))); $german();
+$gone = function() use ($reset, $ids, $spanish, $back) { $reset(); set($ids[0], array('post_content' => $spanish(get($ids[0])))); $back(); };
+$gone(); set($ids[0], array('post_content' => p('Plain'))); $back(); qtrad_readable_answer($ids[0], $key('changed'), 'discard');
+check('Kept without languages, then one of them is wanted back: not possible, and not "done"', array('edited', p('Plain'), 3, 'done'), array(qtrad_readable_answer($ids[0], $key('removed'), 'keep'), get($ids[0]), count(qtrad_originals_rows('post', $ids[0])), qtrad_readable_answer($ids[0], $key('removed'), 'remove')));
+$gone(); set($ids[0], array('post_content' => '[:en]' . p('Old') . '[:de]' . p('Alt') . '[:]' )); $answer = qtrad_readable_answer($ids[0], $key('removed'), 'keep'); $new = array(); foreach (array('en', 'de', 'es') as $code) $new[] = trim(strip_tags(qtrad_readable_text(qtrad_language_blocks(get($ids[0])), $code)['text']));
+check('An old revision without this language, and it is wanted back', array('done', 'Old', 'Alt', true), array($answer, $new[0], $new[1], strpos($new[2], 'Uno') === 0));
+// The settings change while questions are open.
+foreach (array('discard', 'de') as $one) {
+    $open(array()); $back(); $custom = get_option('qtrad_settings'); update_option('qtrad_settings', array('write_format' => 'swirly') + (array) $custom); update_option('qtranslate_language_names', $names = get_option('qtranslate_language_names')); qtrad_reset_config();
+    $answer = qtrad_readable_answer($ids[0], $key('loose'), $one); check("Another marker format before the answer $one", array('done', $one === 'de' ? 1 : 0, true), array($answer, substr_count(get($ids[0]), 'Wohin'), strpos(qtrad_readable_text(qtrad_language_blocks(get($ids[0])), 'es')['text'], 'Uno') !== false));
+    if (false === $custom) delete_option('qtrad_settings'); else update_option('qtrad_settings', $custom); if (false === $names) delete_option('qtranslate_language_names'); qtrad_reset_config();
+}
+// The post is edited between the question "changed" and its answer.
+$reset(); set($ids[0], array('post_content' => str_replace('Zwei', 'Zwei neu', get($ids[0])))); add_filter('query', $stop); try { $back(); } catch (Interrupted $e) {} remove_filter('query', $stop); set($ids[0], array('post_content' => '[:en]' . p('Old') . '[:de]' . p('Alt') . '[:]')); $back();
+$was = $key('changed'); set($ids[0], array('post_content' => '[:en]' . p('Older') . '[:de]' . p('Alt') . '[:]')); $answer = array(qtrad_readable_answer($ids[0], $was, 'restored'), $key('changed') !== $was, qtrad_readable_answer($ids[0], $key('changed'), 'restored'));
+check('Edited before "bring the languages back": asked about the new text, then they are back', array(array('edited', true, 'done'), str_replace('Zwei', 'Zwei neu', $three['post_content'])), array($answer, get($ids[0])));
 // The fourth review, merge part: everyday edits.
 foreach (array('blocks' => 'p', 'classic' => function($x) { return $x; }, 'paragraphs' => function($x) { return "<p>$x</p>"; }) as $kind => $wrap) {
     $hours = row(whole($wrap('Welcome'), $wrap('Willkommen'), $wrap('Bienvenidos')) . "\n\n" . $wrap('Open Monday to Friday') . "\n\n" . whole($wrap('Bye'), $wrap('Tschüss'), $wrap('Adiós')));
@@ -925,6 +946,44 @@ $steps = row(whole("Come in\n\n$form\n\nBye now\n\nThanks", "Komm herein\n\n$for
 $merged = trip($steps, function(&$now) { $now['post_content'] = preg_replace('~Komm herein(\s+)Bis bald(\s+)Danke~', 'Bis bald$1Danke$2Komm herein', $now['post_content'], -1, $GLOBALS['times']); });
 check('A paragraph above a form only moved in an accordion: nothing to ask', array(1, array(), 1, 1), array($GLOBALS['times'], $merged['questions'], substr_count(texts($merged)['de'], 'Komm herein'), substr_count(texts($merged)['de'], $form)));
 $merged = trip($steps, function(&$now) { $now['post_content'] = preg_replace('~Komm herein\s+~', '', $now['post_content']); }); check('  taken out: that is listed', array('left'), array_column($merged['questions'], 'reason'));
+// The fifth review, merge part.
+$again = function($post, $edit = null, $choose = array()) {
+    $now = array('post_content' => copies($post)['post_content']['written'], 'post_title' => isset(copies($post)['post_title']) ? copies($post)['post_title']['written'] : $post['post_title'], 'post_excerpt' => isset(copies($post)['post_excerpt']) ? copies($post)['post_excerpt']['written'] : $post['post_excerpt']);
+    if ($post['post_type'] !== 'product') unset($now['post_excerpt']);
+    if ($edit) $now['post_content'] = $edit($now['post_content']);
+    $rows = array('post_content' => array('original' => '', 'written' => '', 'language' => '', 'map' => array('rebuild' => true)));
+    for ($i = 0, $answers = array(); $i < 3; $i++) { $merged = qtrad_readable_merge($rows, $now, $answers); foreach ($merged['questions'] as $q) if (isset($choose[$q['reason']])) $answers[$q['key']] = $choose[$q['reason']]; }
+    return $merged;
+};
+$three_titles = whole('Table', 'Tisch', 'Mesa'); $shorts = whole('Solid oak', 'Massive Eiche', 'Roble macizo');
+$merged = $again(row('[:de]Aus Eiche.[:es]De roble.[:]', $three_titles, $shorts, 'product'));
+check('A copy whose texts have different languages on top', array(array(), '[:de]Aus Eiche.[:es]De roble.[:]', $three_titles, $shorts), array($merged['questions'], $merged['fields']['post_content'], $merged['fields']['post_title'], $merged['fields']['post_excerpt']));
+$merged = $again(row(whole('Hello', 'Hallo', 'Hola'), '[:de]Tisch[:es]Mesa[:]', '[:de]Kurz[:es]Corto[:]', 'product'));
+check('  title and short description without the default language', array(array(), '[:de]Tisch[:es]Mesa[:]', '[:de]Kurz[:es]Corto[:]'), array($merged['questions'], $merged['fields']['post_title'], $merged['fields']['post_excerpt']));
+$below = function($text) { return $text . "\n\nOnly in Germany."; }; $shared = row('120 x 80 cm.', $three_titles, $shorts, 'product');
+$merged = $again($shared, $below, array('loose' => 'de')); check('A copy with a shared description and text below for one language', array("120 x 80 cm.", "120 x 80 cm.\n\nOnly in Germany.", "120 x 80 cm."), array(texts($merged)['en'], texts($merged)['de'], texts($merged)['es']));
+$merged = $again($shared, $below, array('loose' => 'all')); check('  and for all', "120 x 80 cm.\n\nOnly in Germany.", $merged['fields']['post_content']);
+$double = function($text) { return preg_replace_callback('~<details class="qtrad-translation qtrad-lang-de.*?</details>~s', function($found) { return $found[0] . "\n\n" . str_replace(array('Tisch', 'Hallo'), array('Esstisch', 'Guten Tag'), $found[0]); }, $text); };
+$merged = $again(row(whole('Hello', 'Hallo', 'Hola'), $three_titles), $double, array('twice' => 'de')); check('An accordion twice, both for its language: the second title is kept too', array("Hallo\n\nEsstisch\n\nGuten Tag", 'Tisch'), array(texts($merged)['de'], texts($merged, 'post_title')['de']));
+$sold = row(whole('Hello.', 'Hallo.', 'Hola.'), $three_titles, $shorts, 'product'); $cut_short = function($text) { return str_replace("Massive Eiche\n\n", '', $text); };
+foreach (array('post_content' => array('Hallo.', 'Solid oak'), 'post_excerpt' => array('Hello.', 'Hallo.')) as $answer => $expected) { $merged = $again($sold, $cut_short, array('part' => $answer)); check("A copy without its short description in one language: asked, $answer", array(true, trim($expected[$answer === 'post_content' ? 0 : 1])), array(in_array('part', array_column($merged['questions'], 'reason'), true), trim(texts($merged, $answer)['de']))); }
+$long = row('120 x 80 cm.', 'T', whole("Oak.\n\nBy hand.\n\nTwo years.", "Eiche.\n\nVon Hand.\n\nZwei Jahre.", "Roble.\n\nA mano.\n\nDos."), 'product');
+$merged = trip($long, function(&$now) { $now['post_content'] = str_replace(array("Eiche.\n\n", 'Zwei'), array("Eiche.\n\nNeu.\n\n", 'Drei'), $now['post_content']); });
+check('A short description with a new paragraph and a word changed below it', array(array(), "Eiche.\n\nNeu.\n\nVon Hand.\n\nDrei Jahre."), array($merged['questions'], texts($merged, 'post_excerpt')['de']));
+$border = row(whole('<h2>Made of oak</h2>', '<h2>Aus Eiche gebaut</h2>', '<h2>De roble</h2>'), 'T', whole("One.\n\nTwo.", "Eins.\n\nZwei.", "Uno.\n\nDos."), 'product');
+$merged = trip($border, function(&$now) { $now['post_content'] = str_replace(array("Eins.\n\nZwei.", 'Aus Eiche'), array("Zwei.\n\nEins.", 'Aus Buche'), $now['post_content']); }, array('part' => 'discard'));
+check('An exchange across the border given up: all of it', $border['post_excerpt'], $merged['fields']['post_excerpt']);
+$mixed = row('[:en]' . p('Made of oak') . "[:de]Aus Eiche.\n\nSchwer.[:es]" . p('De roble') . '[:]', 'T', $shorts, 'product');
+$merged = trip($mixed, function(&$now) { $now['post_content'] = preg_replace('~<!-- wp:html -->\s*<p>Massive Eiche</p>\s*<!-- /wp:html -->\s*(<!-- wp:html -->\s*<p>Aus Eiche.*?<!-- /wp:html -->)~s', "$1\n\n" . p('Neu'), $now['post_content'], 1, $GLOBALS['times']); });
+check('Short description deleted and a block added to a text without blocks: no byte lost', array(1, true), array($GLOBALS['times'], strpos(texts($merged)['de'], '<p>Aus Eiche.') !== false && strpos(texts($merged)['de'], '-- wp') !== 0));
+$photo = row('<img src="/photo.jpg" alt="' . whole('Beach', 'Strand', 'Playa') . '" width="300"/>' . "\n\n" . whole('Bye', 'Ade', 'Adiós'));
+foreach (array(array('photo.jpg', 'photo-2.jpg', '/photo-2.jpg" alt="Unser Strand" width="300"/>'), array(' width="300"', '', '/photo.jpg" alt="Unser Strand"/>'), array('photo.jpg', '2024/photo.jpg', '/2024/photo.jpg" alt="Unser Strand" width="300"/>')) as $one) {
+    $merged = trip($photo, function(&$now) use ($one) { $at = strpos($now['post_content'], '<div'); $now['post_content'] = str_replace($one[0], $one[1], substr($now['post_content'], 0, $at)) . str_replace('Strand', 'Unser Strand', substr($now['post_content'], $at)); });
+    check("A picture changed on top ($one[1]) and its description in an accordion", array(array(), true), array($merged['questions'], strpos(texts($merged)['de'], $one[2]) !== false));
+}
+$hotel = row("<h3>Hotel Sol</h3>\n<p>Tel. 555 123</p>\n<p>Calle Mayor 5</p>\n" . whole('<p>Welcome</p>', '<p>Willkommen</p>', '<p>Bienvenidos</p>'));
+$merged = trip($hotel, $top(array('<p>Tel. 555 123</p>' => "<p>Closed in May.</p>\n<p>Tel. 555 999</p>"))); check('A new paragraph above a shared one that was edited, without blank lines', array(1, 0, 1, 0, 1), array(substr_count(texts($merged)['en'], 'Closed'), substr_count(texts($merged)['de'], 'Closed'), substr_count(texts($merged)['de'], '999'), substr_count(texts($merged)['es'], 'Closed'), substr_count(texts($merged)['es'], '999')));
+$merged = trip($hotel, $top(array('<p>Tel. 555 123</p>' => "<p>Tel. 555 123 mobile</p>\n<p>Closed in May.</p>"))); check('  below it, and a word more: asked', array(array('shared'), 0), array(array_column($merged['questions'], 'reason'), substr_count(texts($merged)['de'], 'Closed')));
 // Copies of products: the short description goes back to its place.
 foreach (array('own' => $table, 'shared' => $common) as $kind => $post) {
     $reset(); qtrad_readable_undo_post($ids[0]); set($ids[0], array('post_type' => 'product') + $post); qtrad_readable_save($ids[0] - 1, 1); qtrad_readable_write($ids[0] - 1, 1); $wpdb->query("DELETE FROM {$wpdb->prefix}qtrad_originals");

@@ -39,7 +39,7 @@ function convert(...$args) {
 function p($text) { return "<!-- wp:paragraph -->\n<p>$text</p>\n<!-- /wp:paragraph -->"; }
 /** The text of one accordion. */
 function accordion($content, $lang) {
-    return preg_match('~<details class="[^"]*qtrad-lang-' . $lang . '(?: qtrad-short-\d+)?"[^>]*>(.*?)</details>~s', $content, $match) ? $match[1] : null;
+    return preg_match('~<details class="[^"]*qtrad-lang-' . $lang . '(?: qtrad-short-\d+-\d+)?"[^>]*>(.*?)</details>~s', $content, $match) ? $match[1] : null;
 }
 
 // C1: marker formats, classic and block content.
@@ -152,6 +152,8 @@ check('Open paragraphs and list items are fine', array('de'), convert('[:en]<p>H
 $done = convert('[:en]Long[:de]Lang[:]', 'T', '[:en]Short[:de]Kurz[:]', 'product');
 check('Short description of a product in its accordion', array('Short', true), array($done['post_excerpt'], preg_match('/Kurz\s+Lang/', accordion($done['post_content'], 'de')) === 1));
 $done = convert('Long', 'T', '[:en]Short[:de]Kurz[:]', 'product');
+$other = convert('[:de]Lang[:es]Largo[:]', '[:en]Title[:de]Titel[:]', '[:en]Short[:de]Kurz[:]', 'product');
+check('Each text can have another language on top', array(true, true), array(strpos($other['post_content'], '"qtrad-translations qtrad-main-de qtrad-title-en qtrad-excerpt-en"') !== false, strpos($other['post_content'], 'qtrad-lang-de qtrad-short-1-1"') !== false));
 check('Also when the description itself is not translated', array(0, array('de')), array(strpos($done['post_content'], "Long\n\n<div"), $done['accordions']));
 
 // How WordPress prints it.

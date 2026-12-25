@@ -495,7 +495,13 @@ function qtrad_readable_write_post( $id, $label = '' ) {
 			return 'pending';
 		}
 		$writing = in_array( 'writing', $states, true );
-		if ( qtrad_same_texts( $current, $old ) && ( $writing || ! qtrad_readable_has_more( $post, $old, $label ) ) ) {
+		$more    = qtrad_same_texts( $current, $old ) && qtrad_readable_has_more( $post, $old, $label );
+		if ( $writing && $more ) {
+			// The post has its originals, so the rows can be replaced.
+			$rows    = qtrad_originals_set_state( $rows, 'saved' );
+			$writing = false;
+		}
+		if ( qtrad_same_texts( $current, $old ) && ! $more ) {
 			$rows = qtrad_originals_set_state( $rows, 'writing' );
 			if ( qtrad_readable_replace( $id, $old, $new, reset( $rows )['token'] ) ) {
 				qtrad_originals_set_state( $rows, 'written' );

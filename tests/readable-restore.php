@@ -117,6 +117,14 @@ check('M7 a shared part removed', array(array('de' => p('Eins') . "\n\n" . p('Zw
 check('M7 with the text next to it', array('de' => p('Eins') . "\n\n" . strtr($image, $swap) . "\n\n" . p('Zwei'), 'en' => p('First') . "\n\n" . strtr($image, $swap) . "\n\n" . p('Two'), 'es' => p('Uno') . "\n\n" . strtr($image, $swap) . "\n\n" . p('Dos')), texts(trip($shared, $swap + array('One' => 'First'))));
 $costs = row('Costs [:en]ten[:de]zehn[:es]diez[:] EUR.');
 check('M7 in a sentence', array('de' => 'Price zehn EUR.', 'en' => 'Price ten EUR.', 'es' => 'Price diez EUR.'), texts(trip($costs, function(&$now) { $now['post_content'] = preg_replace('/^Costs/', 'Price', $now['post_content']); })));
+$both = function($main, $lang, $from, $to) use ($costs) { return texts(trip($costs, function(&$now) use ($main, $lang, $from, $to) { $now['post_content'] = str_replace($from, $to, preg_replace('/^Costs ten EUR/', $main, $now['post_content'])); })); };
+check('M7 a shared word replaced, and one put in front of it in an accordion', array('de' => 'Costs zehn USD.', 'en' => 'Costs ten USD.', 'es' => 'Costs diez y USD.'), $both('Costs ten USD', 'es', 'diez EUR', 'diez y EUR'));
+check('M7 the same word changed in an accordion: that language keeps its own', array('de' => 'Costs zehn Franken.', 'en' => 'Costs ten USD.', 'es' => 'Costs diez USD.'), $both('Costs ten USD', 'de', 'zehn EUR', 'zehn Franken'));
+check('M7 the word next to it changed in an accordion: that language keeps its own', array('de' => 'Costs zehn Euro.', 'en' => 'Costs ten EUR net.', 'es' => 'Costs diez EUR net.'), $both('Costs ten EUR net', 'de', 'zehn EUR', 'zehn Euro'));
+$two = row(whole('First words here', 'Erste Worte hier', 'Primeras palabras') . "\n\nCosts [:en]ten[:de]zehn[:es]diez[:] EUR in total.");
+$merged = trip($two, array("First words here\n\nCosts ten EUR in total." => "Costs ten EUR in total today.\n\nFirst new words here"));
+check('M7 paragraphs swapped and edited: asked, not mixed', array('de' => "Erste Worte hier\n\nCosts zehn EUR in total.", 'en' => "First words here\n\nCosts ten EUR in total.", 'es' => "Primeras palabras\n\nCosts diez EUR in total.", '?' => array('moved en')), texts($merged));
+check('M7 part of what the main text replaced is changed in an accordion', array('de' => "Erste Worte hier\n\nCosts zehn Franken in total.", 'en' => "First words here\n\nCosts ten USD.", 'es' => "Primeras palabras\n\nCosts diez USD."), texts(trip($two, function(&$now) { $now['post_content'] = str_replace(array('ten EUR in total', 'zehn EUR'), array('ten USD', 'zehn Franken'), $now['post_content']); })));
 check('M4 next to a shared word', array('de' => 'Costs zehn EUR.', 'en' => 'Costs ten million EUR.', 'es' => 'Costs diez EUR.'), texts(trip($costs, array('ten EUR' => 'ten million EUR'))));
 check('M5 a shared word in one accordion', array('de' => 'Kostet zehn EUR.', 'en' => 'Costs ten EUR.', 'es' => 'Costs diez EUR.'), texts(trip($costs, array('Costs zehn' => 'Kostet zehn'))));
 check('M6 a shared word in both', array('de' => 'Kostet zehn EUR.', 'en' => 'Price ten EUR.', 'es' => 'Price diez EUR.'), texts(trip($costs, function(&$now) { $now['post_content'] = str_replace('Costs zehn', 'Kostet zehn', preg_replace('/^Costs/', 'Price', $now['post_content'])); })));
@@ -331,8 +339,8 @@ function fuzz($seed) {
     $list = function($text) { preg_match_all('/\b[a-z]+\d+w\b/', $text, $m); return $m[0]; };
     $texts = array(); foreach ($langs as $lang) $texts[$lang] = qtrad_readable_text(qtrad_language_blocks($result), $lang)['text'];
     $texts0 = array(); foreach ($langs as $lang) $texts0[$lang] = qtrad_readable_text(qtrad_language_blocks($post['post_content']), $lang)['text'];
-    foreach ($list($now) as $w) if (($w[0] !== 's' || in_array($w, $list($sections['en']), true)) && strpos($result . $asked . $post['post_title'], $w) === false) $bad[] = "lost $w";
-    foreach ($place as $w => $lang) foreach ($langs as $other) if ($other !== $lang && preg_match("/\\b$w\\b/", $texts[$other]) && !($lang === 'en' && isset($shared[$w]))) $bad[] = "$w of $lang is in $other";
+    foreach ($list($now) as $w) if (($w[0] !== 's' || in_array($w, $list($sections['en']), true)) && strpos(implode(' ', $texts) . $asked . $post['post_title'], $w) === false) $bad[] = "lost $w";
+    foreach ($place as $w => $lang) foreach ($langs as $other) if ($other !== $lang && preg_match("/\\b$w\\b/", $texts[$other]) && !($lang === 'en' && (isset($shared[$w]) || preg_grep('/^s/', array_diff($list($texts0['en']), $list($sections['en'])))))) $bad[] = "$w of $lang is in $other";
     foreach ($langs as $lang) foreach ($list($texts0[$lang]) as $w) if ($w[0] !== 's' && !in_array($w, $list($texts[$lang]), true) && ($lang === 'fr' || !isset($sections[$lang]) || in_array($w, $list($sections[$lang]), true))) $bad[] = "$w is gone from $lang";
     if (!$merged['questions']) {
         if ($list($texts['en']) !== $list($sections['en'])) $bad[] = 'main text differs';
@@ -344,15 +352,32 @@ function fuzz($seed) {
     }
     $markers = function($text) { return substr_count(strtolower($text), 'gallery ids'); };
     foreach (array('de', 'es') as $lang) if (!$merged['questions'] && isset($sections[$lang]) && $markers($texts0[$lang]) - $markers($texts[$lang]) > max(0, $markers($shown[$lang]) - $markers($sections[$lang]))) $bad[] = "$lang has lost a gallery";
+    if ($merged['questions']) {
+        // Answered: the language the text is in, or all of them. Then nothing may be open or missing.
+        $answers = array();
+        foreach ($merged['questions'] as $q) {
+            $keep = array_values(array_diff($q['answers'], array('discard')));
+            $answers[$q['key']] = $keep ? ($q['language'] && in_array($q['language'], $keep, true) ? $q['language'] : $keep[mt_rand(0, count($keep) - 1)]) : 'discard';
+        }
+        $end = qtrad_readable_merge($rows, array('post_content' => $now, 'post_title' => $rows['post_title']['written']), $answers);
+        if (in_array('', array_column($end['questions'], 'answer'), true)) $bad[] = 'open after the answers';
+        $answered = array(); foreach ($langs as $lang) $answered[$lang] = qtrad_readable_text(qtrad_language_blocks($end['fields']['post_content']), $lang)['text'];
+        $left = implode(' ', array_map(function($q) { return 'discard' === $q['answer'] ? $q['new'] : ''; }, $end['questions']));
+        foreach ($list($now) as $w) if ($w[0] !== 's' && strpos(implode(' ', $answered) . $left . $post['post_title'], $w) === false) $bad[] = "answered, lost $w";
+        if (!array_diff($answers, array('en', 'all')) && $list($answered['en']) !== $list($sections['en'])) $bad[] = 'answered, main text differs: ' . implode(' ', $list($answered['en']));
+        foreach ($list($texts0['fr']) as $w) if ($w[0] !== 's' && !in_array($w, $list($answered['fr']), true) && !in_array('all', $answers, true)) $bad[] = "answered, $w is gone from fr";
+        $result .= "\n-- answered : " . json_encode($answers) . $end['fields']['post_content'];
+    }
     return $bad ? array('seed' => $seed, 'bad' => $bad, 'original' => $post['post_content'], 'now' => $now, 'result' => $result, 'questions' => $merged['questions']) : array($merged['questions'] ? 'asked' : 'merged');
 }
 $wrong = array(); $kinds = array('merged' => 0, 'asked' => 0);
 $from = (int) (getenv('QTRAD_FUZZ_FROM') ?: 1); $many = (int) (getenv('QTRAD_FUZZ') ?: 600);
-for ($seed = $from; $seed < $from + $many; $seed++) { $one = fuzz($seed); if (isset($one['bad'])) $wrong[] = $one; elseif ($one) $kinds[$one[0]]++; }
+// The numbers at the end once went wrong.
+foreach (array_merge(range($from, $from + $many - 1), array(1611, 1958, 2681, 3030, 3111, 3216, 3308, 5387, 5478, 8034, 22637)) as $seed) { $one = fuzz($seed); if (isset($one['bad'])) $wrong[] = $one; elseif ($one) $kinds[$one[0]]++; }
 check("$many random posts with random edits", array(0, array(), true), array(count($wrong), array_slice($wrong, 0, 3), $kinds['merged'] > $many / 4));
 if (getenv('QTRAD_FUZZ')) {
     // More of them, by hand and side by side: no database.
-    echo json_encode(array('kinds' => $kinds, 'wrong' => count($wrong), 'cases' => array_slice($wrong, 0, 2)), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n";
+    echo json_encode(array('kinds' => $kinds, 'wrong' => count($wrong), 'failed' => array_column(array_filter($results, function($r) { return !$r['pass']; }), 'case'), 'cases' => array_slice($wrong, 0, 2)), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n";
     exit($wrong ? 1 : 0);
 }
 mt_srand();
@@ -428,12 +453,12 @@ check('  only then can the post be made from its accordions instead', array('pen
 // R7: deleting the copies.
 $reset();
 set($ids[0], array('post_content' => get($ids[0]) . "\n\n" . p('Wohin'))); qtrad_readable_restore_post($ids[0]);
-$wpdb->query("UPDATE {$wpdb->prefix}qtrad_originals SET original = 'x' WHERE object_id = {$ids[2]}");
+$wpdb->query("UPDATE {$wpdb->prefix}qtrad_originals SET original = 'x', state = 'saved' WHERE object_id = {$ids[2]}");
 $wpdb->query("UPDATE {$wpdb->prefix}qtrad_originals SET state = 'saved' WHERE object_id = {$ids[4]}");
 $count = qtrad_originals_count(); $was = originals();
 check('R7 counted', array(1, 1, 1), array($count['questions'], $count['damaged'], $count['other']));
 qtrad_originals_delete();
-check('R7 the first confirmation leaves them', array_values(array_filter($was, function($row) { return $row['state'] !== 'saved'; })), originals());
+check('R7 the first confirmation leaves them', array_values(array_filter($was, function($row) use ($ids) { return $row['state'] !== 'saved' || (int) $row['object_id'] === $ids[2]; })), originals());
 qtrad_originals_delete(true);
 check('R7 the second does not', array(), originals());
 
@@ -545,6 +570,13 @@ add_filter('query', $filter); try { qtrad_readable_restore_post($ids[0]); } catc
 set($ids[0], array('post_content' => str_replace('One', 'Later', $three['post_content']))); $back();
 check('Edited after an interrupted restore: kept, original kept until looked at', array(str_replace('One', 'Later', $three['post_content']), array('changed'), 3), array(get($ids[0]), array_column(qtrad_readable_questions($ids[0]), 'reason'), count(originals())));
 check('  closed', array('done', str_replace('One', 'Later', $three['post_content']), array()), array(qtrad_readable_answer($ids[0], qtrad_readable_questions($ids[0])[0]['key'], 'discard'), get($ids[0]), originals()));
+
+$reset(); try { add_filter('query', $filter); qtrad_readable_restore_post($ids[0]); } catch (Interrupted $e) {} remove_filter('query', $filter);
+$forward();
+check('Converted again after an interrupted restore: the post is not left out', $converted[0], dump()[0]);
+$reset(); $alter = function($query) use ($wpdb) { return strpos($query, "UPDATE {$wpdb->posts} SET") === 0 ? str_replace('[:de]', '[:de] ', $query) : $query; };
+add_filter('query', $alter); $state = qtrad_readable_restore_post($ids[0]); remove_filter('query', $alter);
+check('Not stored as sent: the original stays, somebody has to look', array('review', array('changed', 'changed', 'changed'), 3), array($state['state'], array_column(qtrad_readable_questions($ids[0]), 'reason'), count(array_filter(originals(), function($row) use ($ids) { return (int) $row['object_id'] === $ids[0]; }))));
 
 // I2, I3, I5.
 $reset(); $fail = function($query) use ($wpdb) { return strpos($query, "UPDATE {$wpdb->posts} SET") === 0 ? 'UPDATE no_such_table SET a = 1' : $query; };

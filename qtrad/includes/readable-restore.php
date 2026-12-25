@@ -138,7 +138,7 @@ function qtrad_readable_restored( $id, $rows, $damaged, $other = null ) {
 		if ( $other && $other[ $field ] !== $row['restored'] && ! in_array( 'changed', array_column( $questions, 'reason' ), true ) ) {
 			// Edited right after it was written, or not stored as sent. The original stays until somebody has looked.
 			$questions[] = array( 'key' => 'changed-' . $field, 'field' => $field, 'reason' => 'changed', 'language' => '', 'old' => $row['restored'], 'new' => $other[ $field ], 'answers' => array( 'discard' ), 'answer' => '' );
-			$rows[ $field ]['questions'] = (string) wp_json_encode( $questions );
+			$rows[ $field ]['questions'] = (string) wp_json_encode( $questions, JSON_INVALID_UTF8_SUBSTITUTE );
 		}
 		$open = $open || $questions;
 	}
@@ -175,7 +175,7 @@ function qtrad_originals_questions( $questions, $field, $rows ) {
 	$mine  = array_values( array_filter( $questions, function ( $question ) use ( $field, $rows, $first ) {
 		return ( isset( $rows[ $question['field'] ] ) ? $question['field'] : $first ) === $field;
 	} ) );
-	return $mine ? (string) wp_json_encode( $mine ) : '';
+	return $mine ? (string) wp_json_encode( $mine, JSON_INVALID_UTF8_SUBSTITUTE ) : '';
 }
 
 function qtrad_originals_save_review( $row ) {
@@ -229,7 +229,7 @@ function qtrad_readable_answer( $id, $key, $answer ) {
 				continue;
 			}
 			$questions[ $i ]['answer'] = $answer;
-			$rows[ $field ]            = array( 'questions' => (string) wp_json_encode( $questions ), 'state' => 'answering' ) + $row;
+			$rows[ $field ]            = array( 'questions' => (string) wp_json_encode( $questions, JSON_INVALID_UTF8_SUBSTITUTE ), 'state' => 'answering' ) + $row;
 			return qtrad_originals_save_review( $rows[ $field ] ) ? qtrad_readable_write_answers( $id, $rows, $key ) : false;
 		}
 	}
@@ -270,7 +270,7 @@ function qtrad_readable_write_answers( $id, $rows, $last = '' ) {
 				foreach ( is_array( $questions ) ? $questions : array() as $i => $question ) {
 					$questions[ $i ]['answer'] = '' === $last || $question['key'] === $last ? '' : $question['answer'];
 				}
-				if ( ! qtrad_originals_save_review( array( 'questions' => $questions ? (string) wp_json_encode( $questions ) : '', 'state' => 'review' ) + $row ) ) {
+				if ( ! qtrad_originals_save_review( array( 'questions' => $questions ? (string) wp_json_encode( $questions, JSON_INVALID_UTF8_SUBSTITUTE ) : '', 'state' => 'review' ) + $row ) ) {
 					return false;
 				}
 			}

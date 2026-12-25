@@ -325,7 +325,23 @@ function qtrad_readable_word_changes( $old, $new ) {
 	$old_at  = $at( $old_words );
 	$new_at  = $at( $new_words );
 	$changes = array();
-	foreach ( qtrad_readable_differences( $old_words, $new_words ) as $gap ) {
+	$gaps    = qtrad_readable_differences( $old_words, $new_words );
+	if ( count( $gaps ) > 1 ) {
+		// Hardly a word in between is the same: another text, not the old one with some changes.
+		$first  = $gaps[0];
+		$last   = $gaps[ count( $gaps ) - 1 ];
+		$word   = function ( $word ) { return (bool) preg_match( '~^[\p{L}\p{M}\p{N}_]~u', $word ); };
+		$words  = count( array_filter( array_slice( $old_words, $first[0], $last[1] - $first[0] ), $word ) );
+		$others = count( array_filter( array_slice( $new_words, $first[2], $last[3] - $first[2] ), $word ) );
+		$same   = $words;
+		foreach ( $gaps as $gap ) {
+			$same -= count( array_filter( array_slice( $old_words, $gap[0], $gap[1] - $gap[0] ), $word ) );
+		}
+		if ( min( $words, $others ) > 1 && 4 * $same < min( $words, $others ) ) {
+			$gaps = array( array( $first[0], $last[1], $first[2], $last[3] ) );
+		}
+	}
+	foreach ( $gaps as $gap ) {
 		$from = $old_at[ $gap[0] ];
 		$to   = $old_at[ $gap[1] ];
 		$text = substr( $new, $new_at[ $gap[2] ], $new_at[ $gap[3] ] - $new_at[ $gap[2] ] );
@@ -636,6 +652,12 @@ function qtrad_readable_main_changes( $original, $items, $own, $text, $lang, $pl
 			if ( null === $place && ( preg_match( '~\n[ \t\r]*\n|<!--\s+/?wp:~', $put ) || 0 === $from || strlen( rtrim( $text ) ) === $from ) ) {
 				// Whole paragraphs, or text before or after everything.
 				$place = $from;
+			}
+			foreach ( null === $place && qtrad_readable_words( $put ) ? array_keys( $edges ) : array() as $edge ) {
+				if ( '' === trim( substr( $text, min( $edge, $from ), abs( $edge - $from ) ) ) ) {
+					// New words next to a translated one could belong to it.
+					return null;
+				}
 			}
 			if ( null === $place ) {
 				$changes[] = qtrad_readable_change( '', $from, $to, $put, array( 'all' => true, 'by' => $lang ) );
@@ -1486,11 +1508,15 @@ function qtrad_readable_apply( $original, $changes, $main = '' ) {
 			}
 		}
 		foreach ( $added as $a => $text ) {
-			if ( '' === $text['lang'] && $text['at'] > $own['from'] && $text['at'] < $own['to'] ) {
+			if ( '' === $text['lang'] && $text['at'] >= $own['from'] && $text['at'] <= $own['to'] ) {
 				$added[ $a ]['not'][ $own['lang'] ] = true;
 			}
 		}
 	}
+
+	// Text put in front of something comes before the text that replaces it.
+	$replaces = function ( $text ) use ( $changes ) { return $changes[ $text['n'] ]['from'] < $changes[ $text['n'] ]['to']; };
+	$added    = array_merge( array_filter( $added, function ( $text ) use ( $replaces ) { return ! $replaces( $text ); } ), array_filter( $added, $replaces ) );
 
 	$languages = $found + array_fill_keys( array_filter( array_column( $added, 'lang' ) ), true );
 	$pieces    = qtrad_readable_pieces( $items, $removed, $added, $regions, $languages, $total );

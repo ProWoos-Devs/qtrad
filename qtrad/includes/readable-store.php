@@ -95,6 +95,12 @@ function qtrad_readable_fits( $texts, $spare = 1 ) {
 	return ( $limit <= 0 || $need * $spare < $limit - memory_get_usage() ) && ( $spare > 1 ? 6 : 4 ) * $size * $spare + 65536 < qtrad_originals_packet();
 }
 
+/** Whether there is room to convert a post, before anything is parsed: the readable version is about as long as the original. */
+function qtrad_readable_fits_converted( $row ) {
+	$texts = array( $row['post_title'], $row['post_content'], $row['post_excerpt'] );
+	return qtrad_readable_fits( array_merge( $texts, $texts ), 1.5 );
+}
+
 /**
  * After an error with one post: whether the database still answers, so that the others can be tried.
  */
@@ -147,7 +153,7 @@ function qtrad_readable_preview( $after = 0, $limit = 50 ) {
 	}
 	$report = array( 'next' => 0, 'posts' => 0, 'fields' => 0, 'accordions' => array(), 'disabled' => array(), 'skipped' => array() );
 	foreach ( $rows as $row ) {
-		if ( ! qtrad_readable_fits( array( $row['post_title'], $row['post_content'], $row['post_excerpt'] ) ) || qtrad_readable_too_long( $row ) ) {
+		if ( ! qtrad_readable_fits_converted( $row ) || qtrad_readable_too_long( $row ) ) {
 			$report['skipped'][] = array( (int) $row['ID'], '', 'large' );
 			continue;
 		}
@@ -184,7 +190,7 @@ function qtrad_readable_save( $after = 0, $limit = 50, $label = '' ) {
 	}
 	$report = array( 'next' => 0, 'saved' => 0, 'skipped' => array() );
 	foreach ( $rows as $row ) {
-		if ( ! qtrad_readable_fits( array( $row['post_title'], $row['post_content'], $row['post_excerpt'] ) ) || qtrad_readable_too_long( $row ) ) {
+		if ( ! qtrad_readable_fits_converted( $row ) || qtrad_readable_too_long( $row ) ) {
 			$report['skipped'][] = array( (int) $row['ID'], '', 'large' );
 			continue;
 		}

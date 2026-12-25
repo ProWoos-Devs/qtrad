@@ -280,7 +280,9 @@ function qtrad_readable_was( $before, $after ) {
 	$was = array();
 	$old = qtrad_language_blocks( $before );
 	$new = qtrad_language_blocks( $after );
-	foreach ( array_filter( qtrad_readable_languages( $before ) ) + array_filter( qtrad_readable_languages( $after ) ) as $lang => $yes ) {
+	$langs = array_filter( qtrad_readable_languages( $before ) ) + array_filter( qtrad_readable_languages( $after ) );
+	// A text without any language is the same for all.
+	foreach ( $langs ? $langs : array( '' => true ) as $lang => $yes ) {
 		$one = qtrad_readable_text( $old, $lang )['text'];
 		$two = qtrad_readable_text( $new, $lang )['text'];
 		if ( qtrad_readable_text_hash( $one ) === qtrad_readable_text_hash( $two ) ) {
@@ -330,7 +332,7 @@ function qtrad_readable_is_before( $was, $text ) {
 function qtrad_readable_lost_languages( $rows, $field, $text ) {
 	$lost     = array();
 	$restored = $rows[ $field ]['restored'];
-	if ( $text === $restored || ! qtrad_has_lang_tags( $text ) ) {
+	if ( $text === $restored || ( ! qtrad_has_lang_tags( $text ) && qtrad_has_lang_tags( $restored ) ) ) {
 		return $lost;
 	}
 	$now    = qtrad_language_blocks( $text );
@@ -556,6 +558,15 @@ function qtrad_readable_questions( $id ) {
 	return $list;
 }
 
+/** How much longer an answer can make the copies, at most, for each language. */
+function qtrad_readable_answer_adds( $question, $answer ) {
+	if ( 'discard' === $answer || 'changed' === $question['reason'] ) {
+		// Nothing goes in, or the text is there already.
+		return 0;
+	}
+	return strlen( $question['new'] ) + min( 9000, 2000 + 3 * strlen( qtrad_readable_json( array( $question['old'], $question['new'] ) ) ) );
+}
+
 /**
  * Answer a question.
  *
@@ -623,7 +634,7 @@ function qtrad_readable_try_answer( $id, $key, $answer ) {
 			$rows[ $field ]            = array( 'questions' => qtrad_readable_json( $questions ), 'state' => 'answering' ) + $row;
 			// All in hexadecimal, and with what the answer changes: 60 words for each language and field.
 			$langs = count( array_filter( qtrad_readable_languages( $row['original'] ) ) + array_filter( qtrad_readable_languages( $row['restored'] ) ) ) + 1;
-			if ( 2 * ( strlen( $row['edited'] ) + strlen( $row['restored'] ) + strlen( $rows[ $field ]['questions'] ) + ( strlen( $question['new'] ) + 9000 ) * $langs ) + 65536 > qtrad_originals_packet() ) {
+			if ( 2 * ( strlen( $row['edited'] ) + strlen( $row['restored'] ) + strlen( $rows[ $field ]['questions'] ) + $langs * qtrad_readable_answer_adds( $question, $answer ) ) + 65536 > qtrad_originals_packet() ) {
 				return 'large';
 			}
 			return qtrad_readable_write_answers( $id, $rows );

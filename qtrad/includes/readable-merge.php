@@ -1472,16 +1472,25 @@ function qtrad_readable_merge_content( &$merge, $row, $now ) {
 	$chosen  = array();
 	$choices = array_keys( array_filter( qtrad_readable_languages( $row['original'] ) ) );
 	$choices = array_values( array_unique( array_merge( $choices, qtrad_readable_site_languages(), array_filter( array_column( $unclear, 1 ) ) ) ) );
+	$given   = array();
 	foreach ( $unclear as $one ) {
 		$section = $one[2];
 		$answer  = qtrad_readable_ask( $merge, $column, $one[0], $one[1], '' !== $one[1] && isset( $old[ $one[1] ] ) ? $old[ $one[1] ]['body'] : '', trim( ( null === $section['title'] ? '' : $section['title'] . "\n\n" ) . $section['body'] ), array_merge( $choices, array( 'discard' ) ) );
 		if ( '' === $answer || 'discard' === $answer ) {
 			continue;
 		}
+		// Its own accordion comes before one of another language.
+		$given[ $answer === $one[1] ? 0 : 1 ][] = array( $answer, $section );
+	}
+	ksort( $given );
+	foreach ( $given ? array_merge( ...$given ) : array() as $one ) {
+		list( $answer, $section ) = $one;
 		if ( isset( $old[ $answer ] ) && ! isset( $found[ $answer ] ) ) {
 			$found[ $answer ] = $section;
 		} else {
-			$chosen[] = array( $answer, $section['body'] );
+			// The question has shown its title too.
+			$other    = null !== $section['title'] && ! in_array( $section['title'], array( '', isset( $found[ $answer ] ) ? $found[ $answer ]['title'] : null, isset( $old[ $answer ] ) ? $old[ $answer ]['title'] : null ), true );
+			$chosen[] = array( $answer, trim( ( $other ? qtrad_readable_stored_title( $section['title'] ) . "\n\n" : '' ) . $section['body'] ) );
 		}
 	}
 

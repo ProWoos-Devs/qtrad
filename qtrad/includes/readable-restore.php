@@ -516,6 +516,11 @@ function qtrad_readable_write_answers( $id, $rows ) {
 			$move          = qtrad_readable_move( $row, $current[ $field ] );
 			$target        = $move( $goal[ $field ] );
 			$new[ $field ] = $current[ $field ] === $move( $restored[ $field ] ) ? $target : qtrad_readable_later( $current[ $field ], $move( $before[ $field ] ), $move( $merged['fields'][ $field ] ) );
+			$gone          = array_filter( $open, function ( $question ) { return ! in_array( $question['answer'], array( 'remove', 'discard' ), true ); } );
+			if ( null === $new[ $field ] && ! $gone && ! array_filter( qtrad_readable_languages( $current[ $field ] ) ) ) {
+				// Somebody has decided to go on without the languages. There is nothing left that this could take away.
+				$new[ $field ] = $current[ $field ];
+			}
 			foreach ( $open as $question ) {
 				if ( $question['field'] === $field && 'changed' === $question['reason'] && 'restored' === $question['answer'] && $current[ $field ] !== $target ) {
 					if ( $question['new'] === $current[ $field ] ) {

@@ -2329,11 +2329,22 @@ function qtrad_readable_rebuild( $merge, $rows, $current ) {
 	$column = 'post_content';
 	$parsed = qtrad_readable_parse( $current[ $column ] );
 	$stay   = function () use ( &$merge, $current ) { return array( 'fields' => $current, 'questions' => $merge['questions'] ); };
+	$copy   = '' === $rows[ $column ]['original'] ? '' : qtrad_readable_moved_site( $rows[ $column ], $current[ $column ] )['original'];
 	if ( qtrad_has_lang_tags( $current[ $column ] ) ) {
+		$before = '' === $copy ? null : qtrad_readable_parse( $copy );
+		$has    = array_filter( qtrad_readable_languages( $current[ $column ] ) );
+		foreach ( $before ? $before['sections'] : array() as $section ) {
+			$lang = qtrad_readable_section_language( $section, array() );
+			if ( '' !== $lang && ! isset( $has[ $lang ] ) && '' !== $section['body'] ) {
+				// Shown before it goes with the copy.
+				qtrad_readable_ask( $merge, $column, 'removed', $lang, trim( $section['title'] . "\n\n" . $section['body'] ), '', array( 'remove' ) );
+			}
+		}
 		return $stay();
 	}
 	if ( null === $parsed ) {
-		qtrad_readable_ask( $merge, $column, 'markup', '', '', $current[ $column ], array( 'discard' ) );
+		// With the text from before, which can have a language that this one has not.
+		qtrad_readable_ask( $merge, $column, 'markup', '', $copy === $current[ $column ] ? '' : $copy, $current[ $column ], array( 'discard' ) );
 		return $stay();
 	}
 	qtrad_readable_ask_around( $merge, $parsed, $parsed['label'] );
@@ -2344,7 +2355,7 @@ function qtrad_readable_rebuild( $merge, $rows, $current ) {
 	}
 	// An accordion removed since the copy was made.
 	$row  = $rows[ $column ];
-	$old  = '' === $row['original'] ? null : qtrad_readable_parse( qtrad_readable_moved_site( $row, $current[ $column ] )['original'] );
+	$old  = '' === $copy ? null : qtrad_readable_parse( $copy );
 	$said = function ( $list ) { return implode( "\n\n", array_map( function ( $section ) { return trim( $section['title'] . "\n\n" . $section['body'] ); }, $list ) ); };
 	$gone = array();
 	foreach ( $old ? $old['sections'] : array() as $section ) {

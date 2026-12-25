@@ -299,6 +299,8 @@ function qtrad_readable_restored( $id, $rows, $damaged, $other = null, $new = tr
 	}
 	if ( ! $open ) {
 		qtrad_originals_delete_rows( $rows, $other );
+		// Before the revision, where another plugin can stop the run.
+		qtrad_readable_index( $id );
 		qtrad_readable_save_revision( $id );
 	} elseif ( $change ) {
 		foreach ( $rows as $row ) {
@@ -333,9 +335,12 @@ function qtrad_readable_save_revision( $id ) {
 	if ( $filtered ) {
 		kses_remove_filters();
 	}
-	wp_save_post_revision( $id );
-	if ( $filtered ) {
-		kses_init_filters();
+	try {
+		wp_save_post_revision( $id );
+	} finally {
+		if ( $filtered ) {
+			kses_init_filters();
+		}
 	}
 }
 
@@ -457,7 +462,10 @@ function qtrad_readable_try_answer( $id, $key, $answer ) {
 	$all = qtrad_originals_claim( 'post', $id );
 	if ( array_diff( array_column( array_filter( $all, 'qtrad_original_is_intact' ), 'state' ), array( 'review' ) ) ) {
 		// A run was stopped while it opened the questions, or wrote another answer.
-		qtrad_readable_try_restore( $id );
+		$state = qtrad_readable_try_restore( $id )['state'];
+		if ( 'large' === $state ) {
+			return $state;
+		}
 		$all = qtrad_originals_claim( 'post', $id );
 	}
 	$rows = array_filter( $all, 'qtrad_original_is_intact' );
@@ -491,7 +499,6 @@ function qtrad_readable_try_answer( $id, $key, $answer ) {
 			}
 			$questions[ $i ]['answer'] = $answer;
 			$rows[ $field ]            = array( 'questions' => qtrad_readable_json( $questions ), 'state' => 'answering' ) + $row;
-			qtrad_originals_save_review( $rows[ $field ] );
 			return qtrad_readable_write_answers( $id, $rows );
 		}
 	}
@@ -553,6 +560,12 @@ function qtrad_readable_write_answers( $id, $rows, $again = false ) {
 	foreach ( $rows as $field => $row ) {
 		$goal[ $field ] = qtrad_readable_later( $restored[ $field ], $before[ $field ], $merged['fields'][ $field ] );
 		$goal[ $field ] = null === $goal[ $field ] ? $merged['fields'][ $field ] : $goal[ $field ];
+	}
+	foreach ( $again ? array() : $rows as $row ) {
+		if ( 'answering' === $row['state'] ) {
+			// Only now: a time limit reached before this leaves an open question, and no answer that stops every later run.
+			qtrad_originals_save_review( $row );
+		}
 	}
 	$refuse = function ( $other ) use ( $rows ) {
 		// The questions stay open.
@@ -659,7 +672,13 @@ function qtrad_readable_write_answers( $id, $rows, $again = false ) {
 		}
 		$post = qtrad_readable_stored_post( $id );
 		try {
-			return $post ? qtrad_readable_restored( $id, $rows, array(), array_intersect_key( $post, $rows ), false )['state'] : 'deleted';
+			$lost = false;
+			foreach ( $post ? $rows : array() as $field => $row ) {
+				// An editor that was open since before the answer can have saved the text without it.
+				$move = qtrad_readable_move( $row, $post[ $field ], $sites ? $sites[0] : null );
+				$lost = $lost || $post[ $field ] !== qtrad_readable_later( $post[ $field ], $move( $before[ $field ] ), $move( $merged['fields'][ $field ] ), true );
+			}
+			return $post ? qtrad_readable_restored( $id, $rows, array(), array_intersect_key( $post, $rows ), $lost )['state'] : 'deleted';
 		} catch ( Qtrad_Readable_Stop $stop ) {
 			if ( 'edited' !== $stop->getMessage() ) {
 				throw $stop;
@@ -718,7 +737,10 @@ function qtrad_readable_later( $current, $restored, $new, $again = false ) {
 		}
 		$there = $there && qtrad_readable_was_written( $from, $to, $is );
 		$done = false;
-		$same = $same && rtrim( $is ) === rtrim( $from );
+		if ( rtrim( $is ) !== rtrim( $from ) ) {
+			$to   = qtrad_readable_edits_apart( $from, $is, $to );
+			$same = $same && null !== $to;
+		}
 		$changes[] = qtrad_readable_change( (string) $lang, 0, strlen( $is ), $to, array( 'region' => array( 0, strlen( $is ) ) ) );
 	}
 	if ( $done || $there ) {
@@ -726,6 +748,30 @@ function qtrad_readable_later( $current, $restored, $new, $again = false ) {
 		return $current;
 	}
 	return $same ? qtrad_readable_apply( $current, $changes ) : null;
+}
+
+/**
+ * Two edits of one text at places that do not touch.
+ *
+ * @return string|null Null when they do.
+ */
+function qtrad_readable_edits_apart( $old, $one, $two ) {
+	$gaps = array();
+	foreach ( array( $one, $two ) as $text ) {
+		$size  = min( strlen( $old ), strlen( $text ) );
+		$start = strspn( $old ^ $text, "\0" );
+		$end   = 0;
+		while ( $end < $size - $start && $old[ strlen( $old ) - 1 - $end ] === $text[ strlen( $text ) - 1 - $end ] ) {
+			$end++;
+		}
+		$gaps[] = array( $start, strlen( $old ) - $end, substr( $text, $start, strlen( $text ) - $end - $start ) );
+	}
+	usort( $gaps, function ( $a, $b ) { return $a[0] === $b[0] ? $a[1] - $b[1] : $a[0] - $b[0]; } );
+	// At least a word between them that both have left alone.
+	if ( $gaps[1][0] < $gaps[0][1] || ! preg_match( '~[\s>][^\s<>]+[\s<]~', substr( $old, $gaps[0][1], $gaps[1][0] - $gaps[0][1] ) ) ) {
+		return null;
+	}
+	return substr_replace( substr_replace( $old, $gaps[1][2], $gaps[1][0], $gaps[1][1] - $gaps[1][0] ), $gaps[0][2], $gaps[0][0], $gaps[0][1] - $gaps[0][0] );
 }
 
 /** Whether a text that has been edited since had become the new one before: what is new is there, and what it replaced is gone. */
@@ -736,7 +782,9 @@ function qtrad_readable_was_written( $old, $new, $now ) {
 	$has     = function ( $piece ) use ( $count, $now, $new, $old ) { return $count( $new, $piece ) > $count( $old, $piece ) && $count( $now, $piece ) >= $count( $new, $piece ); };
 	$gone    = function ( $piece ) use ( $count, $now, $new, $old ) { return $count( $old, $piece ) > $count( $new, $piece ) && $count( $now, $piece ) <= $count( $new, $piece ); };
 	if ( '' === $added[0] ) {
-		return $gone( $removed[0] ) || $gone( $removed[1] );
+		// Not when somebody has only edited it: then most of its words are still there.
+		$words = array_diff_key( qtrad_readable_words( $removed[0] ), qtrad_readable_words( $new ) );
+		return ( $gone( $removed[0] ) || $gone( $removed[1] ) ) && ! array_intersect_key( $words, qtrad_readable_words( $now ) );
 	}
 	return ( ( strlen( $added[0] ) >= 20 && $has( $added[0] ) ) || $has( $added[1] ) ) && ( '' === $removed[0] || $gone( $removed[0] ) || $gone( $removed[1] ) );
 }

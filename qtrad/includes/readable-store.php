@@ -147,7 +147,7 @@ function qtrad_readable_preview( $after = 0, $limit = 50 ) {
 	}
 	$report = array( 'next' => 0, 'posts' => 0, 'fields' => 0, 'accordions' => array(), 'disabled' => array(), 'skipped' => array() );
 	foreach ( $rows as $row ) {
-		if ( ! qtrad_readable_fits( array( $row['post_title'], $row['post_content'], $row['post_excerpt'] ) ) ) {
+		if ( ! qtrad_readable_fits( array( $row['post_title'], $row['post_content'], $row['post_excerpt'] ) ) || qtrad_readable_too_long( $row ) ) {
 			$report['skipped'][] = array( (int) $row['ID'], '', 'large' );
 			continue;
 		}
@@ -184,7 +184,7 @@ function qtrad_readable_save( $after = 0, $limit = 50, $label = '' ) {
 	}
 	$report = array( 'next' => 0, 'saved' => 0, 'skipped' => array() );
 	foreach ( $rows as $row ) {
-		if ( ! qtrad_readable_fits( array( $row['post_title'], $row['post_content'], $row['post_excerpt'] ) ) ) {
+		if ( ! qtrad_readable_fits( array( $row['post_title'], $row['post_content'], $row['post_excerpt'] ) ) || qtrad_readable_too_long( $row ) ) {
 			$report['skipped'][] = array( (int) $row['ID'], '', 'large' );
 			continue;
 		}
@@ -253,7 +253,7 @@ function qtrad_originals_try_save( $type, $id, $current, $fields, $maps ) {
 		return 'charset';
 	}
 	// What could fail on the way back is not converted.
-	if ( ! qtrad_readable_fits( $texts, 1.5 ) ) {
+	if ( ! qtrad_readable_fits( $texts, 1.5 ) || ( 'post' === $type && qtrad_readable_too_long( $current ) ) ) {
 		return 'large';
 	}
 	qtrad_originals_delete_rows( $rows, $current );

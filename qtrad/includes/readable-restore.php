@@ -94,7 +94,7 @@ function qtrad_readable_try_restore( $id ) {
 			$states = array();
 		}
 		if ( in_array( 'answering', $states, true ) ) {
-			return array( 'state' => qtrad_readable_write_answers( $id, $rows ), 'damaged' => $damaged );
+			return array( 'state' => qtrad_readable_write_answers( $id, $rows, true ), 'damaged' => $damaged );
 		}
 		if ( array( 'review' ) === $states ) {
 			// Nothing to do but for a post that has lost its languages again, or whose last question went with a damaged copy.
@@ -315,8 +315,16 @@ function qtrad_readable_restored( $id, $rows, $damaged, $other = null, $new = tr
  */
 function qtrad_readable_save_revision( $id ) {
 	global $wpdb;
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Reads the stored revisions.
-	if ( ! $wpdb->get_var( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_parent = %d AND post_type = 'revision' AND INSTR(post_content, 'qtrad-lang-') LIMIT 1", $id ) ) ) {
+	$post  = qtrad_readable_stored_post( $id );
+	$where = array();
+	foreach ( array( 'post_title', 'post_content', 'post_excerpt' ) as $column ) {
+		if ( $post && qtrad_has_lang_tags( $post[ $column ] ) ) {
+			// One of the names above.
+			$where[] = "( $column <> '' AND NOT INSTR($column, '[:') AND NOT INSTR($column, '{:') AND NOT INSTR($column, '<!--:') )";
+		}
+	}
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- Reads the stored revisions. $where holds column names only.
+	if ( ! $where || ! $wpdb->get_var( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_parent = %d AND post_type = 'revision'", $id ) . ' AND ( ' . implode( ' OR ', $where ) . ' ) LIMIT 1' ) ) {
 		return;
 	}
 	clean_post_cache( $id );
@@ -478,6 +486,9 @@ function qtrad_readable_try_answer( $id, $key, $answer ) {
 			if ( $question['key'] !== $key || '' !== $question['answer'] || ! in_array( $answer, $question['answers'], true ) ) {
 				continue;
 			}
+			if ( ! qtrad_readable_answer_fits( $rows ) ) {
+				return 'large';
+			}
 			$questions[ $i ]['answer'] = $answer;
 			$rows[ $field ]            = array( 'questions' => qtrad_readable_json( $questions ), 'state' => 'answering' ) + $row;
 			qtrad_originals_save_review( $rows[ $field ] );
@@ -492,12 +503,21 @@ function qtrad_readable_json( $questions ) {
 	return $questions ? (string) wp_json_encode( $questions, JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) : '';
 }
 
+/** Before an answer is stored: one that needs too much memory would stop every later run at this post. */
+function qtrad_readable_answer_fits( $rows ) {
+	return qtrad_readable_fits( array_merge( array_column( $rows, 'original' ), array_column( $rows, 'written' ), array_column( $rows, 'edited' ) ) );
+}
+
 /**
  * Write what the saved answers give, also after an interruption.
  *
+ * @param bool $again After an interruption: they can be in the post already.
  * @return string 'review', 'done', 'large', 'deleted' or 'edited'.
  */
-function qtrad_readable_write_answers( $id, $rows ) {
+function qtrad_readable_write_answers( $id, $rows, $again = false ) {
+	if ( $again && ! qtrad_readable_answer_fits( $rows ) ) {
+		return 'large';
+	}
 	$answers = array();
 	$written = array();
 	$notes   = array();
@@ -563,7 +583,7 @@ function qtrad_readable_write_answers( $id, $rows ) {
 			$move          = qtrad_readable_move( $row, $current[ $field ], $sites ? $sites[0] : null );
 			$target        = $move( $goal[ $field ] );
 			$moved         = $target !== $goal[ $field ] ? get_option( 'home' ) : $moved;
-			$new[ $field ] = $current[ $field ] === $move( $restored[ $field ] ) ? $target : qtrad_readable_later( $current[ $field ], $move( $before[ $field ] ), $move( $merged['fields'][ $field ] ) );
+			$new[ $field ] = $current[ $field ] === $move( $restored[ $field ] ) ? $target : qtrad_readable_later( $current[ $field ], $move( $before[ $field ] ), $move( $merged['fields'][ $field ] ), $again || $try );
 			$adds          = array_filter( $open, function ( $question ) { return ! in_array( $question['answer'], array( 'remove', 'discard' ), true ); } );
 			$about         = in_array( $field, array_column( $open, 'field' ), true );
 			if ( null === $new[ $field ] && ! $adds && ( ! $about || ! array_filter( qtrad_readable_languages( $current[ $field ] ) ) ) ) {
@@ -624,9 +644,29 @@ function qtrad_readable_write_answers( $id, $rows ) {
 		}
 	}
 	if ( ! array_filter( $questions, function ( $question ) { return empty( $question['written'] ); } ) ) {
-		qtrad_originals_delete_rows( $rows, $new );
-		qtrad_readable_save_revision( $id );
-		return 'done';
+		try {
+			qtrad_originals_delete_rows( $rows, $new );
+			qtrad_readable_save_revision( $id );
+			return 'done';
+		} catch ( Qtrad_Readable_Stop $stop ) {
+			if ( 'edited' !== $stop->getMessage() ) {
+				throw $stop;
+			}
+		}
+		// Saved by somebody in this moment. The answers are in the post, and what is there now is looked at once more.
+		foreach ( $rows as $row ) {
+			qtrad_originals_save_review( $row );
+		}
+		$post = qtrad_readable_stored_post( $id );
+		try {
+			return $post ? qtrad_readable_restored( $id, $rows, array(), array_intersect_key( $post, $rows ), false )['state'] : 'deleted';
+		} catch ( Qtrad_Readable_Stop $stop ) {
+			if ( 'edited' !== $stop->getMessage() ) {
+				throw $stop;
+			}
+			// The next run deletes the copies.
+			return 'done';
+		}
 	}
 	foreach ( $rows as $row ) {
 		qtrad_originals_save_review( $row );
@@ -638,9 +678,10 @@ function qtrad_readable_write_answers( $id, $rows ) {
  * A stored text after an answer. The post may have been edited since it was restored; then only the
  * places the answer is about change, or its languages if they are still as restored.
  *
+ * @param bool $again The new text can have been written before.
  * @return string|null Null when they are not.
  */
-function qtrad_readable_later( $current, $restored, $new ) {
+function qtrad_readable_later( $current, $restored, $new, $again = false ) {
 	if ( $new === $restored || $current === $new ) {
 		return $current;
 	}
@@ -662,6 +703,8 @@ function qtrad_readable_later( $current, $restored, $new ) {
 	$keep    = array_filter( qtrad_readable_languages( $new ) );
 	$changes = array();
 	$done    = true;
+	$same    = true;
+	$there   = $again;
 	foreach ( $langs as $lang => $yes ) {
 		$from = qtrad_readable_text( $old, $lang )['text'];
 		$to   = qtrad_readable_text( $later, $lang )['text'];
@@ -673,18 +716,29 @@ function qtrad_readable_later( $current, $restored, $new ) {
 		if ( ! $has ) {
 			return null;
 		}
-		$piece = qtrad_readable_new_piece( $from, $to );
-		if ( ( strlen( $piece[0] ) >= 20 && false !== strpos( $is, $piece[0] ) && false === strpos( $from, $piece[0] ) ) || ( '' !== trim( $piece[1] ) && false !== strpos( $is, $piece[1] ) && false === strpos( $from, $piece[1] ) ) ) {
-			// Written before a run was stopped, and edited since.
-			continue;
-		}
+		$there = $there && qtrad_readable_was_written( $from, $to, $is );
 		$done = false;
-		if ( rtrim( $is ) !== rtrim( $from ) ) {
-			return null;
-		}
+		$same = $same && rtrim( $is ) === rtrim( $from );
 		$changes[] = qtrad_readable_change( (string) $lang, 0, strlen( $is ), $to, array( 'region' => array( 0, strlen( $is ) ) ) );
 	}
-	return $done ? $current : qtrad_readable_apply( $current, $changes );
+	if ( $done || $there ) {
+		// One statement writes all languages, so it was all of them or none.
+		return $current;
+	}
+	return $same ? qtrad_readable_apply( $current, $changes ) : null;
+}
+
+/** Whether a text that has been edited since had become the new one before: what is new is there, and what it replaced is gone. */
+function qtrad_readable_was_written( $old, $new, $now ) {
+	$added   = qtrad_readable_new_piece( $old, $new );
+	$removed = qtrad_readable_new_piece( $new, $old );
+	$count   = function ( $text, $piece ) { return '' === trim( $piece ) ? 0 : substr_count( $text, $piece ); };
+	$has     = function ( $piece ) use ( $count, $now, $new, $old ) { return $count( $new, $piece ) > $count( $old, $piece ) && $count( $now, $piece ) >= $count( $new, $piece ); };
+	$gone    = function ( $piece ) use ( $count, $now, $new, $old ) { return $count( $old, $piece ) > $count( $new, $piece ) && $count( $now, $piece ) <= $count( $new, $piece ); };
+	if ( '' === $added[0] ) {
+		return $gone( $removed[0] ) || $gone( $removed[1] );
+	}
+	return ( ( strlen( $added[0] ) >= 20 && $has( $added[0] ) ) || $has( $added[1] ) ) && ( '' === $removed[0] || $gone( $removed[0] ) || $gone( $removed[1] ) );
 }
 
 /** What is new in a text between what it has in common with the old one, alone and with some of the text around it. */

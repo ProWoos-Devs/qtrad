@@ -1,0 +1,563 @@
+<?php
+/**
+ * Readable content without qTrad: the way back, with edits made in between.
+ * Run only against a disposable WordPress installation:
+ * php tests/readable-restore.php /path/to/disposable/wordpress
+ */
+if (empty($argv[1]) || !is_file($argv[1] . '/wp-load.php')) {
+    fwrite(STDERR, "Supply a disposable WordPress installation path.\n");
+    exit(2);
+}
+define('WP_CLI', true);
+define('WP_PLUGIN_DIR', __DIR__ . '/unloaded-plugins');
+$_SERVER['HTTP_HOST'] = '127.0.0.1:8931';
+$_SERVER['REQUEST_URI'] = '/';
+require $argv[1] . '/wp-load.php';
+require_once dirname(__DIR__) . '/qtrad/qtrad.php';
+add_filter('pre_wp_mail', '__return_true');
+global $wpdb;
+$results = array();
+function check($name, $expected, $actual) {
+    // The order of the languages does not matter.
+    $sort = function($value) use (&$sort) { if (is_array($value)) { $value = array_map($sort, $value); if (is_string(key($value))) ksort($value); } return $value; };
+    $expected = $sort($expected); $actual = $sort($actual);
+    $GLOBALS['results'][] = array('case' => $name, 'pass' => $expected === $actual, 'expected' => $expected, 'actual' => $actual);
+}
+$options = array('qtrad_settings' => array('write_format' => 'bracket'), 'qtranslate_enabled_languages' => array('en', 'de', 'es'), 'qtranslate_default_language' => 'en', 'qtranslate_language_names' => array(), 'qtranslate_locales' => array(), 'qtranslate_term_name' => array());
+$before = array();
+foreach ($options as $name => $value) { $before[$name] = get_option($name); update_option($name, $value); }
+qtrad_reset_config();
+register_post_type('product', array('public' => true, 'supports' => array('title', 'editor', 'excerpt')));
+
+function p($text) { return "<!-- wp:paragraph -->\n<p>$text</p>\n<!-- /wp:paragraph -->"; }
+function h($text) { return "<!-- wp:heading -->\n<h2 class=\"wp-block-heading\">$text</h2>\n<!-- /wp:heading -->"; }
+function row($content, $title = 'T', $excerpt = '', $type = 'post') {
+    return array('post_type' => $type, 'post_title' => $title, 'post_content' => $content, 'post_excerpt' => $excerpt);
+}
+/** The copies of a post as the table holds them. */
+function copies($post) {
+    $result = qtrad_readable_post($post);
+    $rows = array();
+    foreach ($result['fields'] as $field => $new) {
+        $rows[$field] = array('original' => $post[$field], 'written' => $new['value'], 'language' => $new['language'], 'map' => ('post_content' === $field ? $result['map'] : array()) + array('home' => get_option('home'), 'siteurl' => get_option('siteurl')));
+    }
+    return $rows;
+}
+/** Convert, edit, merge. $edit gets the readable texts by reference. $choose answers questions: reason => answer. */
+function trip($post, $edit, $choose = array()) {
+    $rows = copies($post);
+    $now = array_map(function($row) { return $row['written']; }, $rows);
+    if (is_array($edit)) { foreach ($edit as $from => $to) { $count = 0; $now['post_content'] = str_replace($from, $to, $now['post_content'], $count); if (!$count) throw new Exception("Not in the text: $from\n" . $now['post_content']); } }
+    else $edit($now);
+    $merged = qtrad_readable_merge($rows, $now);
+    if ($choose) {
+        $answers = array();
+        foreach ($merged['questions'] as $question) if (isset($choose[$question['reason']])) $answers[$question['key']] = $choose[$question['reason']];
+        $merged = qtrad_readable_merge($rows, $now, $answers);
+    }
+    return $merged;
+}
+/** Each language's text of a field, and the open questions. */
+function texts($merged, $field = 'post_content') {
+    $texts = array_map(function($text) { return preg_replace('/\n{3,}/', "\n\n", $text); }, array_intersect_key(qtrad_split($merged['fields'][$field], array('en', 'de', 'es')), array_filter(qtrad_readable_languages($merged['fields'][$field]))));
+    ksort($texts);
+    foreach ($merged['questions'] as $question) if ('' === $question['answer']) $texts['?'][] = trim($question['reason'] . ' ' . $question['language']);
+    return $texts;
+}
+function whole($en, $de, $es) { return "[:en]{$en}[:de]{$de}[:es]{$es}[:]"; }
+$three = row(whole(p('One') . "\n\n" . p('Two'), p('Eins') . "\n\n" . p('Zwei'), p('Uno') . "\n\n" . p('Dos')), '[:en]Title[:de]Titel[:es]Título[:]', '[:en]Short[:de]Kurz[:es]Corto[:]');
+$plain = row(whole("One\n\nTwo", "Eins\n\nZwei", "Uno\n\nDos"), $three['post_title'], $three['post_excerpt']);
+$image = "<!-- wp:image -->\n<figure class=\"wp-block-image\"><img src=\"/a.jpg\" alt=\"\"/></figure>\n<!-- /wp:image -->";
+$shared = row('[:en]' . p('One') . '[:de]' . p('Eins') . '[:es]' . p('Uno') . "[:]\n\n$image\n\n[:en]" . p('Two') . '[:de]' . p('Zwei') . '[:es]' . p('Dos') . '[:]');
+$form = "<!-- wp:shortcode -->\n[contact-form-7 id=\"1\"]\n<!-- /wp:shortcode -->";
+$twin = row(whole(p('One') . "\n\n$form", p('Eins') . "\n\n$form\n\n" . p('Zwei'), p('Uno')));
+$en = p('One') . "\n\n" . p('Two'); $de = p('Eins') . "\n\n" . p('Zwei'); $es = p('Uno') . "\n\n" . p('Dos');
+$same = array('de' => $de, 'en' => $en, 'es' => $es);
+
+// M1: nothing edited, every byte is back.
+$samples = array($three, $plain, $shared, $twin, row("<!--:en-->One<!--:--><!--:de-->Eins<!--:-->"), row('{:en}One{:de}Eins{:}'), row('[:EN]One[:de]Eins'), row('[:en]A[:fr]B[:de] [:es]C[:][:]  '), row('Costs [:en]ten[:de]zehn[:] EUR.', "x [:en]y[:de]z[:]"), row('Long', 'T', '[:en]Short[:de]Kurz[:]', 'product'));
+check('M1 nothing edited', $samples, array_map(function($post) { $merged = trip($post, function() {}); return $merged['questions'] || array_merge($post, $merged['fields']) !== $post ? $merged : $post; }, $samples));
+
+// M2: the same blocks written differently.
+$styled = row(whole("<!-- wp:paragraph {\"align\":\"center\",\"dropCap\":true} -->\n<p>One</p>\n<!-- /wp:paragraph -->\n\n" . p('Two'), $de, $es));
+$merged = trip($styled, array('{"align":"center","dropCap":true}' => '{"dropCap":true,"align":"center"}', "-->\n\n<!-- wp:paragraph -->\n<p>Zwei" => "-->\n\n\n<!-- wp:paragraph -->\n<p>Zwei"));
+check('M2 attribute order and blank lines between blocks', array($styled['post_content'], array()), array($merged['fields']['post_content'], $merged['questions']));
+
+// M3: markers came back.
+$merged = trip($three, function(&$now) { $now['post_title'] = '[:en]Old[:de]Alt[:]'; });
+check('M3 markers in the title: kept, original asked about', array('[:en]Old[:de]Alt[:]', $three['post_content'], array('markers')), array($merged['fields']['post_title'], $merged['fields']['post_content'], array_column($merged['questions'], 'reason')));
+check('M3 answered', array($three['post_title'], '[:en]Old[:de]Alt[:]'), array(trip($three, function(&$now) { $now['post_title'] = '[:en]Old[:de]Alt[:]'; }, array('markers' => 'original'))['fields']['post_title'], trip($three, function(&$now) { $now['post_title'] = '[:en]Old[:de]Alt[:]'; }, array('markers' => 'current'))['fields']['post_title']));
+
+// M4 to M6: one language each.
+foreach (array('blocks' => $three, 'classic text' => $plain) as $label => $post) {
+    $wrap = 'blocks' === $label ? 'p' : 'strval';
+    $list = function($a, $b) use ($wrap) { return $wrap($a) . "\n\n" . $wrap($b); };
+    $base = array('de' => $list('Eins', 'Zwei'), 'en' => $list('One', 'Two'), 'es' => $list('Uno', 'Dos'));
+    check("M4 main text, $label", array('en' => $list('One', 'Two more')) + $base, texts(trip($post, array('Two' => 'Two more'))) + $base);
+    check("M4 leaves the other bytes, $label", str_replace('Two', 'Two more', $post['post_content']), trip($post, array('Two' => 'Two more'))['fields']['post_content']);
+    check("M5 one accordion, $label", str_replace('Zwei', 'Zwei mehr', $post['post_content']), trip($post, array('Zwei' => 'Zwei mehr'))['fields']['post_content']);
+    check("M6 both, $label", str_replace(array('One', 'Uno', 'Zwei'), array('First', 'Primero', 'Zweitens'), $post['post_content']), trip($post, array('One' => 'First', 'Uno' => 'Primero', 'Zwei' => 'Zweitens'))['fields']['post_content']);
+    // M9.
+    check("M9 added in an accordion, $label", array('de' => $wrap('Eins') . "\n\n" . $wrap('Neu') . "\n\n" . $wrap('Zwei')) + $base, texts(trip($post, array($wrap('Eins') => $list('Eins', 'Neu')))));
+    check("M9 added at the end of one, $label", array('de' => $list('Eins', 'Zwei') . "\n\n" . $wrap('Neu')) + $base, texts(trip($post, array($wrap('Zwei') => $list('Zwei', 'Neu')))));
+    check("M9 added at the start of one, $label", array('de' => $wrap('Neu') . "\n\n" . $list('Eins', 'Zwei')) + $base, texts(trip($post, array($wrap('Eins') => $list('Neu', 'Eins')))));
+    check("M9 removed, $label", array('de' => $wrap('Zwei')) + $base, texts(trip($post, array($wrap('Eins') . "\n\n" => ''))));
+    check("M9 moved, $label", array('es' => $list('Dos', 'Uno')) + $base, texts(trip($post, array($list('Uno', 'Dos') => $list('Dos', 'Uno')))));
+    check("M4 added in the main text, $label", array('en' => $wrap('One') . "\n\n" . $wrap('New') . "\n\n" . $wrap('Two')) + $base, texts(trip($post, array($wrap('One') => $list('One', 'New')))));
+    check("M4 added at the end of it, $label", array('en' => $list('One', 'Two') . "\n\n" . $wrap('New')) + $base, texts(trip($post, array($wrap('Two') => $list('Two', 'New')))));
+    check("M4 main text emptied, $label", array_diff_key($base, array('en' => 1)), texts(trip($post, array($list('One', 'Two') => ''))));
+}
+$merged = trip($three, array('Two' => 'Eins'));
+check('M4 the same words as another language', array('en' => p('One') . "\n\n" . p('Eins')) + $same, texts($merged) + $same);
+
+// M7: shared parts.
+$swap = array('/a.jpg' => '/b.jpg');
+check('M7 a shared part changed', strtr($shared['post_content'], $swap), trip($shared, $swap)['fields']['post_content']);
+check('M7 a shared part removed', array(array('de' => p('Eins') . "\n\n" . p('Zwei'), 'en' => p('One') . "\n\n" . p('Two'), 'es' => p('Uno') . "\n\n" . p('Dos'))), array(texts(trip($shared, array("$image\n\n" => '')))));
+check('M7 with the text next to it', array('de' => p('Eins') . "\n\n" . strtr($image, $swap) . "\n\n" . p('Zwei'), 'en' => p('First') . "\n\n" . strtr($image, $swap) . "\n\n" . p('Two'), 'es' => p('Uno') . "\n\n" . strtr($image, $swap) . "\n\n" . p('Dos')), texts(trip($shared, $swap + array('One' => 'First'))));
+$costs = row('Costs [:en]ten[:de]zehn[:es]diez[:] EUR.');
+check('M7 in a sentence', array('de' => 'Price zehn EUR.', 'en' => 'Price ten EUR.', 'es' => 'Price diez EUR.'), texts(trip($costs, function(&$now) { $now['post_content'] = preg_replace('/^Costs/', 'Price', $now['post_content']); })));
+check('M4 next to a shared word', array('de' => 'Costs zehn EUR.', 'en' => 'Costs ten million EUR.', 'es' => 'Costs diez EUR.'), texts(trip($costs, array('ten EUR' => 'ten million EUR'))));
+check('M5 a shared word in one accordion', array('de' => 'Kostet zehn EUR.', 'en' => 'Costs ten EUR.', 'es' => 'Costs diez EUR.'), texts(trip($costs, array('Costs zehn' => 'Kostet zehn'))));
+check('M6 a shared word in both', array('de' => 'Kostet zehn EUR.', 'en' => 'Price ten EUR.', 'es' => 'Price diez EUR.'), texts(trip($costs, function(&$now) { $now['post_content'] = str_replace('Costs zehn', 'Kostet zehn', preg_replace('/^Costs/', 'Price', $now['post_content'])); })));
+$mixed = array('de' => 'Costs zehn EUR.', 'en' => 'Costs ten EUR.', 'es' => 'Costs diez EUR.');
+$both = array('Costs ten EUR.' => 'It is free!');
+check('Shared and own words replaced together: asked', $mixed + array('?' => array('shared en')), texts(trip($costs, $both)));
+check('  answered with the language', array('en' => 'It is free!') + $mixed, texts(trip($costs, $both, array('shared' => 'en'))) + $mixed);
+check('  answered with all', 'It is free!', trip($costs, $both, array('shared' => 'all'))['fields']['post_content']);
+check('  discarded', $costs['post_content'], trip($costs, $both, array('shared' => 'discard'))['fields']['post_content']);
+$bold = row('It costs [:en]ten[:de]zehn[:] EUR.');
+$half = trip($bold, array('It costs ten' => 'It <b>costs ten</b>'));
+check('No element is left open in another language: asked', array('de' => 'It costs zehn EUR.', 'en' => 'It costs ten EUR.', '?' => array('shared en')), texts($half));
+check('Something else instead of a shared part: asked', array(array('shared en'), $shared['post_content']), (function($merged) { return array(texts($merged)['?'], $merged['fields']['post_content']); })(trip($shared, array($image => p('An English text')))));
+$added = trip($shared, array("$image" => "$image\n\n" . p('New')));
+check('A new block between shared parts belongs to the main language', array(false, true, false, array()), array(strpos(texts($added)['de'], 'New'), strpos(texts($added)['en'], 'New') !== false, strpos(texts($added)['es'], 'New'), $added['questions']));
+$long = row(str_replace(p('Two'), p('Two') . "\n\n" . p('Three'), $shared['post_content']));
+$move = array("$image\n\n" => '', p('Three') => p('Three') . "\n\n$image");
+check('A shared part moved: asked', array('?' => array('moved en')) + texts(trip($long, function() {})), texts(trip($long, $move)));
+check('  answered with all', array(false, true), array(strpos(strstr(texts(trip($long, $move, array('moved' => 'all')))['de'], p('Zwei'), true), $image), substr(texts(trip($long, $move, array('moved' => 'all')))['de'], -strlen($image)) === $image));
+check('  answered with the language', array('de' => p('Eins') . "\n\n$image\n\n" . p('Zwei'), 'en' => p('One') . "\n\n" . p('Two') . "\n\n" . p('Three') . "\n\n$image", 'es' => p('Uno') . "\n\n$image\n\n" . p('Dos')), texts(trip($long, $move, array('moved' => 'en'))));
+check('Text without markers above accordions', array('Longer', '[:en]Short[:de]Kurz[:]'), array_values(array_reverse(trip(row('Long', 'T', '[:en]Short[:de]Kurz[:]', 'product'), array('Long' => 'Longer'))['fields'])) === array('Longer', '[:en]Short[:de]Kurz[:]') ? array('Longer', '[:en]Short[:de]Kurz[:]') : trip(row('Long', 'T', '[:en]Short[:de]Kurz[:]', 'product'), array('Long' => 'Longer')));
+
+// M8: a form that the accordions left out.
+$edit = array('id="1"' => 'id="2"');
+check('M8 asked', array($twin['post_content'], array('repeated')), array(trip($twin, $edit)['fields']['post_content'], array_column(trip($twin, $edit)['questions'], 'reason')));
+check('M8 one language', preg_replace('/id="1"/', 'id="2"', $twin['post_content'], 1), trip($twin, $edit, array('repeated' => 'en'))['fields']['post_content']);
+check('M8 all languages', strtr($twin['post_content'], $edit), trip($twin, $edit, array('repeated' => 'all'))['fields']['post_content']);
+check('M8 a certain edit in the same text is merged', str_replace('One', 'First', $twin['post_content']), trip($twin, $edit + array('One' => 'First'))['fields']['post_content']);
+check('M8 form removed: asked', array('repeated'), array_column(trip($twin, array("\n\n$form" => ''))['questions'], 'reason'));
+check('M8 form removed for all', array('de' => p('Eins') . "\n\n" . p('Zwei'), 'en' => p('One'), 'es' => p('Uno')), texts(trip($twin, array("\n\n$form" => ''), array('repeated' => 'all'))));
+
+// M9: what was left out of an accordion stays in its place.
+$broken = row(whole(p('One') . "\n\n$form", p('Eins') . "\n\n$form\n\n" . p('Zwei') . "\n\n<!-- wp:nextpage -->\n<!--nextpage-->\n<!-- /wp:nextpage -->\n\n" . p('Drei'), p('Uno')));
+check('M9 form and page break stay', str_replace(array('Eins', 'Drei'), array('Erstens', 'Drittens'), $broken['post_content']), trip($broken, array('Eins' => 'Erstens', 'Drei' => 'Drittens'))['fields']['post_content']);
+$merged = trip($broken, array(p('Eins') . "\n\n" => ''));
+check('M9 the block before is gone: listed', array(array('left de'), "$form\n\n" . p('Zwei')), array(texts($merged)['?'], substr(texts($merged)['de'], 0, strlen("$form\n\n" . p('Zwei')))));
+$inner = function($text) use ($form) { return "<!-- wp:group -->\n<div class=\"wp-block-group\">" . p($text) . "\n\n$form\n\n" . p("$text 2") . "</div>\n<!-- /wp:group -->"; };
+$nested = row('[:en]' . $inner('One') . '[:de]' . $inner('Eins') . '[:]');
+check('M9 inside another block', str_replace('Eins 2', 'Zwei', $nested['post_content']), trip($nested, array('Eins 2' => 'Zwei'))['fields']['post_content']);
+$classic = row("[:en]One\n\n[gallery]\n\nTwo[:de]Eins\n\n[gallery]\n\nZwei<!--more-->Drei[:]");
+check('M9 in classic text', str_replace(array('Eins', 'Drei'), array('Erstens', 'Drittens'), $classic['post_content']), trip($classic, array('Eins' => 'Erstens', 'Drei' => 'Drittens'))['fields']['post_content']);
+
+// M10: text nobody can place.
+$below = function(&$now) { $now['post_content'] .= "\n\n" . p('Wohin'); };
+check('M10 below the accordions: asked', $same + array('?' => array('loose')), texts(trip($three, $below)));
+check('M10 answered', array(array('de' => "$de\n\n" . p('Wohin')) + $same, array('de' => "$de\n\n" . p('Wohin'), 'en' => "$en\n\n" . p('Wohin'), 'es' => "$es\n\n" . p('Wohin')), $same), array_map(function($answer) use ($three, $below) { return texts(trip($three, $below, array('loose' => $answer))); }, array('de', 'all', 'discard')));
+$between = function(&$now) { $now['post_content'] = str_replace("<!-- /wp:details -->\n\n<!-- wp:details", "<!-- /wp:details -->\n\n" . p('Wohin') . "\n\n<!-- wp:details", $now['post_content']); };
+check('M10 between two', $same + array('?' => array('loose')), texts(trip($three, $between)));
+$moved = function(&$now) { $at = strpos($now['post_content'], '<!-- wp:group'); $now['post_content'] = substr($now['post_content'], $at) . "\n\n" . trim(substr($now['post_content'], 0, $at)); };
+check('Accordions moved to the top: nothing is taken for deleted', $same + array('?' => array('shared en', 'loose')), texts(trip($three, $moved)));
+
+// M11 and M12: accordions deleted.
+$drop = function($lang) { return function(&$now) use ($lang) { $now['post_content'] = preg_replace('~\s*<!-- wp:details \{"className":"qtrad-translation qtrad-lang-' . $lang . '"\} -->.*?<!-- /wp:details -->~s', '', $now['post_content'], -1, $count); if (!$count) throw new Exception('No accordion'); }; };
+$merged = trip($three, $drop('de'));
+check('M11 one deleted: asked', array($same + array('?' => array('removed de')), $three['post_title']), array(texts($merged), $merged['fields']['post_title']));
+$merged = trip($three, $drop('de'), array('removed' => 'remove'));
+check('M11 removed', array(array('en' => $en, 'es' => $es), '[:en]Title[:es]Título[:]', $three['post_excerpt']), array(texts($merged), $merged['fields']['post_title'], '[:en]Short[:de]Kurz[:es]Corto[:]'));
+check('M11 kept', $three['post_content'], trip($three, $drop('de'), array('removed' => 'keep'))['fields']['post_content']);
+$all = function(&$now) { $now['post_content'] = str_replace('Two', 'Second', substr($now['post_content'], 0, strpos($now['post_content'], '<!-- wp:group'))); };
+check('M12 all deleted: one question, the main text is merged', array('en' => str_replace('Two', 'Second', $en)) + $same + array('?' => array('removed de es')), texts(trip($three, $all)) + array());
+check('M12 removed', '[:en]' . str_replace('Two', 'Second', $en) . '[:]', trip($three, $all, array('removed' => 'remove'))['fields']['post_content']);
+$loose = function(&$now) { $now['post_content'] = preg_replace('~<!-- /?wp:(?:group|details).*?-->|</?(?:div|details|summary|bdo)[^>]*>|<!-- wp:html \{.*?<!-- /wp:html -->~s', '', $now['post_content']); };
+$merged = trip($three, $loose);
+check('Accordions dissolved into the main text: not taken for the main language', array($same, true), array(array_diff_key(texts($merged), array('?' => 1)), in_array('shared en', texts($merged)['?'], true)));
+
+// M13: one language twice.
+$double = function($change) { return function(&$now) use ($change) { $now['post_content'] = preg_replace_callback('~<!-- wp:details \{"className":"qtrad-translation qtrad-lang-de"\} -->.*?<!-- /wp:details -->~s', function($match) use ($change) { return ($change > 1 ? str_replace('Eins', 'Erstens', $match[0]) : $match[0]) . "\n\n" . str_replace('Zwei', 'Zweitens', $match[0]); }, $now['post_content']); }; };
+check('M13 one copy edited: that one is asked about', $same + array('?' => array('twice de')), texts(trip($three, $double(1))));
+check('M13 both edited: both are', $same + array('?' => array('twice de', 'twice de')), texts(trip($three, $double(2))));
+$merged = trip($three, $double(2)); $keys = array_column($merged['questions'], 'key');
+$rows = copies($three); $now = array_map(function($row) { return $row['written']; }, $rows); $edit = $double(2); $edit($now);
+check('M13 one chosen', array('de' => str_replace('Zwei', 'Zweitens', $de)) + $same, texts(qtrad_readable_merge($rows, $now, array($keys[0] => 'discard', $keys[1] => 'de'))) + $same);
+
+// M14, M15: accordions without a class.
+$foreign = "<!-- wp:details -->\n<details class=\"wp-block-details\"><summary>Mehr</summary>" . p('Neu') . "</details>\n<!-- /wp:details -->";
+check('M14 a new accordion in the main text', array('en' => p('One') . "\n\n$foreign\n\n" . p('Two')) + $same, texts(trip($three, array(p('One') => p('One') . "\n\n$foreign"))) + $same);
+check('M14 among the others: asked', $same + array('?' => array('unknown')), texts(trip($three, function(&$now) use ($foreign) { $now['post_content'] = str_replace("</div>\n<!-- /wp:group -->", "\n\n$foreign</div>\n<!-- /wp:group -->", $now['post_content']); })));
+$bare = array(' qtrad-translation qtrad-lang-de' => '', '{"className":"qtrad-translation qtrad-lang-de"} ' => '');
+check('M15 class gone, lang still there', str_replace('Zwei', 'Zweitens', $three['post_content']), trip($three, $bare + array('Zwei' => 'Zweitens'))['fields']['post_content']);
+$nolang = $bare + array('<bdo lang="de" dir="ltr">Deutsch</bdo>' => 'Deutsch', '<div lang="de" dir="ltr">' => '<div>');
+$merged = trip($three, $nolang + array('Zwei' => 'Zweitens'));
+check('M15 class and lang gone, text changed: asked', array($three['post_content'], true), array($merged['fields']['post_content'], in_array('unknown', array_column($merged['questions'], 'reason'), true)));
+$other = array('qtrad-lang-de"><summary><bdo lang="de"' => 'qtrad-lang-de"><summary><bdo lang="es"');
+check('Class and lang disagree: asked', array($three['post_content'], true), (function($merged) { return array($merged['fields']['post_content'], in_array('unknown', array_column($merged['questions'], 'reason'), true)); })(trip($three, $other)));
+
+// M16, M17: titles and excerpts.
+$merged = trip($three, function(&$now) { $now['post_title'] = 'New title'; $now['post_excerpt'] = 'Shorter'; $now['post_content'] = str_replace('>Titel<', '>Neuer &amp; Titel<', $now['post_content']); });
+check('M16 title above and in an accordion, M17 excerpt', array('[:en]New title[:de]Neuer &amp; Titel[:es]Título[:]', '[:en]Shorter[:de]Kurz[:es]Corto[:]', $three['post_content'], array()), array($merged['fields']['post_title'], $merged['fields']['post_excerpt'], $merged['fields']['post_content'], $merged['questions']));
+check('A heading taken out of an accordion: asked', array($three['post_title'], array('title')), (function($merged) { return array($merged['fields']['post_title'], array_column($merged['questions'], 'reason')); })(trip($three, function(&$now) { $now['post_content'] = preg_replace('~<!-- wp:heading \{"level":3,"className":"qtrad-title"\} -->\s*<h3[^>]*>Titel</h3>\s*<!-- /wp:heading -->\s*~', '', $now['post_content']); })));
+$code = row($plain['post_content'], '[:en]T[:de]Neu [gallery][:]');
+check('A shortcode in a title comes back as it was', '[:en]T[:de]Ganz neu [gallery][:]', trip($code, array('Neu [[gallery]]' => 'Ganz neu [[gallery]]'))['fields']['post_title']);
+check('Names of the accordions changed: listed', array('label de', 'label'), texts(trip($three, array('>Deutsch<' => '>German version<', 'Other languages' => 'More')))['?']);
+
+// Products: the short description stands in front of the text.
+$product = row(whole('Long', 'Lang', 'Largo'), 'T', '[:en]Short[:de]Kurz[:es]Corto[:]', 'product');
+$merged = trip($product, array('Kurz' => 'Kürzer', 'Largo' => 'Más largo'));
+check('A short description changed in its accordion', array('[:en]Short[:de]Kürzer[:es]Corto[:]', whole('Long', 'Lang', 'Más largo'), array()), array($merged['fields']['post_excerpt'], $merged['fields']['post_content'], $merged['questions']));
+$merged = trip($product, array("Kurz\n\nLang" => 'Etwas anderes'));
+check('Both replaced by one text: asked', array(array('part de'), $product['post_excerpt'], $product['post_content']), array(texts($merged)['?'], $merged['fields']['post_excerpt'], $merged['fields']['post_content']));
+$blocks = row(whole(p('Long'), p('Lang'), p('Largo')), 'T', '[:en]Short[:de]Kurz[:es]Corto[:]', 'product');
+check('In blocks', '[:en]Short[:de]<p>Kürzer</p>[:es]Corto[:]', trip($blocks, array('Kurz' => 'Kürzer'))['fields']['post_excerpt']);
+
+// Classic text and blocks in one post.
+$both = row("[:en]One\n\nTwo[:de]" . p('Eins') . "[:es]Uno\n\nDos[:]");
+check('Nothing edited', $both['post_content'], trip($both, function() {})['fields']['post_content']);
+check('Main text changed that had got its paragraphs', array('de' => p('Eins'), 'en' => "<p>One</p>\n<p>Two more</p>", 'es' => "Uno\n\nDos"), texts(trip($both, array('Two' => 'Two more'))));
+check('Classic text in a Custom HTML block changed', array('de' => p('Eins'), 'en' => "One\n\nTwo", 'es' => "<p>Uno</p>\n<p>Tres</p>"), texts(trip($both, array('Dos' => 'Tres'))));
+$merged = trip($both, array("<!-- wp:html -->\n<p>Uno</p>\n<p>Dos</p>\n<!-- /wp:html -->" => "<!-- wp:html -->\n<p>Uno</p>\n<p>Dos</p>\n<!-- /wp:html -->\n\n" . p('Tres')));
+check('A block added to it', "<!-- wp:html -->\n<p>Uno</p>\n<p>Dos</p>\n<!-- /wp:html -->\n\n" . p('Tres'), texts($merged)['es']);
+$converted = function(&$now) { $now['post_content'] = str_replace(array("One\n\nTwo", "Eins\n\nZwei", "Uno\n\nDos"), array(p('One') . "\n\n" . p('Two!'), p('Eins') . "\n\n" . p('Zwei'), "Uno\n\nDos"), $now['post_content']); };
+check('Classic text turned into blocks', array('de' => $de, 'en' => p('One') . "\n\n" . p('Two!'), 'es' => "Uno\n\nDos"), texts(trip($plain, $converted)));
+
+// M22, M23: settings changed in between.
+$rows = copies($three); $now = array_map(function($row) { return $row['written']; }, $rows);
+$now['post_content'] = str_replace(array('Two', 'Zwei'), array('Second', 'Zweitens'), $now['post_content']);
+update_option('qtranslate_default_language', 'de'); qtrad_reset_config();
+check('M22 another default language', str_replace(array('Two', 'Zwei'), array('Second', 'Zweitens'), $three['post_content']), qtrad_readable_merge($rows, $now)['fields']['post_content']);
+update_option('qtranslate_default_language', 'en'); update_option('qtranslate_enabled_languages', array('en', 'es')); qtrad_reset_config();
+check('M23 a language disabled', str_replace(array('Two', 'Zwei'), array('Second', 'Zweitens'), $three['post_content']), qtrad_readable_merge($rows, $now)['fields']['post_content']);
+update_option('qtranslate_enabled_languages', array('en', 'de', 'es')); qtrad_reset_config();
+
+// R8: white space is an edit.
+$samples = array('paragraph' => array(p('a b'), 'p'), 'preformatted' => array("<!-- wp:preformatted -->\n<pre class=\"wp-block-preformatted\">a b</pre>\n<!-- /wp:preformatted -->"), 'code' => array("<!-- wp:code -->\n<pre class=\"wp-block-code\"><code>a b</code></pre>\n<!-- /wp:code -->"), 'verse' => array("<!-- wp:verse -->\n<pre class=\"wp-block-verse\">a b</pre>\n<!-- /wp:verse -->"), 'Custom HTML' => array("<!-- wp:html -->\n<b>a b</b>\n<!-- /wp:html -->"), 'shortcode' => array("<!-- wp:shortcode -->\n[audit x=\"a b\"]\n<!-- /wp:shortcode -->"), 'classic pre' => array('<pre>a b</pre>'), 'classic text' => array("x a b y"));
+$wrong = array();
+foreach ($samples as $label => $sample) {
+    $post = row(whole($sample[0], str_replace('a b', 'ä b', $sample[0]), 'x'));
+    foreach (array('a  b', "a\tb", "a\u{a0}b", "a\nb", 'a b ', "a\n\nb") as $space) {
+        if (trip($post, function(&$now) use ($space) { $now['post_content'] = preg_replace('/a b/', $space, $now['post_content'], 1); })['fields']['post_content'] !== preg_replace('/a b/', $space, $post['post_content'], 1)) $wrong[] = "$label, main text, " . json_encode($space);
+        $other = str_replace('a', 'ä', $space);
+        if (trip($post, array('ä b' => $other))['fields']['post_content'] !== str_replace('ä b', $other, $post['post_content'])) $wrong[] = "$label, accordion, " . json_encode($space);
+    }
+}
+check('R8 white space changed anywhere stays changed, in its language only', array(), $wrong);
+
+// A move to another address: copies are not reached by a search and replace.
+$home = get_option('home');
+$linked = row(whole(p("One <a href=\"$home/a\">a</a>"), p("Eins <a href=\"$home/a\">a</a>") . "\n\n<!-- wp:nextpage -->\n<!--nextpage-->\n<!-- /wp:nextpage -->\n\n" . p("Zwei $home/b"), p('Uno')) . "[:fr]Un $home/c[:]");
+$rows = copies($linked); $now = array_map(function($row) { return $row['written']; }, $rows);
+$to = 'https://elsewhere.example/shop'; $moved = function($text) use ($home, $to) { return str_replace($home, $to, $text); };
+$change = function($value) use ($to) { return $to; }; add_filter('pre_option_home', $change); add_filter('pre_option_siteurl', $change);
+check('Moved, not edited', $moved($linked['post_content']), qtrad_readable_merge($rows, array_map($moved, $now))['fields']['post_content']);
+check('Moved and edited', $moved(str_replace('Zwei', 'Zweitens', $linked['post_content'])), qtrad_readable_merge($rows, array_map(function($text) use ($moved) { return str_replace('Zwei', 'Zweitens', $moved($text)); }, $now))['fields']['post_content']);
+check('Address changed, texts not', $linked['post_content'], qtrad_readable_merge($rows, $now)['fields']['post_content']);
+remove_filter('pre_option_home', $change); remove_filter('pre_option_siteurl', $change);
+
+// Not readable at all.
+$merged = trip($three, function(&$now) { $now['post_content'] = str_replace('</details>', '', $now['post_content']); });
+check('Accordions not closed: nothing merged, all kept', array($three['post_content'], array('markup')), array($merged['fields']['post_content'], array_column($merged['questions'], 'reason')));
+$merged = trip($three, function(&$now) { $now['post_title'] = "Caf\xe9"; });
+check('Not UTF-8: listed', array($three['post_title'], array('encoding')), array($merged['fields']['post_title'], array_column($merged['questions'], 'reason')));
+$merged = trip($plain, array("One\n\nTwo" => "One <div>\n\nTwo"));
+check('An open element in the main text alone does no harm', str_replace("One\n\nTwo", "One <div>\n\nTwo", $plain['post_content']), $merged['fields']['post_content']);
+
+// Random posts, random edits: no word is lost, none ends up in another language.
+function fuzz($seed) {
+    mt_srand($seed);
+    $n = 0; $langs = array('en', 'de', 'es', 'fr');
+    $word = function($lang) use (&$n) { return $lang . (++$n) . 'w'; };
+    $blocks = mt_rand(0, 2) > 0; $para = $blocks ? 'p' : 'strval';
+    $marks = array(array('[:%s]', '', '[:]'), array('<!--:%s-->', '<!--:-->', ''), array('{:%s}', '', '{:}'))[mt_rand(0, 2)];
+    $join = function($texts) use ($marks) { $out = ''; foreach ($texts as $lang => $text) $out .= sprintf($marks[0], $lang) . $text . $marks[1]; return $out . $marks[2]; };
+    $form = $blocks ? "<!-- wp:shortcode -->\n[gallery ids=\"1\"]\n<!-- /wp:shortcode -->" : '[gallery ids="1"]';
+    $parts = array();
+    for ($i = mt_rand(1, 4); $i > 0; $i--) {
+        $kind = mt_rand(0, 9);
+        if ($kind < 6) {
+            $texts = array();
+            foreach ($langs as $lang) {
+                if ($lang !== 'en' && !mt_rand(0, 4)) continue;
+                $list = array();
+                for ($k = mt_rand(1, 3); $k > 0; $k--) $list[] = $para($word($lang) . ' ' . $word($lang) . (mt_rand(0, 3) ? '' : ' same'));
+                if (!mt_rand(0, 3)) array_splice($list, mt_rand(0, count($list)), 0, array($form));
+                if (!mt_rand(0, 5)) array_splice($list, mt_rand(1, count($list)), 0, array($blocks ? "<!-- wp:more -->\n<!--more-->\n<!-- /wp:more -->" : '<!--more-->'));
+                $texts[$lang] = implode("\n\n", $list);
+            }
+            $parts[] = $join($texts);
+        } elseif ($kind < 8) $parts[] = $para($word('s') . ' ' . $word('s'));
+        else { $texts = array(); foreach ($langs as $lang) $texts[$lang] = $word($lang); $parts[] = $para($word('s') . ' ' . $join($texts) . ' ' . $word('s')); }
+    }
+    $title = array(); foreach ($langs as $lang) $title[$lang] = $word($lang);
+    $post = row(implode("\n\n", $parts), $join($title));
+    $rows = copies($post);
+    if (!isset($rows['post_content']['map']['sections'])) return array();
+    $written = $rows['post_content']['written'];
+    $parsed = qtrad_readable_parse($written);
+    $place = array(); $sections = array('en' => rtrim($parsed['main']));
+    foreach ($parsed['sections'] as $section) $sections[key($section['class'])] = $section['body'];
+    $shown = $sections; $now = $written; $shared = array();
+    for ($e = mt_rand(1, 4); $e > 0; $e--) {
+        $lang = array_keys($sections)[mt_rand(0, count($sections) - 1)];
+        if ($sections[$lang] === '' || !preg_match_all('/\w+\d+w/', $sections[$lang], $words)) continue;
+        $target = $words[0][mt_rand(0, count($words[0]) - 1)];
+        $new = $word('n'); $place[$new] = $lang;
+        switch (mt_rand(0, 6)) {
+            case 0: $to = str_replace($target, $new, $sections[$lang]); if ($target[0] === 's' || isset($shared[$target])) $shared[$new] = true; break;
+            case 1: $to = str_replace($target, "$target $new", $sections[$lang]); if ($target[0] === 's' || isset($shared[$target])) $shared[$new] = true; break;
+            case 2: $to = str_replace($target, "$new $target", $sections[$lang]); if ($target[0] === 's' || isset($shared[$target])) $shared[$new] = true; break;
+            case 3: $list = explode("\n\n", $sections[$lang]); array_splice($list, mt_rand(0, count($list)), 0, array($para($new))); $to = implode("\n\n", $list); break;
+            case 4: $list = explode("\n\n", $sections[$lang]); array_splice($list, mt_rand(0, count($list) - 1), 1); $to = implode("\n\n", $list); break;
+            case 5: $list = explode("\n\n", $sections[$lang]); shuffle($list); $to = implode("\n\n", $list); break;
+            default: $to = str_replace($target, "<b>$target</b> $new", $sections[$lang]); if ($target[0] === 's' || isset($shared[$target])) $shared[$new] = true;
+        }
+        if ($to === '') continue;
+        $at = strpos($now, $sections[$lang]);
+        $now = substr($now, 0, $at) . $to . substr($now, $at + strlen($sections[$lang]));
+        $sections[$lang] = $to;
+    }
+    $merged = qtrad_readable_merge($rows, array('post_content' => $now, 'post_title' => $rows['post_title']['written']));
+    $result = $merged['fields']['post_content'];
+    $asked = implode(' ', array_column($merged['questions'], 'new'));
+    $bad = array();
+    $list = function($text) { preg_match_all('/\b[a-z]+\d+w\b/', $text, $m); return $m[0]; };
+    $texts = array(); foreach ($langs as $lang) $texts[$lang] = qtrad_readable_text(qtrad_language_blocks($result), $lang)['text'];
+    $texts0 = array(); foreach ($langs as $lang) $texts0[$lang] = qtrad_readable_text(qtrad_language_blocks($post['post_content']), $lang)['text'];
+    foreach ($list($now) as $w) if (($w[0] !== 's' || in_array($w, $list($sections['en']), true)) && strpos($result . $asked . $post['post_title'], $w) === false) $bad[] = "lost $w";
+    foreach ($place as $w => $lang) foreach ($langs as $other) if ($other !== $lang && preg_match("/\\b$w\\b/", $texts[$other]) && !($lang === 'en' && isset($shared[$w]))) $bad[] = "$w of $lang is in $other";
+    foreach ($langs as $lang) foreach ($list($texts0[$lang]) as $w) if ($w[0] !== 's' && !in_array($w, $list($texts[$lang]), true) && ($lang === 'fr' || !isset($sections[$lang]) || in_array($w, $list($sections[$lang]), true))) $bad[] = "$w is gone from $lang";
+    if (!$merged['questions']) {
+        if ($list($texts['en']) !== $list($sections['en'])) $bad[] = 'main text differs';
+        foreach (array('de', 'es') as $lang) {
+            $own = function($text) use ($list, $lang, $place) { return array_values(array_filter($list($text), function($w) use ($lang, $place) { return strpos($w, $lang) === 0 || (isset($place[$w]) && $place[$w] === $lang); })); };
+            if (isset($sections[$lang]) && $own($texts[$lang]) !== $own($sections[$lang])) $bad[] = "$lang differs";
+        }
+        if ($sections === $shown && $result !== $post['post_content']) $bad[] = 'changed without an edit';
+    }
+    $markers = function($text) { return substr_count(strtolower($text), 'gallery ids'); };
+    foreach (array('de', 'es') as $lang) if (!$merged['questions'] && isset($sections[$lang]) && $markers($texts0[$lang]) - $markers($texts[$lang]) > max(0, $markers($shown[$lang]) - $markers($sections[$lang]))) $bad[] = "$lang has lost a gallery";
+    return $bad ? array('seed' => $seed, 'bad' => $bad, 'original' => $post['post_content'], 'now' => $now, 'result' => $result, 'questions' => $merged['questions']) : array($merged['questions'] ? 'asked' : 'merged');
+}
+$wrong = array(); $kinds = array('merged' => 0, 'asked' => 0);
+$from = (int) (getenv('QTRAD_FUZZ_FROM') ?: 1); $many = (int) (getenv('QTRAD_FUZZ') ?: 600);
+for ($seed = $from; $seed < $from + $many; $seed++) { $one = fuzz($seed); if (isset($one['bad'])) $wrong[] = $one; elseif ($one) $kinds[$one[0]]++; }
+check("$many random posts with random edits", array(0, array(), true), array(count($wrong), array_slice($wrong, 0, 3), $kinds['merged'] > $many / 4));
+if (getenv('QTRAD_FUZZ')) {
+    // More of them, by hand and side by side: no database.
+    echo json_encode(array('kinds' => $kinds, 'wrong' => count($wrong), 'cases' => array_slice($wrong, 0, 2)), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n";
+    exit($wrong ? 1 : 0);
+}
+mt_srand();
+
+// The database.
+$wpdb->query("DROP TABLE IF EXISTS {$wpdb->prefix}qtrad_originals");
+qtrad_originals_create_table();
+$first = (int) $wpdb->get_var("SELECT MAX(ID) FROM {$wpdb->posts}");
+$fixtures = array($three, $plain, $twin, $product, row('<!--:en-->Book 😀 \\ \' " %s<!--:--><!--:de-->Buch ÄÖÜß<!--:-->', '', '', 'page'), row("[:en]One[:de]<div>open[:]", '[:en]Broken[:de]Kaputt[:]'));
+$ids = array();
+foreach ($fixtures as $fixture) {
+    $wpdb->insert($wpdb->posts, $fixture + array('post_status' => 'publish', 'post_author' => 1, 'post_date' => '2020-01-01 00:00:00', 'post_date_gmt' => '2020-01-01 00:00:00', 'post_modified' => '2020-01-02 00:00:00', 'post_modified_gmt' => '2020-01-02 00:00:00', 'to_ping' => '', 'pinged' => '', 'post_content_filtered' => ''));
+    $ids[] = (int) $wpdb->insert_id;
+}
+function dump() { global $wpdb, $first; return $wpdb->get_results("SELECT * FROM {$wpdb->posts} WHERE ID > $first ORDER BY ID", ARRAY_A); }
+function originals() { global $wpdb; return $wpdb->get_results("SELECT object_id, field, language, original, written, state FROM {$wpdb->prefix}qtrad_originals ORDER BY object_id, field", ARRAY_A); }
+function set($id, $texts) { global $wpdb; $wpdb->update($wpdb->posts, $texts, array('ID' => $id)); }
+function get($id, $field = 'post_content') { return qtrad_readable_stored_post($id)[$field]; }
+function edit($id, $from, $to, $field = 'post_content') { $text = get($id, $field); if (strpos($text, $from) === false) throw new Exception("Not in post $id: $from"); set($id, array($field => str_replace($from, $to, $text))); }
+$original = dump();
+$forward = function() use ($first) { qtrad_readable_save($first, 50); qtrad_readable_write(0, 50); };
+$back = function() { return qtrad_readable_restore(0, 50); };
+$reset = function() use ($original, $first, $forward) { global $wpdb; $wpdb->query("DELETE FROM {$wpdb->prefix}qtrad_originals"); $wpdb->query("DELETE FROM {$wpdb->posts} WHERE ID > $first"); foreach ($original as $post) $wpdb->insert($wpdb->posts, $post); $forward(); };
+$hooks = array();
+foreach (array('save_post', 'pre_post_update', 'post_updated', 'transition_post_status', 'wp_insert_post') as $hook) add_action($hook, function() use (&$hooks, $hook) { $hooks[] = $hook; });
+
+$forward(); $converted = dump(); $kept = originals();
+check('R1 converted', array(true, 6), array($converted !== $original, count(array_unique(array_column($kept, 'object_id')))));
+$report = $back();
+check('R1 restored: every column is what it was, no copies left, no save hooks', array(array('next' => 0, 'written' => 6, 'review' => array(), 'skipped' => array()), $original, array(), array()), array($report, dump(), originals(), $hooks));
+$forward();
+check('R3 converted again: the same', array($converted, $kept), array(dump(), originals()));
+edit($ids[0], 'Two', 'Second'); edit($ids[1], 'Zwei', 'Zweitens'); set($ids[4], array('post_content' => str_replace('Book', 'Books', get($ids[4]))));
+$back();
+$round = array(str_replace('Two', 'Second', $three['post_content']), str_replace('Zwei', 'Zweitens', $plain['post_content']));
+check('R4 first round', array($round, true), array(array(get($ids[0]), get($ids[1])), strpos(get($ids[4]), 'Books 😀 \\ \' " %s<!--:--><!--:de-->Buch ÄÖÜß') !== false));
+$forward(); edit($ids[0], 'Zwei', 'Zweitens'); edit($ids[1], 'Two', 'Second'); $back();
+check('R4 second round', array(str_replace('Zwei', 'Zweitens', $round[0]), str_replace('Two', 'Second', $round[1]), array()), array(get($ids[0]), get($ids[1]), originals()));
+$pages = 0; $reset(); $next = 0;
+do { $part = qtrad_readable_restore($next, 1); $next = $part['next']; } while ($next && ++$pages < 20);
+check('One post at a time', $original, dump());
+$index = get_post_meta($ids[0], '_qtrad_available_languages', true);
+check('The languages of the post are known again', '|en|de|es|', $index);
+
+// M19 to M21, R5.
+$reset(); $wpdb->delete($wpdb->posts, array('ID' => $ids[0])); $back();
+check('M19 deleted post: its copies go', array(array(), array_slice($original, 1)), array(originals(), dump()));
+$reset(); $new = $original[3]; unset($new['ID']); $new['post_content'] = 'Written without qTrad'; $new['post_title'] = 'New'; $wpdb->insert($wpdb->posts, $new); $new['ID'] = (string) $wpdb->insert_id;
+$back(); qtrad_readable_rebuild_posts($first);
+check('M20 a new post is not touched', array('Written without qTrad', 'New'), array(get($new['ID']), get($new['ID'], 'post_title')));
+$reset(); $copy = $converted[0]; unset($copy['ID']); $copy['post_content'] = str_replace('Zwei', 'Zweitens', $copy['post_content']); $wpdb->insert($wpdb->posts, $copy); $copy = (int) $wpdb->insert_id;
+$back(); $report = qtrad_readable_rebuild_posts($first);
+check('M21 a duplicate is made from its accordions', array(1, str_replace('Zwei', 'Zweitens', $three['post_content']), $three['post_title'], array()), array($report['written'], get($copy), get($copy, 'post_title'), originals()));
+$reset(); $wpdb->query("DELETE FROM {$wpdb->prefix}qtrad_originals");
+$report = qtrad_readable_rebuild_posts($first);
+check('R5 the table is lost: posts come from their accordions', array($three['post_content'], $three['post_title'], 'Short', $plain['post_content'], $plain['post_title']), array(get($ids[0]), get($ids[0], 'post_title'), get($ids[0], 'post_excerpt'), get($ids[1]), get($ids[1], 'post_title')));
+check('  all of them, and none twice', array(5, 0, false), array($report['written'], qtrad_readable_rebuild_posts($first)['written'], strpos(implode(array_column(array_slice(dump(), 0, 5), 'post_content')), 'qtrad-')));
+$reset(); $wpdb->query("DELETE FROM {$wpdb->prefix}qtrad_originals"); update_option('qtranslate_default_language', 'de'); qtrad_reset_config();
+$state = qtrad_readable_rebuild_post($ids[0]); $question = qtrad_readable_questions($ids[0]);
+check('R5 with another default language: which language is on top is asked', array('review', array('main'), array('en'), $converted[0]['post_content']), array($state, array_column($question, 'reason'), $question[0]['answers'], get($ids[0])));
+check('  answered', array('done', $three['post_content'], array()), array(qtrad_readable_answer($ids[0], $question[0]['key'], 'en'), get($ids[0]), originals()));
+update_option('qtranslate_default_language', 'en'); qtrad_reset_config();
+
+// R6: damaged copies.
+foreach (array('one byte changed' => "original = CONCAT('x', SUBSTRING(original, 2))", 'cut off' => 'original = LEFT(original, 5)', 'another character set' => "original = CONVERT(CONVERT(original USING latin1) USING utf8mb4)", 'readable version changed' => "written = CONCAT(written, ' ')", 'places changed' => "map = '{}'", 'checksum missing' => "original_hash = ''") as $label => $damage) {
+    $reset(); $wpdb->query("UPDATE {$wpdb->prefix}qtrad_originals SET $damage WHERE object_id = {$ids[4]} AND field = 'post_content'"); $wpdb->query("UPDATE {$wpdb->prefix}qtrad_originals SET $damage WHERE object_id = {$ids[0]} AND field = 'post_content'");
+    if ('another character set' === $label) $wpdb->query("UPDATE {$wpdb->prefix}qtrad_originals SET original_hash = 'x' WHERE object_id = {$ids[0]} AND field = 'post_content'"); // Nothing but ASCII in it.
+    $was = originals(); $report = $back(); $stored = dump();
+    check("R6 $label: not written back, not deleted, all other fields are restored", array(array(array($ids[0], 'post_content', 'damaged'), array($ids[4], 'post_content', 'damaged')), array_values(array_filter($was, function($row) use ($ids) { return in_array((int) $row['object_id'], array($ids[0], $ids[4]), true) && $row['field'] === 'post_content'; })), $converted[0]['post_content'], $three['post_title'], $converted[4]['post_content'], array_slice($original, 1, 3)), array($report['skipped'], originals(), $stored[0]['post_content'], $stored[0]['post_title'], $stored[4]['post_content'], array_slice($stored, 1, 3)));
+}
+check('  only then can the post be made from its accordions instead', array('pending', 'done', $three['post_content'], $three['post_title']), (function() use ($ids) { return array(qtrad_readable_rebuild_post($ids[0]), qtrad_readable_rebuild_post($ids[0], true), get($ids[0]), get($ids[0], 'post_title')); })());
+
+// R7: deleting the copies.
+$reset();
+set($ids[0], array('post_content' => get($ids[0]) . "\n\n" . p('Wohin'))); qtrad_readable_restore_post($ids[0]);
+$wpdb->query("UPDATE {$wpdb->prefix}qtrad_originals SET original = 'x' WHERE object_id = {$ids[2]}");
+$wpdb->query("UPDATE {$wpdb->prefix}qtrad_originals SET state = 'saved' WHERE object_id = {$ids[4]}");
+$count = qtrad_originals_count(); $was = originals();
+check('R7 counted', array(1, 1, 1), array($count['questions'], $count['damaged'], $count['other']));
+qtrad_originals_delete();
+check('R7 the first confirmation leaves them', array_values(array_filter($was, function($row) { return $row['state'] !== 'saved'; })), originals());
+qtrad_originals_delete(true);
+check('R7 the second does not', array(), originals());
+
+// R9: questions in the database.
+$reset(); set($ids[0], array('post_content' => str_replace('Two', 'Second', get($ids[0])) . "\n\n" . p('Wohin'))); $report = $back();
+$merged_text = str_replace('Two', 'Second', $three['post_content']);
+$question = qtrad_readable_questions($ids[0]);
+check('R9 what is certain is merged, the rest waits with its text', array(array($ids[0]), $merged_text, array(array('loose', p('Wohin')))), array($report['review'], get($ids[0]), array_map(function($q) { return array($q['reason'], $q['new']); }, $question)));
+check('R9 it waits through another run', array($merged_text, $question, array('next' => 0, 'written' => 0, 'review' => array(), 'skipped' => array())), (function() use ($back, $ids) { $report = $back(); return array(get($ids[0]), qtrad_readable_questions($ids[0]), $report); })());
+check('R9 and a conversion leaves the post alone', array(array(array($ids[0], '', 'pending')), $merged_text), (function() use ($first, $ids) { $report = qtrad_readable_save($first, 1); return array($report['skipped'], get($ids[0])); })());
+check('R9 only its answers count', array('invalid', 'invalid'), array(qtrad_readable_answer($ids[0], $question[0]['key'], 'fr'), qtrad_readable_answer($ids[0], 'x', 'de')));
+check('R9 answered', array('done', str_replace(p('Zwei'), p('Zwei') . "\n\n" . p('Wohin'), $merged_text), 0), array(qtrad_readable_answer($ids[0], $question[0]['key'], 'de'), get($ids[0]), count(array_filter(originals(), function($row) use ($ids) { return (int) $row['object_id'] === $ids[0]; }))));
+$ask = function() use ($reset, $ids, $back) { $reset(); set($ids[0], array('post_content' => get($ids[0]) . "\n\n" . p('Wohin'))); $back(); return qtrad_readable_questions($ids[0])[0]['key']; };
+$key = $ask(); set($ids[0], array('post_content' => str_replace('One', 'Later', get($ids[0]))));
+check('R9 another language edited since: both are there', array('done', array('de' => "$de\n\n" . p('Wohin'), 'en' => str_replace('One', 'Later', $en), 'es' => $es)), array(qtrad_readable_answer($ids[0], $key, 'de'), texts(array('fields' => array('post_content' => get($ids[0])), 'questions' => array()))));
+$key = $ask(); set($ids[0], array('post_content' => str_replace('Eins', 'Später', get($ids[0])))); $was = get($ids[0]);
+check('R9 the same language edited since: refused, still open', array('edited', $was, array('')), array(qtrad_readable_answer($ids[0], $key, 'de'), get($ids[0]), array_column(qtrad_readable_questions($ids[0]), 'answer')));
+$reset(); set($ids[2], array('post_content' => str_replace('id="1"', 'id="2"', get($ids[2])) . "\n\n" . p('Wohin'))); $back(); $question = array_column(qtrad_readable_questions($ids[2]), null, 'reason');
+$one = qtrad_readable_answer($ids[2], $question['repeated']['key'], 'all'); $between = array(get($ids[2]), array_column(array_filter(qtrad_readable_questions($ids[2]), function($q) { return '' === $q['answer']; }), 'reason')); $two = qtrad_readable_answer($ids[2], $question['loose']['key'], 'discard');
+check('R9 two questions, one after the other', array('review', array(str_replace('id="1"', 'id="2"', $twin['post_content']), array('loose')), 'done', str_replace('id="1"', 'id="2"', $twin['post_content'])), array($one, $between, $two, get($ids[2])));
+
+// Interruptions: before and after every single write.
+class Interrupted extends Exception {}
+function interrupt($at, $after, $run) {
+    global $wpdb;
+    $count = 0; $stop = false;
+    $filter = function($query) use (&$count, &$stop, $at, $after, $wpdb) {
+        if ($stop) throw new Interrupted();
+        if (preg_match('/^\s*(INSERT|UPDATE|DELETE|REPLACE)/i', $query) && (strpos($query, 'qtrad_originals') || strpos($query, "UPDATE {$wpdb->posts} SET") === 0) && ++$count === $at) {
+            if (!$after) throw new Interrupted();
+            $stop = true;
+        }
+        return $query;
+    };
+    add_filter('query', $filter);
+    try { $run(); $finished = true; } catch (Interrupted $e) { $finished = false; }
+    remove_filter('query', $filter);
+    return $finished && !$stop;
+}
+$edits = function() use ($ids) { edit($ids[0], 'Two', 'Second'); edit($ids[0], 'Titel', 'Neuer Titel'); set($ids[1], array('post_content' => str_replace('Zwei', 'Zweitens', get($ids[1])) . "\n\nWohin")); };
+$reviews = function() use ($ids) { return array_map(function($id) { return array_map(function($q) { return array($q['reason'], $q['new'], $q['answer']); }, qtrad_readable_questions($id)); }, $ids); };
+$reset(); $edits(); $back(); $wanted = dump(); $open = $reviews(); $copies = originals();
+check('Restored with edits', array($original[2], true, 1), array($wanted[2], strpos($wanted[0]['post_title'], 'Neuer Titel') !== false, count($open[1])));
+foreach (array('before' => false, 'after' => true) as $label => $after) {
+    $bad = $lost = $again = array();
+    for ($at = 1; $at < 200; $at++) {
+        $reset(); $edits(); $edited = dump();
+        $done = interrupt($at, $after, $back);
+        foreach (dump() as $i => $post) if ($post !== $edited[$i] && $post !== $wanted[$i]) $lost[] = $at;
+        $back();
+        if (dump() !== $wanted || $reviews() !== $open || originals() !== $copies) $bad[] = $at;
+        if ($done) break;
+        // Made readable once more before it was finished.
+        $reset(); $edits(); interrupt($at, $after, $back);
+        $forward(); $back();
+        if (dump() !== $wanted || $reviews() !== $open) $again[] = $at;
+    }
+    check("I4 restore stopped $label each write: no post is half restored, going on gives the same", array(true, array(), array()), array($at > 10 && $at < 200, $lost, $bad));
+    check("I4 stopped $label each write, converted again, restored", array(), $again);
+}
+// Answers.
+$ready = function() use ($reset, $edits, $back, $ids) { $reset(); $edits(); $back(); return qtrad_readable_questions($ids[1])[0]['key']; };
+$key = $ready(); qtrad_readable_answer($ids[1], $key, 'de'); $wanted = dump(); $bad = array();
+for ($at = 1; $at < 50; $at++) {
+    $done = false;
+    foreach (array(false, true) as $after) {
+        $ready(); $done = interrupt($at, $after, function() use ($ids, $key) { qtrad_readable_answer($ids[1], $key, 'de'); });
+        $back(); if (qtrad_readable_questions($ids[1])) qtrad_readable_answer($ids[1], $key, 'de');
+        if (dump() !== $wanted || originals()) $bad[] = $at;
+    }
+    if ($done) break;
+}
+check('An interrupted answer is finished by the next run', array(true, array()), array($at > 2 && $at < 50, $bad));
+$bad = array();
+for ($at = 1; $at < 50; $at++) {
+    $done = false;
+    foreach (array(false, true) as $after) {
+        $reset(); $wpdb->query("DELETE FROM {$wpdb->prefix}qtrad_originals");
+        $done = interrupt($at, $after, function() use ($ids) { qtrad_readable_rebuild_post($ids[0]); });
+        $back(); qtrad_readable_rebuild_posts($ids[0] - 1);
+        if (get($ids[0]) !== $three['post_content'] || get($ids[0], 'post_title') !== $three['post_title'] || originals()) $bad[] = $at;
+    }
+    if ($done) break;
+}
+check('So is a post made from its accordions', array(true, array()), array($at > 3 && $at < 50, $bad));
+
+// Edited while it runs.
+$race = function($text, $times = 1) use ($wpdb, $ids) {
+    $filter = function($query) use (&$filter, &$times, $wpdb, $ids, $text) {
+        static $busy = false;
+        if (!$busy && $times > 0 && strpos($query, "UPDATE {$wpdb->posts} SET") === 0 && strpos($query, "ID = {$ids[0]} ") !== false) {
+            $times--; $busy = true; edit($ids[0], $text[0], $text[1] . ($times ? $text[0] : '')); $busy = false;
+        }
+        return $query;
+    };
+    add_filter('query', $filter);
+    return $filter;
+};
+$reset(); $filter = $race(array('Two', 'Second')); $back(); remove_filter('query', $filter);
+check('Saved at the moment of writing: that text is merged', array(str_replace('Two', 'Second', $three['post_content']), 0), array(get($ids[0]), count(originals())));
+$reset(); $filter = $race(array('Two', 'x'), 9); $report = $back(); remove_filter('query', $filter);
+check('Saved again and again: listed, nothing lost', array(array(array($ids[0], '', 'edited')), 3, true), array($report['skipped'], count(originals()), strpos(get($ids[0]), 'qtrad-lang-de') !== false));
+$back();
+check('  and restored by the next run', array(str_replace('Two', 'xxxTwo', $three['post_content']), array()), array(get($ids[0]), originals()));
+
+// Stopped after writing, then edited with qTrad on.
+$reset(); $filter = function($query) use ($wpdb) { if (strpos($query, "DELETE FROM {$wpdb->prefix}qtrad_originals") === 0) throw new Interrupted(); return $query; };
+add_filter('query', $filter); try { qtrad_readable_restore_post($ids[0]); } catch (Interrupted $e) {} remove_filter('query', $filter);
+set($ids[0], array('post_content' => str_replace('One', 'Later', $three['post_content']))); $back();
+check('Edited after an interrupted restore: kept, original kept until looked at', array(str_replace('One', 'Later', $three['post_content']), array('changed'), 3), array(get($ids[0]), array_column(qtrad_readable_questions($ids[0]), 'reason'), count(originals())));
+check('  closed', array('done', str_replace('One', 'Later', $three['post_content']), array()), array(qtrad_readable_answer($ids[0], qtrad_readable_questions($ids[0])[0]['key'], 'discard'), get($ids[0]), originals()));
+
+// I2, I3, I5.
+$reset(); $fail = function($query) use ($wpdb) { return strpos($query, "UPDATE {$wpdb->posts} SET") === 0 ? 'UPDATE no_such_table SET a = 1' : $query; };
+add_filter('query', $fail); $wpdb->suppress_errors(true); $report = $back(); remove_filter('query', $fail); $wpdb->suppress_errors(false); $stopped = dump(); $back();
+check('I3 a database error stops the run, which can go on later', array(false, $converted, $original, array()), array($report, $stopped, dump(), originals()));
+$wpdb->query("DELETE FROM {$wpdb->prefix}qtrad_originals"); qtrad_readable_save($first, 50); $back();
+check('I5 only saved, never written: the copies go, the posts stay', array($original, array()), array(dump(), originals()));
+
+$wpdb->query("DROP TABLE {$wpdb->prefix}qtrad_originals");
+$wpdb->query("DELETE FROM {$wpdb->postmeta} WHERE post_id > $first");
+$wpdb->query("DELETE FROM {$wpdb->posts} WHERE ID > $first");
+
+$failed = array_filter($results, function($r) { return !$r['pass']; });
+foreach ($before as $name => $value) false === $value ? delete_option($name) : update_option($name, $value);
+echo json_encode(array('environment' => array('wordpress' => get_bloginfo('version'), 'php' => PHP_VERSION), 'passed' => count($results) - count($failed), 'total' => count($results), 'cases' => $results), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR) . "\n";
+exit($failed ? 1 : 0);

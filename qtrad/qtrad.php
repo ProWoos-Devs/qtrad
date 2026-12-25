@@ -72,6 +72,8 @@ require_once QTRAD_DIR . 'includes/slugs-admin.php';
 require_once QTRAD_DIR . 'includes/migration.php';
 require_once QTRAD_DIR . 'includes/readable.php';
 require_once QTRAD_DIR . 'includes/readable-store.php';
+require_once QTRAD_DIR . 'includes/readable-merge.php';
+require_once QTRAD_DIR . 'includes/readable-restore.php';
 if ( defined( 'WP_CLI' ) && WP_CLI && class_exists( 'WP_CLI' ) ) {
 	require_once QTRAD_DIR . 'includes/class-qtrad-readable-command.php';
 	WP_CLI::add_command( 'qtrad readable', 'Qtrad_Readable_Command' );

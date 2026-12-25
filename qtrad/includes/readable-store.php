@@ -2,9 +2,10 @@
 /**
  * Keeps the originals of texts made readable, and writes and undoes the readable
  * versions. Only the preview can be started so far (WP-CLI); the rest is called by
- * the tests until edits made without qTrad can be merged back.
+ * the tests.
  *
- * A row goes through these states: saved (nothing written yet), writing, written.
+ * A row goes through these states: saved (nothing written yet), writing, written,
+ * and on the way back (readable-restore.php) restoring, review and answering.
  * Only saved rows are ever replaced, because the others may hold the only copy of
  * a translation.
  */
@@ -18,12 +19,17 @@ function qtrad_originals_create_table() {
 	$collate = $wpdb->get_charset_collate();
 	// The texts are binary, so that no change of the character set can alter them.
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own table.
-	return false !== $wpdb->query( "CREATE TABLE IF NOT EXISTS {$wpdb->prefix}qtrad_originals (id bigint(20) unsigned NOT NULL AUTO_INCREMENT, object_type varchar(20) NOT NULL, object_id bigint(20) unsigned NOT NULL, field varchar(64) NOT NULL, language varchar(10) NOT NULL, original longblob NOT NULL, original_hash char(64) NOT NULL, written longblob NOT NULL, written_hash char(64) NOT NULL, state varchar(10) NOT NULL, PRIMARY KEY  (id), UNIQUE KEY object_field (object_type, object_id, field), KEY state (state, id)) {$collate}" );
+	return false !== $wpdb->query( "CREATE TABLE IF NOT EXISTS {$wpdb->prefix}qtrad_originals (id bigint(20) unsigned NOT NULL AUTO_INCREMENT, object_type varchar(20) NOT NULL, object_id bigint(20) unsigned NOT NULL, field varchar(64) NOT NULL, language varchar(10) NOT NULL, original longblob NOT NULL, original_hash char(64) NOT NULL, written longblob NOT NULL, written_hash char(64) NOT NULL, map longblob NOT NULL, map_hash char(64) NOT NULL, edited longblob NOT NULL, restored longblob NOT NULL, questions longblob NOT NULL, review_hash char(64) NOT NULL, state varchar(10) NOT NULL, PRIMARY KEY  (id), UNIQUE KEY object_field (object_type, object_id, field), KEY state (state, id)) {$collate}" );
 }
 
 /** Whether a row still holds what was saved. */
 function qtrad_original_is_intact( $row ) {
-	return hash( 'sha256', $row['original'] ) === $row['original_hash'] && hash( 'sha256', $row['written'] ) === $row['written_hash'];
+	return hash( 'sha256', $row['original'] ) === $row['original_hash'] && hash( 'sha256', $row['written'] ) === $row['written_hash'] && hash( 'sha256', $row['map'] ) === $row['map_hash']
+		&& qtrad_originals_review_hash( $row['edited'], $row['restored'], $row['questions'] ) === $row['review_hash'];
+}
+
+function qtrad_originals_review_hash( $edited, $restored, $questions ) {
+	return hash( 'sha256', strlen( $edited ) . ',' . strlen( $restored ) . ',' . $edited . $restored . $questions );
 }
 
 /**
@@ -94,7 +100,7 @@ function qtrad_readable_save( $after = 0, $limit = 50, $label = '' ) {
 		foreach ( $result['skipped'] as $field => $reason ) {
 			$report['skipped'][] = array( (int) $row['ID'], $field, $reason );
 		}
-		$reason = qtrad_originals_save( 'post', (int) $row['ID'], $row, $result['fields'] );
+		$reason = qtrad_originals_save( 'post', (int) $row['ID'], $row, $result['fields'], array( 'post_content' => $result['map'] ) );
 		if ( false === $reason ) {
 			return false;
 		}
@@ -113,13 +119,25 @@ function qtrad_readable_save( $after = 0, $limit = 50, $label = '' ) {
  *
  * @param array $current Stored values by field.
  * @param array $fields  'fields' of qtrad_readable_post().
+ * @param array $maps    'map' of qtrad_readable_post() by field.
  * @return string|false Empty when done, a reason when the object must stay as it is, false on a database error.
  */
-function qtrad_originals_save( $type, $id, $current, $fields ) {
+function qtrad_originals_save( $type, $id, $current, $fields, $maps = array() ) {
 	global $wpdb;
 	$rows = qtrad_originals_rows( $type, $id );
 	if ( false === $rows ) {
 		return false;
+	}
+	if ( in_array( 'restoring', array_column( $rows, 'state' ), true ) ) {
+		// Restored, but stopped before the copies were removed.
+		if ( false === qtrad_readable_restore_post( $id ) ) {
+			return false;
+		}
+		$rows = qtrad_originals_rows( $type, $id );
+		$post = qtrad_readable_stored_post( $id );
+		if ( ! $post || array_intersect_key( $post, $current ) !== array_intersect_key( $current, $post ) ) {
+			return 'pending';
+		}
 	}
 	foreach ( $rows as $row ) {
 		if ( 'saved' !== $row['state'] ) {
@@ -130,14 +148,12 @@ function qtrad_originals_save( $type, $id, $current, $fields ) {
 	if ( $rows && false === $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->prefix}qtrad_originals WHERE object_type = %s AND object_id = %d AND state = 'saved'", $type, $id ) ) ) {
 		return false;
 	}
+	// phpcs:enable
 	foreach ( $fields as $field => $new ) {
-		$old = $current[ $field ];
-		// In hexadecimal, so that neither the connection nor wpdb can change a character.
-		if ( false === $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$wpdb->prefix}qtrad_originals (object_type, object_id, field, language, original, original_hash, written, written_hash, state) VALUES (%s, %d, %s, %s, UNHEX(%s), %s, UNHEX(%s), %s, 'saved')", $type, $id, $field, $new['language'], bin2hex( $old ), hash( 'sha256', $old ), bin2hex( $new['value'] ), hash( 'sha256', $new['value'] ) ) ) ) {
+		if ( ! qtrad_originals_insert( $type, $id, $field, $current[ $field ], $new, isset( $maps[ $field ] ) ? $maps[ $field ] : array(), 'saved' ) ) {
 			return false;
 		}
 	}
-	// phpcs:enable
 	$rows = qtrad_originals_rows( $type, $id );
 	if ( false === $rows ) {
 		return false;
@@ -147,6 +163,20 @@ function qtrad_originals_save( $type, $id, $current, $fields ) {
 		$intact = $intact && isset( $fields[ $row['field'] ] ) && $row['original'] === $current[ $row['field'] ] && $row['written'] === $fields[ $row['field'] ]['value'] && qtrad_original_is_intact( $row );
 	}
 	return $intact ? '' : 'damaged';
+}
+
+/**
+ * Save one original with its readable version.
+ *
+ * @param array $new 'value' and 'language', as in qtrad_readable_post().
+ */
+function qtrad_originals_insert( $type, $id, $field, $old, $new, $map, $state ) {
+	global $wpdb;
+	// The address, because these copies are not reached by a search and replace when the site moves.
+	$map = (string) wp_json_encode( array( 'home' => get_option( 'home' ), 'siteurl' => get_option( 'siteurl' ) ) + $map );
+	// In hexadecimal, so that neither the connection nor wpdb can change a character.
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The plugin's own table.
+	return false !== $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$wpdb->prefix}qtrad_originals (object_type, object_id, field, language, original, original_hash, written, written_hash, map, map_hash, edited, restored, questions, review_hash, state) VALUES (%s, %d, %s, %s, UNHEX(%s), %s, UNHEX(%s), %s, UNHEX(%s), %s, '', '', '', %s, %s)", $type, $id, $field, $new['language'], bin2hex( $old ), hash( 'sha256', $old ), bin2hex( $new['value'] ), hash( 'sha256', $new['value'] ), bin2hex( $map ), hash( 'sha256', $map ), qtrad_originals_review_hash( '', '', '' ), $state ) );
 }
 
 /** @return array[]|false Rows of an object by field. */
@@ -254,7 +284,7 @@ function qtrad_readable_write_post( $id, $label = '' ) {
 			return 'edited';
 		}
 		$result = qtrad_readable_post( $post, $label );
-		$reason = qtrad_originals_save( 'post', $id, $post, $result['fields'] );
+		$reason = qtrad_originals_save( 'post', $id, $post, $result['fields'], array( 'post_content' => $result['map'] ) );
 		if ( '' !== $reason ) {
 			return $reason;
 		}

@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-/** Ends the work on one post: 'busy' (another run has taken over), 'large' or 'database'. */
+/** Ends the work on one post: 'busy' (another run has taken over), 'edited' (the post is not what was read), 'large' or 'database'. */
 class Qtrad_Readable_Stop extends Exception {}
 
 function qtrad_originals_create_table() {
@@ -51,7 +51,8 @@ function qtrad_originals_review_hash( $row ) {
  */
 function qtrad_originals_query( $sql ) {
 	global $wpdb;
-	if ( strlen( $sql ) > qtrad_originals_packet() ) {
+	// wpdb keeps a long placeholder for every percent sign until it sends the statement.
+	if ( strlen( $wpdb->remove_placeholder_escape( $sql ) ) > qtrad_originals_packet() ) {
 		throw new Qtrad_Readable_Stop( 'large' );
 	}
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Prepared by the callers.
@@ -76,7 +77,7 @@ function qtrad_originals_packet() {
 /**
  * Whether these texts can be merged and saved here.
  *
- * Measured: merging takes up to 14 times the bytes of all texts, and 700 bytes per tag.
+ * Measured with PHP 7.4, which needs the most: see the factors.
  *
  * @param string[] $texts Original, readable version and current text.
  * @param float    $spare Factor for what may be added later.
@@ -87,7 +88,7 @@ function qtrad_readable_fits( $texts, $spare = 1 ) {
 	$need  = 0;
 	$size  = 0;
 	foreach ( $texts as $text ) {
-		$need += 16 * strlen( $text ) + 800 * substr_count( $text, '<' );
+		$need += 45 * strlen( $text ) + 1100 * substr_count( $text, '<' ) + 3300 * substr_count( $text, "\n\n" );
 		$size  = max( $size, strlen( $text ) );
 	}
 	// One statement holds the edited text, the result and the questions, in hexadecimal.
@@ -95,14 +96,12 @@ function qtrad_readable_fits( $texts, $spare = 1 ) {
 }
 
 /**
- * After an error with one post: whether the others can still be tried.
- *
- * @param int $errors Errors in a row so far.
+ * After an error with one post: whether the database still answers, so that the others can be tried.
  */
-function qtrad_readable_goes_on( &$errors ) {
+function qtrad_readable_goes_on() {
 	global $wpdb;
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Is there anybody?
-	return ++$errors < 3 && '1' === (string) $wpdb->get_var( 'SELECT 1' );
+	return '1' === (string) $wpdb->get_var( 'SELECT 1' );
 }
 
 /**
@@ -115,7 +114,7 @@ function qtrad_readable_candidates( $after, $limit ) {
 	$types = qtrad_readable_post_types();
 	$in    = implode( ',', array_fill( 0, count( $types ), '%s' ) );
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Reads the stored, unfiltered texts. $in holds one %s per type.
-	$rows = $wpdb->get_results( $wpdb->prepare( "SELECT ID, post_type, post_title, post_content, post_excerpt FROM {$wpdb->posts} WHERE ID > %d AND post_type IN ($in) AND post_status <> 'auto-draft' AND ( INSTR(post_title, '[:') OR INSTR(post_title, '{:') OR INSTR(post_title, '<!--:') OR INSTR(post_content, '[:') OR INSTR(post_content, '{:') OR INSTR(post_content, '<!--:') OR INSTR(post_excerpt, '[:') OR INSTR(post_excerpt, '{:') OR INSTR(post_excerpt, '<!--:') ) ORDER BY ID LIMIT %d", array_merge( array( $after ), $types, array( $limit ) ) ), ARRAY_A );
+	$rows = $wpdb->get_results( $wpdb->prepare( "SELECT ID, post_type, post_date, post_title, post_content, post_excerpt FROM {$wpdb->posts} WHERE ID > %d AND post_type IN ($in) AND post_status <> 'auto-draft' AND ( INSTR(post_title, '[:') OR INSTR(post_title, '{:') OR INSTR(post_title, '<!--:') OR INSTR(post_content, '[:') OR INSTR(post_content, '{:') OR INSTR(post_content, '<!--:') OR INSTR(post_excerpt, '[:') OR INSTR(post_excerpt, '{:') OR INSTR(post_excerpt, '<!--:') ) ORDER BY ID LIMIT %d", array_merge( array( $after ), $types, array( $limit ) ) ), ARRAY_A );
 	return '' === $wpdb->last_error ? $rows : false;
 }
 
@@ -127,7 +126,7 @@ function qtrad_readable_candidates( $after, $limit ) {
 function qtrad_readable_stored_post( $id ) {
 	global $wpdb;
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Past every cache and filter.
-	$post = $wpdb->get_row( $wpdb->prepare( "SELECT ID, post_type, post_title, post_content, post_excerpt FROM {$wpdb->posts} WHERE ID = %d", $id ), ARRAY_A );
+	$post = $wpdb->get_row( $wpdb->prepare( "SELECT ID, post_type, post_date, post_title, post_content, post_excerpt FROM {$wpdb->posts} WHERE ID = %d", $id ), ARRAY_A );
 	if ( '' !== $wpdb->last_error ) {
 		throw new Qtrad_Readable_Stop( 'database' );
 	}
@@ -147,6 +146,10 @@ function qtrad_readable_preview( $after = 0, $limit = 50 ) {
 	}
 	$report = array( 'next' => 0, 'posts' => 0, 'fields' => 0, 'accordions' => array(), 'disabled' => array(), 'skipped' => array() );
 	foreach ( $rows as $row ) {
+		if ( ! qtrad_readable_fits( array( $row['post_title'], $row['post_content'], $row['post_excerpt'] ) ) ) {
+			$report['skipped'][] = array( (int) $row['ID'], '', 'large' );
+			continue;
+		}
 		$result            = qtrad_readable_post( $row );
 		$report['posts']  += $result['fields'] ? 1 : 0;
 		$report['fields'] += count( $result['fields'] );
@@ -159,7 +162,7 @@ function qtrad_readable_preview( $after = 0, $limit = 50 ) {
 			$report['skipped'][] = array( (int) $row['ID'], $field, $reason );
 		}
 	}
-	$report['next'] = count( $rows ) === $limit ? (int) $row['ID'] : 0;
+	$report['next'] = count( $rows ) === (int) $limit ? (int) $row['ID'] : 0;
 	return $report;
 }
 
@@ -170,7 +173,8 @@ function qtrad_readable_preview( $after = 0, $limit = 50 ) {
  *                     further reasons 'pending' (an older original waits to be restored),
  *                     'damaged' (the saved copy is not what was sent), 'large' (too long to be
  *                     brought back safely), 'charset' (the posts table cannot hold the readable
- *                     version), 'busy' (another run is at it) and 'database'.
+ *                     version, or the connection cannot carry the original), 'busy' (another run is
+ *                     at it), 'edited' (at this moment) and 'database'.
  */
 function qtrad_readable_save( $after = 0, $limit = 50, $label = '' ) {
 	$rows = qtrad_readable_candidates( $after, $limit );
@@ -178,16 +182,18 @@ function qtrad_readable_save( $after = 0, $limit = 50, $label = '' ) {
 		return false;
 	}
 	$report = array( 'next' => 0, 'saved' => 0, 'skipped' => array() );
-	$errors = 0;
 	foreach ( $rows as $row ) {
+		if ( ! qtrad_readable_fits( array( $row['post_title'], $row['post_content'], $row['post_excerpt'] ) ) ) {
+			$report['skipped'][] = array( (int) $row['ID'], '', 'large' );
+			continue;
+		}
 		$result = qtrad_readable_post( $row, $label );
 		foreach ( $result['skipped'] as $field => $reason ) {
 			$report['skipped'][] = array( (int) $row['ID'], $field, $reason );
 		}
 		$reason = qtrad_originals_save( 'post', (int) $row['ID'], $row, $result['fields'], array( 'post_content' => $result['map'] ) );
-		$errors = false === $reason ? $errors : 0;
 		if ( false === $reason ) {
-			if ( ! qtrad_readable_goes_on( $errors ) ) {
+			if ( ! qtrad_readable_goes_on() ) {
 				return false;
 			}
 			$reason = 'database';
@@ -198,7 +204,7 @@ function qtrad_readable_save( $after = 0, $limit = 50, $label = '' ) {
 			++$report['saved'];
 		}
 	}
-	$report['next'] = count( $rows ) === $limit ? (int) $row['ID'] : 0;
+	$report['next'] = count( $rows ) === (int) $limit ? (int) $row['ID'] : 0;
 	return $report;
 }
 
@@ -242,15 +248,16 @@ function qtrad_originals_try_save( $type, $id, $current, $fields, $maps ) {
 			return 'charset';
 		}
 	}
+	if ( 'post' === $type && $fields && ! qtrad_readable_can_read( $id ) ) {
+		return 'charset';
+	}
 	// What could fail on the way back is not converted.
 	if ( ! qtrad_readable_fits( $texts, 1.5 ) ) {
 		return 'large';
 	}
-	qtrad_originals_delete_rows( $rows );
+	qtrad_originals_delete_rows( $rows, $current );
 	$token = $rows ? reset( $rows )['token'] : bin2hex( random_bytes( 16 ) );
-	foreach ( $fields as $field => $new ) {
-		qtrad_originals_insert( $type, $id, $field, $current[ $field ], $new, isset( $maps[ $field ] ) ? $maps[ $field ] : array(), 'saved', $token );
-	}
+	qtrad_originals_insert( $type, $id, $current, $fields, $maps, 'saved', $token );
 	$rows   = qtrad_originals_rows( $type, $id );
 	$intact = count( $rows ) === count( $fields );
 	foreach ( $rows as $row ) {
@@ -269,12 +276,31 @@ function qtrad_readable_can_store( $column, $text ) {
 		return true;
 	}
 	$charset = $wpdb->get_col_charset( $wpdb->posts, $column );
-	if ( ! is_string( $charset ) || 'utf8mb4' === $charset || ! preg_match( '/^[a-z0-9]+$/D', $charset ) ) {
+	if ( ! is_string( $charset ) || 'utf8mb4' === $charset || $charset === $wpdb->charset || ! preg_match( '/^[a-z0-9]+$/D', $charset ) ) {
 		return true;
 	}
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The name of a character set.
 	$same = $wpdb->get_var( $wpdb->prepare( "SELECT CONVERT(CONVERT(CONVERT(UNHEX(%s) USING utf8mb4) USING $charset) USING utf8mb4) = CAST(UNHEX(%s) AS BINARY)", bin2hex( $text ), bin2hex( $text ) ) );
 	if ( null === $same || '' !== $wpdb->last_error ) {
+		throw new Qtrad_Readable_Stop( 'database' );
+	}
+	return '1' === (string) $same;
+}
+
+/** Whether every character of a post gets through the connection, which can have a smaller character set than the table. */
+function qtrad_readable_can_read( $id ) {
+	global $wpdb;
+	$charset = (string) $wpdb->charset;
+	if ( 'utf8mb4' === $charset || ! preg_match( '/^[a-z0-9]+$/D', $charset ) ) {
+		return true;
+	}
+	$same = array();
+	foreach ( array( 'post_title', 'post_content', 'post_excerpt' ) as $column ) {
+		$same[] = "CAST(CONVERT(CONVERT($column USING $charset) USING utf8mb4) AS BINARY) = CAST(CONVERT($column USING utf8mb4) AS BINARY)";
+	}
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Column names and the name of a character set.
+	$same = $wpdb->get_var( 'SELECT ' . implode( ' AND ', $same ) . $wpdb->prepare( " FROM {$wpdb->posts} WHERE ID = %d", $id ) );
+	if ( '' !== $wpdb->last_error ) {
 		throw new Qtrad_Readable_Stop( 'database' );
 	}
 	return '1' === (string) $same;
@@ -291,17 +317,27 @@ function qtrad_originals_were_written( $rows, $current ) {
 }
 
 /**
- * Save one original with its readable version.
+ * Save the originals of an object with their readable versions, all in one statement: with only
+ * some of them, the object would be converted by halves.
  *
- * @param array $new 'value' and 'language', as in qtrad_readable_post().
+ * @param array $current Stored values by field.
+ * @param array $fields  'value' and 'language' by field, as in qtrad_readable_post().
+ * @param array $maps    More about a field, by field.
  */
-function qtrad_originals_insert( $type, $id, $field, $old, $new, $map, $state, $token ) {
+function qtrad_originals_insert( $type, $id, $current, $fields, $maps, $state, $token ) {
 	global $wpdb;
-	// The address, because these copies are not reached by a search and replace when the site moves.
-	$map = (string) wp_json_encode( array( 'home' => get_option( 'home' ), 'siteurl' => get_option( 'siteurl' ) ) + $map );
-	$row = array( 'object_type' => $type, 'object_id' => $id, 'field' => $field, 'language' => $new['language'], 'map' => $map, 'state' => $state, 'edited' => '', 'restored' => '', 'questions' => '' );
-	// In hexadecimal, so that neither the connection nor wpdb can change a character.
-	qtrad_originals_query( $wpdb->prepare( "INSERT IGNORE INTO {$wpdb->prefix}qtrad_originals (object_type, object_id, field, language, original, original_hash, written, written_hash, map, map_hash, edited, restored, questions, review_hash, state, token) VALUES (%s, %d, %s, %s, UNHEX(%s), %s, UNHEX(%s), %s, UNHEX(%s), %s, '', '', '', %s, %s, %s)", $type, $id, $field, $new['language'], bin2hex( $old ), hash( 'sha256', $old ), bin2hex( $new['value'] ), hash( 'sha256', $new['value'] ), bin2hex( $map ), qtrad_originals_map_hash( $row ), qtrad_originals_review_hash( $row ), $state, $token ) );
+	$values = array();
+	foreach ( $fields as $field => $new ) {
+		$old = $current[ $field ];
+		// The address, because these copies are not reached by a search and replace when the site moves. Type and date, because another post can get the ID.
+		$map = (string) wp_json_encode( array( 'home' => get_option( 'home' ), 'siteurl' => get_option( 'siteurl' ), 'post_type' => isset( $current['post_type'] ) ? $current['post_type'] : '', 'post_date' => isset( $current['post_date'] ) ? $current['post_date'] : '' ) + ( isset( $maps[ $field ] ) ? $maps[ $field ] : array() ) );
+		$row = array( 'object_type' => $type, 'object_id' => $id, 'field' => $field, 'language' => $new['language'], 'map' => $map, 'state' => $state, 'edited' => '', 'restored' => '', 'questions' => '' );
+		// In hexadecimal, so that neither the connection nor wpdb can change a character.
+		$values[] = $wpdb->prepare( "(%s, %d, %s, %s, UNHEX(%s), %s, UNHEX(%s), %s, UNHEX(%s), %s, '', '', '', %s, %s, %s)", $type, $id, $field, $new['language'], bin2hex( $old ), hash( 'sha256', $old ), bin2hex( $new['value'] ), hash( 'sha256', $new['value'] ), bin2hex( $map ), qtrad_originals_map_hash( $row ), qtrad_originals_review_hash( $row ), $state, $token );
+	}
+	if ( $values ) {
+		qtrad_originals_query( "INSERT IGNORE INTO {$wpdb->prefix}qtrad_originals (object_type, object_id, field, language, original, original_hash, written, written_hash, map, map_hash, edited, restored, questions, review_hash, state, token) VALUES " . implode( ', ', $values ) );
+	}
 }
 
 /**
@@ -364,13 +400,12 @@ function qtrad_originals_set_state( $rows, $state ) {
 /**
  * IDs of posts with rows.
  *
- * @param string[]|null|false $states In one of these states; null: in any but 'review', a damaged one included; false: all.
+ * @param string[]|false $states In one of these states; false: all.
  * @return int[]|false
  */
 function qtrad_originals_posts( $states, $after, $limit ) {
 	global $wpdb;
-	$in = is_array( $states ) ? $states : array( null === $states ? 'review' : '' );
-	$in = ' AND state ' . ( is_array( $states ) ? '' : 'NOT ' ) . 'IN (' . implode( ',', array_map( function ( $state ) use ( $wpdb ) { return $wpdb->prepare( '%s', $state ); }, $in ) ) . ')';
+	$in = ' AND state IN (' . implode( ',', array_map( function ( $state ) use ( $wpdb ) { return $wpdb->prepare( '%s', $state ); }, $states ? $states : array() ) ) . ')';
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- The plugin's own table. The states are prepared above.
 	$ids = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT object_id FROM {$wpdb->prefix}qtrad_originals WHERE object_type = 'post' AND object_id > %d", $after ) . ( false === $states ? '' : $in ) . $wpdb->prepare( ' ORDER BY object_id LIMIT %d', $limit ) );
 	return '' === $wpdb->last_error ? array_map( 'intval', $ids ) : false;
@@ -397,15 +432,13 @@ function qtrad_readable_batch( $states, $callback, $after, $limit, $label = '' )
 		return false;
 	}
 	$report = array( 'next' => 0, 'written' => 0, 'skipped' => array() );
-	$errors = 0;
 	foreach ( $ids as $id ) {
 		try {
 			$reason = call_user_func( $callback, $id, $label );
 		} catch ( Qtrad_Readable_Stop $stop ) {
 			$reason = $stop->getMessage();
 		}
-		$errors = 'database' === $reason ? $errors : 0;
-		if ( 'database' === $reason && ! qtrad_readable_goes_on( $errors ) ) {
+		if ( 'database' === $reason && ! qtrad_readable_goes_on() ) {
 			return false;
 		}
 		if ( '' === $reason ) {
@@ -414,7 +447,7 @@ function qtrad_readable_batch( $states, $callback, $after, $limit, $label = '' )
 			$report['skipped'][] = array( $id, '', $reason );
 		}
 	}
-	$report['next'] = count( $ids ) === $limit ? $id : 0;
+	$report['next'] = count( $ids ) === (int) $limit ? $id : 0;
 	return $report;
 }
 
@@ -455,7 +488,7 @@ function qtrad_readable_write_post( $id, $label = '' ) {
 			return 'pending';
 		}
 		$writing = in_array( 'writing', $states, true );
-		if ( qtrad_same_texts( $current, $old ) ) {
+		if ( qtrad_same_texts( $current, $old ) && ( $writing || ! qtrad_readable_has_more( $post, $old, $label ) ) ) {
 			$rows = qtrad_originals_set_state( $rows, 'writing' );
 			if ( qtrad_readable_replace( $id, $old, $new, reset( $rows )['token'] ) ) {
 				qtrad_originals_set_state( $rows, 'written' );
@@ -483,6 +516,16 @@ function qtrad_readable_write_post( $id, $label = '' ) {
 		}
 	}
 	return 'edited';
+}
+
+/** Whether a post has got languages since in a field that has no copy, for example the excerpt. */
+function qtrad_readable_has_more( $post, $old, $label ) {
+	foreach ( array_diff_key( array_intersect_key( $post, array( 'post_title' => 1, 'post_content' => 1, 'post_excerpt' => 1 ) ), $old ) as $text ) {
+		if ( qtrad_has_lang_tags( $text ) ) {
+			return (bool) array_diff_key( qtrad_readable_post( $post, $label )['fields'], $old );
+		}
+	}
+	return false;
 }
 
 /** Put the originals of a post back. Returns and throws as qtrad_readable_write_post(). */
@@ -516,7 +559,7 @@ function qtrad_readable_undo_post( $id ) {
 		return 'edited';
 	}
 	clean_post_cache( $id );
-	qtrad_originals_delete_rows( $rows );
+	qtrad_originals_delete_rows( $rows, $current );
 	return '';
 }
 
@@ -535,24 +578,34 @@ function qtrad_same_texts( $one, $two ) {
  */
 function qtrad_readable_replace( $id, $old, $new, $token ) {
 	global $wpdb;
-	$set     = array();
-	$where   = array();
-	$charset = preg_match( '/^[a-z0-9]+$/D', (string) $wpdb->charset ) ? $wpdb->charset : 'utf8mb4';
+	$set = array();
 	foreach ( array( 'post_title', 'post_content', 'post_excerpt' ) as $column ) {
 		if ( isset( $old[ $column ], $new[ $column ] ) ) {
-			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- One of the three names above, and the name of a character set.
-			$set[]   = $wpdb->prepare( "$column = %s", $new[ $column ] );
-			$where[] = $wpdb->prepare( "CAST(CONVERT($column USING $charset) AS BINARY) = CAST(%s AS BINARY)", $old[ $column ] );
-			// phpcs:enable
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- One of the three names above.
+			$set[] = $wpdb->prepare( "$column = %s", $new[ $column ] );
 		}
 	}
 	if ( ! $set ) {
 		return 0;
 	}
 	// The lock makes a run that takes over wait for this statement.
-	$changed = qtrad_originals_query( "UPDATE {$wpdb->posts} SET " . implode( ', ', $set ) . $wpdb->prepare( ' WHERE ID = %d AND ', $id ) . implode( ' AND ', $where ) . $wpdb->prepare( " AND EXISTS (SELECT 1 FROM {$wpdb->prefix}qtrad_originals copies WHERE copies.object_type = 'post' AND copies.object_id = %d AND copies.token = %s LOCK IN SHARE MODE)", $id, $token ) );
+	$changed = qtrad_originals_query( "UPDATE {$wpdb->posts} SET " . implode( ', ', $set ) . $wpdb->prepare( ' WHERE ID = %d', $id ) . qtrad_readable_where( array_intersect_key( $old, $new ) ) . $wpdb->prepare( " AND EXISTS (SELECT 1 FROM {$wpdb->prefix}qtrad_originals copies WHERE copies.object_type = 'post' AND copies.object_id = %d AND copies.token = %s LOCK IN SHARE MODE)", $id, $token ) );
 	if ( $changed ) {
 		clean_post_cache( $id );
 	}
 	return $changed;
+}
+
+/** Condition that a post still has exactly these texts. */
+function qtrad_readable_where( $texts ) {
+	global $wpdb;
+	$charset = preg_match( '/^[a-z0-9]+$/D', (string) $wpdb->charset ) ? $wpdb->charset : 'utf8mb4';
+	$where   = '';
+	foreach ( array( 'post_title', 'post_content', 'post_excerpt' ) as $column ) {
+		if ( isset( $texts[ $column ] ) ) {
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- One of the three names above, and the name of a character set.
+			$where .= $wpdb->prepare( " AND CAST(CONVERT($column USING $charset) AS BINARY) = CAST(%s AS BINARY)", $texts[ $column ] );
+		}
+	}
+	return $where;
 }

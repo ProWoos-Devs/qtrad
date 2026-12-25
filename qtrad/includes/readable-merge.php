@@ -148,13 +148,23 @@ function qtrad_readable_new_address( $row ) {
 	return $pairs;
 }
 
+/** Whether a text has only the old address. One old address typed among new ones does not count. */
+function qtrad_readable_still_old( $pairs, $now ) {
+	if ( ! $pairs ) {
+		return false;
+	}
+	$all = array_map( 'strval', array_merge( array_keys( $pairs ), array_values( $pairs ) ) );
+	usort( $all, function ( $one, $two ) { return strlen( $two ) - strlen( $one ); } );
+	// The longest first, because one address can be the beginning of the other.
+	preg_match_all( '~' . implode( '|', array_map( function ( $address ) { return preg_quote( $address, '~' ); }, $all ) ) . '~', $now, $found );
+	return $found[0] && ! array_intersect( $found[0], $pairs );
+}
+
 /** Function that gives a saved text the new address, if the current one has it. */
 function qtrad_readable_move( $row, $now ) {
 	$map   = is_array( $row['map'] ) ? $row['map'] : json_decode( $row['map'], true );
 	$pairs = qtrad_readable_new_address( array( 'map' => is_array( $map ) ? $map : array() ) );
-	foreach ( array_keys( $pairs ) as $old ) {
-		$pairs = false === strpos( $now, (string) $old ) ? $pairs : array();
-	}
+	$pairs = qtrad_readable_still_old( $pairs, $now ) ? array() : $pairs;
 	return function ( $text ) use ( $pairs ) { return $pairs ? strtr( $text, $pairs ) : $text; };
 }
 
@@ -171,12 +181,8 @@ function qtrad_readable_moved_site( $row, $now ) {
 	if ( $written === $row['written'] ) {
 		return $row;
 	}
-	if ( $written !== $now ) {
-		foreach ( array_keys( $pairs ) as $old ) {
-			if ( false !== strpos( $now, (string) $old ) ) {
-				return $row;
-			}
-		}
+	if ( $written !== $now && qtrad_readable_still_old( $pairs, $now ) ) {
+		return $row;
 	}
 	$before = $row;
 	$offset = function ( $text, $position ) use ( $move ) { return strlen( $move( substr( $text, 0, $position ) ) ); };
@@ -409,6 +415,22 @@ function qtrad_readable_gaps( $old, $new ) {
 	return $gaps;
 }
 
+/** Whether single words were exchanged one by one, two of them, or numbers for numbers, as in a new price in another currency. */
+function qtrad_readable_same_figures( $old, $new, $gaps ) {
+	$found = false;
+	foreach ( $gaps as $gap ) {
+		if ( 1 !== $gap[1] - $gap[0] || 1 !== $gap[3] - $gap[2] ) {
+			return false;
+		}
+		$number = 1 === preg_match( '~^\p{N}~u', $old[ $gap[0] ] );
+		if ( $number !== ( 1 === preg_match( '~^\p{N}~u', $new[ $gap[2] ] ) ) && count( $gaps ) > 2 ) {
+			return false;
+		}
+		$found = $found || $number;
+	}
+	return $found || count( $gaps ) < 3;
+}
+
 /**
  * The changed words of a text.
  *
@@ -442,7 +464,7 @@ function qtrad_readable_word_changes( $old, $new ) {
 		foreach ( $gaps as $gap ) {
 			$same -= count( array_filter( array_slice( $old_words, $gap[0], $gap[1] - $gap[0] ), $word ) );
 		}
-		if ( min( $words, $others ) > 1 && 4 * $same < min( $words, $others ) ) {
+		if ( min( $words, $others ) > 1 && 4 * $same < min( $words, $others ) && ! qtrad_readable_same_figures( $old_words, $new_words, $gaps ) ) {
 			$gaps = array( array( $first[0], $last[1], $first[2], $last[3] ) );
 		}
 	}
@@ -679,16 +701,30 @@ function qtrad_readable_merge_main( &$merge, $column, $row, $text, $written, $no
 
 /** @return bool[] The words of a text as keys, and what tells pictures, links and blocks without text apart. */
 function qtrad_readable_words( $text ) {
-	preg_match_all( '~[\p{L}\p{M}\p{N}_]+~u', wp_strip_all_tags( $text ), $matches );
-	preg_match_all( '~\b(?:src|href|poster|data)\s*=\s*(?:"[^"]+"|\'[^\']+\')|<!--\s+wp:[a-z0-9/_-]+(?=[^>]*/-->)|"(?:ref|id|url)":\s*[^,}\s]+~i', $text, $others );
-	return array_fill_keys( array_merge( $matches[0], $others[0] ), true );
+	$words = array();
+	// One after the other: a list of all matches of a long text takes a hundred times its size.
+	$add = function ( $match ) use ( &$words ) {
+		$words[ $match[0] ] = true;
+		return '';
+	};
+	preg_replace_callback( '~[\p{L}\p{M}\p{N}_]+~u', $add, wp_strip_all_tags( $text ) );
+	preg_replace_callback( '~\b(?:src|href|poster|data)\s*=\s*(?:"[^"]+"|\'[^\']+\')|<!--\s+wp:[a-z0-9/_-]+(?=[^>]*/-->)|"(?:ref|id|url)":\s*[^,}\s]+~i', $add, $text );
+	return $words;
 }
 
-/** Whether a new wording has hardly a word of the old one, so that it says something else. */
+/** Whether a new wording has less than half of the words of the old one, so that it says something else, or words instead of a number. */
 function qtrad_readable_unrelated( $old, $new ) {
-	$old  = array_filter( array_keys( qtrad_readable_words( wp_strip_all_tags( $old ) ) ), function ( $word ) { return (bool) preg_match( '~\p{L}~u', $word ); } );
-	$new  = qtrad_readable_words( wp_strip_all_tags( $new ) );
-	return count( $old ) > 1 && $new && 4 * count( array_intersect_key( array_flip( $old ), $new ) ) < min( count( $old ), count( $new ) );
+	$old     = qtrad_readable_words( wp_strip_all_tags( $old ) );
+	$new     = qtrad_readable_words( wp_strip_all_tags( $new ) );
+	$letters = array_filter( array_map( 'strval', array_keys( $old ) ), function ( $word ) { return 1 === preg_match( '~\p{L}~u', $word ); } );
+	$number  = function ( $words ) { return 1 === preg_match( '~\p{N}~u', implode( ' ', array_keys( $words ) ) ); };
+	if ( ! $new || ! $old ) {
+		return false;
+	}
+	if ( $number( $old ) && ! $number( $new ) && ! array_intersect_key( $old, $new ) ) {
+		return true;
+	}
+	return count( $letters ) > 1 && 2 * count( array_intersect_key( array_flip( $letters ), $new ) ) < min( count( $letters ), count( $new ) );
 }
 
 /** A new paragraph with blank lines to its neighbors, where there are none. */
@@ -1185,7 +1221,13 @@ function qtrad_readable_merge_content( &$merge, $row, $now ) {
 			$doubt = $doubt || isset( $mine[ trim( substr( $loose, $unit[0], $unit[1] - $unit[0] ) ) ] );
 		}
 	}
-	$top = qtrad_readable_end( $above, $after['main'] );
+	$top   = qtrad_readable_end( $above, $after['main'] );
+	$units = qtrad_readable_units( $above );
+	if ( $units && $after['loose'] ) {
+		// The last part is not on top any more, but there is text below: perhaps an accordion was put in between, and the part edited.
+		$last  = end( $units );
+		$doubt = $doubt || ( count( qtrad_readable_units( $top ) ) < count( $units ) && false === strpos( $top, trim( substr( $above, $last[0], $last[1] - $last[0] ) ) ) );
+	}
 	qtrad_readable_merge_main( $merge, $column, $row, $text, $above, $top, $known, $doubt && $top !== $above );
 
 	// Which accordion is which language.
@@ -1531,6 +1573,15 @@ function qtrad_readable_section_changes( &$merge, $row, $lang, $text, $blocks, $
 		foreach ( array_reverse( $ranges ) as $range ) {
 			$rest = substr_replace( $rest, '', $range[0], $range[1] - $range[0] );
 		}
+		for ( $i = 1; $i < count( $ranges ) && '' !== trim( $put ); $i++ ) {
+			if ( '' !== trim( qtrad_readable_between( $text, $left, $ranges[ $i - 1 ][1], $ranges[ $i ][0] ) ) ) {
+				// Something that is for all languages stands between the parts that were written anew.
+				if ( $lang !== qtrad_readable_ask( $merge, $column, 'order', $lang, substr( $body, $gap[0], $gap[1] - $gap[0] ), $put, array( $lang, 'discard' ) ) ) {
+					return;
+				}
+				break;
+			}
+		}
 		if ( '' !== trim( $put ) && ( count( $ranges ) > 1 || preg_match( '~\n\s*$~D', substr( $text, $from, $to - $from ) ) ) ) {
 			// The blank lines around these parts went with them.
 			$put = qtrad_readable_apart( $rest, $ranges[0][0], $put );
@@ -1552,6 +1603,16 @@ function qtrad_readable_section_changes( &$merge, $row, $lang, $text, $blocks, $
 			qtrad_readable_ask( $merge, $column, 'left', $lang, substr( $body, $gap[0], $gap[1] - $gap[0] ), implode( "\n\n", $rest ), array( 'discard' ) );
 		}
 	}
+}
+
+/** A stretch of a text without what was left out of the accordion there. */
+function qtrad_readable_between( $text, $left, $from, $to ) {
+	foreach ( array_reverse( $left ) as $range ) {
+		if ( $range[0] >= $from && $range[1] <= $to ) {
+			$text = substr_replace( $text, str_repeat( ' ', $range[1] - $range[0] ), $range[0], $range[1] - $range[0] );
+		}
+	}
+	return substr( $text, $from, max( 0, $to - $from ) );
 }
 
 /**
@@ -1599,6 +1660,13 @@ function qtrad_readable_rebuild( $merge, $current ) {
 			if ( null !== $section['title'] && ! isset( $titles[ $to ] ) ) {
 				$titles[ $to ] = $section['title'];
 			}
+		}
+	}
+	$count = function ( $text ) { return count( array_filter( qtrad_readable_units( $text ), function ( $unit ) { return '' !== trim( $unit[2] ); } ) ); };
+	foreach ( $found as $lang => $list ) {
+		if ( '' !== $lang && 1 === count( $list ) && $count( $list[0]['body'] ) < $count( $parsed['main'] ) ) {
+			// Shared pictures, forms or paragraphs are only on top. Nobody can tell them from a text that was not translated.
+			qtrad_readable_ask( $merge, $column, 'less', $lang, $parsed['main'], $list[0]['body'], array( 'discard' ) );
 		}
 	}
 	$shared = '';
@@ -1711,7 +1779,16 @@ function qtrad_readable_apply( $original, $changes, $main = '' ) {
 		}
 		if ( ! empty( $change['everything'] ) && $list ) {
 			// Including what other languages have in between.
-			$removed[] = array( 'from' => $list[0][0], 'to' => $list[ count( $list ) - 1 ][1], 'lang' => '*', 'n' => $n, 'all' => true, 'except' => array() );
+			$ends = array( $list[0][0], $list[ count( $list ) - 1 ][1] );
+			// And beside it, where its first or last word is one of several translations.
+			for ( $i = $list[0][2]; isset( $items[ $i ] ) && ( '' !== $items[ $i ]['lang'] || '' === $items[ $i ]['text'] ) && $ends[0] === $items[ $i ]['at'] + ( $i === $list[0][2] ? 0 : strlen( $items[ $i ]['text'] ) ); $i-- ) {
+				$ends[0] = $items[ $i ]['at'];
+			}
+			$last = $list[ count( $list ) - 1 ][2];
+			for ( $i = $last; isset( $items[ $i ] ) && ( '' !== $items[ $i ]['lang'] || '' === $items[ $i ]['text'] ) && $ends[1] === $items[ $i ]['at'] + ( $i === $last ? strlen( $items[ $i ]['text'] ) : 0 ); $i++ ) {
+				$ends[1] = $items[ $i ]['at'] + strlen( $items[ $i ]['text'] );
+			}
+			$removed[] = array( 'from' => $ends[0], 'to' => $ends[1], 'lang' => '*', 'n' => $n, 'all' => true, 'except' => array() );
 		}
 		if ( '' !== $change['text'] ) {
 			$new = array( 'at' => $spot[0], 'item' => $spot[1], 'lang' => $owner, 'text' => $change['text'], 'not' => array(), 'n' => $n, 'new' => $change['region'] ? 'region' : 'text' );
@@ -1757,7 +1834,7 @@ function qtrad_readable_apply( $original, $changes, $main = '' ) {
 	foreach ( $conflicts as $conflict ) {
 		foreach ( $conflict['shared'] as $n => $yes ) {
 			foreach ( isset( $by_change[ $n ] ) ? $by_change[ $n ] : array() as $r ) {
-				$removed[ $r ]['except'] += '' === $removed[ $r ]['lang'] ? array( $conflict['lang'] => true ) : array();
+				$removed[ $r ]['except'] += in_array( $removed[ $r ]['lang'], array( '', '*' ), true ) ? array( $conflict['lang'] => true ) : array();
 			}
 			foreach ( isset( $texts[ $n ] ) ? $texts[ $n ] : array() as $a ) {
 				$added[ $a ]['not'][ $conflict['lang'] ] = true;
@@ -1803,7 +1880,13 @@ function qtrad_readable_conflicts( $items, $changes, $total ) {
 		if ( $list ) {
 			$spans[ $n ] = array( $list[0][0], $list[ count( $list ) - 1 ][1] );
 		} else {
-			$place       = qtrad_readable_place( $items, $reader, $change['from'], $total );
+			$place = qtrad_readable_place( $items, $reader, $change['from'], $total );
+			if ( $change['all'] && $place[1] >= 0 && '' !== $items[ $place[1] ]['lang'] && $place[0] === $items[ $place[1] ]['at'] + strlen( $items[ $place[1] ]['text'] ) ) {
+				// Behind the text of one language is behind that of the others.
+				for ( $i = $place[1] + 1; isset( $items[ $i ] ) && ( '' !== $items[ $i ]['lang'] || '' === $items[ $i ]['text'] ); $i++ ) {
+					$place[0] = $items[ $i ]['at'] + strlen( $items[ $i ]['text'] );
+				}
+			}
 			$spans[ $n ] = array( $place[0], $place[0] );
 		}
 		if ( $change['all'] ) {
@@ -1815,6 +1898,16 @@ function qtrad_readable_conflicts( $items, $changes, $total ) {
 	}
 	$conflicts = array();
 	$breaks    = function ( $text ) { return 1 === preg_match( '~\n[ \t\r]*\n|<!--\s+/?wp:~', $text ); };
+	$between   = function ( $lang, $from, $to ) use ( $items ) {
+		$text = '';
+		foreach ( $items as $item ) {
+			if ( ( '' === $item['lang'] || $lang === $item['lang'] ) && $item['at'] < $to && $item['at'] + strlen( $item['text'] ) > $from ) {
+				$text .= substr( $item['text'], max( 0, $from - $item['at'] ), min( $to, $item['at'] + strlen( $item['text'] ) ) - max( $from, $item['at'] ) );
+			}
+		}
+		return $text;
+	};
+	$used      = array();
 	foreach ( $index ? $changes : array() as $o => $own ) {
 		if ( $own['all'] || ! isset( $changes[ $o ] ) ) {
 			continue;
@@ -1832,9 +1925,22 @@ function qtrad_readable_conflicts( $items, $changes, $total ) {
 				// Both are of the language on top.
 				continue;
 			}
-			if ( $one === $two && $from === $to ) {
-				$same = trim( $shared['text'] ) === trim( $own['text'] );
-				if ( $same ? abs( $one - $from ) > strlen( $own['text'] ) : ( $one !== $from || $breaks( $shared['text'] ) !== $breaks( $own['text'] ) ) ) {
+			// Words that were put in everywhere, beside others that only one of them has changed.
+			$has   = function ( $long, $short ) {
+				$short = trim( $short );
+				return '' !== $short && 1 === preg_match( '~(?:^|\s)' . preg_quote( $short, '~' ) . '$|^' . preg_quote( $short, '~' ) . '(?:\s|$)~D', trim( $long ) );
+			};
+			$aside = ( $one === $two || $from === $to ) && '' === trim( $between( $own['lang'], min( $to, $two ), max( $from, $one ) ) ) && empty( $used[ $n ][ $own['lang'] ] );
+			if ( $aside && $from === $to && $has( $shared['text'], $own['text'] ) ) {
+				$same = true;
+			} elseif ( $aside && $from < $to && $has( $own['text'], $shared['text'] ) ) {
+				$same = false;
+			} elseif ( $one === $two && $from === $to ) {
+				// The same words at another place are another change, unless the text gets the same from both.
+				$space = $between( $own['lang'], min( $one, $from ), max( $one, $from ) );
+				$same  = '' === trim( $space ) ? trim( $shared['text'] ) === trim( $own['text'] ) : ( $one < $from ? $shared['text'] . $space === $space . $own['text'] : $own['text'] . $space === $space . $shared['text'] );
+				$same  = $same && empty( $used[ $n ][ $own['lang'] ] );
+				if ( ! $same && ( $one !== $from || $breaks( $shared['text'] ) !== $breaks( $own['text'] ) ) ) {
 					continue;
 				}
 			} elseif ( $one === $two ? $one < $from || $one > $to || ( ( $one === $from || $one === $to ) && $breaks( $shared['text'] ) ) : ( $from === $to ? $from <= $one || $from >= $two : $from >= $two || $to <= $one ) ) {
@@ -1843,6 +1949,7 @@ function qtrad_readable_conflicts( $items, $changes, $total ) {
 				$same = $one === $from && $two === $to && qtrad_readable_whole_change( $items, $shared ) === qtrad_readable_whole_change( $items, $own );
 			}
 			if ( $same ) {
+				$used[ $n ][ $own['lang'] ] = true;
 				unset( $changes[ $o ] );
 				continue 2;
 			}
@@ -2031,7 +2138,7 @@ function qtrad_readable_piece( $item, $from, $to, $removed, $languages ) {
 			continue;
 		}
 		if ( '*' === $range['lang'] || $range['lang'] === $item['lang'] || ( '' !== $item['lang'] && '' === $range['lang'] ) ) {
-			$gone = $gone || ! $range['except'] || '' !== $item['lang'];
+			$gone = $gone || ( '' === $item['lang'] ? ! $range['except'] : ! isset( $range['except'][ $item['lang'] ] ) );
 			$not += '' === $item['lang'] ? array_diff_key( $languages, $range['except'] ) : array();
 		} elseif ( '' === $item['lang'] ) {
 			$not[ $range['lang'] ] = true;

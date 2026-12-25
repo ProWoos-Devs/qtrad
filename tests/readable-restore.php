@@ -361,6 +361,39 @@ $rows = array(); for ($i = 0; $i < 300; $i++) $rows[] = p("Row $i [:en]one two[:
 $long = row(implode("\n\n", $rows)); $start = microtime(true);
 check('300 shared words changed, in a short time', array(str_replace('Row', 'Line', $long['post_content']), true), array(trip($long, $top(array('Row' => 'Line')))['fields']['post_content'], microtime(true) - $start < 15));
 
+// Found by the second review of 25 December 2026.
+foreach (array('classic' => function($text) { return $text; }, 'blocks' => 'p') as $label => $wrap) {
+    $everywhere = function($pairs, $more = array()) { return function(&$now) use ($pairs, $more) { $now['post_content'] = strtr($now['post_content'], $pairs); foreach ((array) $more as $edit) $edit($now); }; };
+    $rate = row($wrap('10 EUR / 20 EUR ' . whole('per night', 'pro Nacht', 'por noche')));
+    check("Added in all copies, $label", array('de' => $wrap('10 EUR inkl. MwSt. / 20 EUR inkl. MwSt. pro Nacht'), 'en' => $wrap('10 EUR inkl. MwSt. / 20 EUR inkl. MwSt. per night'), 'es' => $wrap('10 EUR inkl. MwSt. / 20 EUR inkl. MwSt. por noche')), texts(trip($rate, $everywhere(array('EUR' => 'EUR inkl. MwSt.')))));
+    $house = row($wrap(whole('Our house', 'Unser Haus', 'Casa') . ' Bar, Sauna, Pool'));
+    check("The same word added at two places, $label", array('de' => $wrap('Unser Haus Bar (kostenlos), Sauna (kostenlos), Pool'), 'en' => $wrap('Our house Bar (kostenlos), Sauna, Pool'), 'es' => $wrap('Casa Bar (kostenlos), Sauna, Pool')), texts(trip($house, $in('de', array('Sauna' => 'Sauna (kostenlos)'), $top(array('Bar' => 'Bar (kostenlos)'))))));
+    $double = row($wrap(whole('Double room for two', 'Zimmer für 2', 'Cuarto para 2') . ' 2 EUR'));
+    check("  and next to an own word, $label", $wrap('Zimmer für 2 (max) 2 (max) EUR'), texts(trip($double, $in('de', array('für 2 2 EUR' => 'für 2 (max) 2 (max) EUR'), $top(array('2 EUR' => '2 (max) EUR')))))['de']);
+    $costs = row($wrap('Costs ' . whole('ten', 'zehn', 'diez') . ' EUR in total.'));
+    foreach (array('Costs zwölf EUR in total.' => array('zehn' => 'zwölf'), 'Costs zehn Euro in total.' => array('EUR' => 'Euro'), 'Kostet zehn Euro.' => array('Costs zehn EUR in total.' => 'Kostet zehn Euro.')) as $kept => $pairs)
+        check("Another text for all, but not over the own edit, $label, $kept", array('de' => $wrap($kept), 'en' => $wrap('It is free!'), 'es' => $wrap('It is free!')), texts(trip($costs, $in('de', $pairs, $top(array('Costs ten EUR in total.' => 'It is free!'))), array('shared' => 'all'))));
+    foreach (array('5 EUR' => 'Our bar', 'Phone 555 1234' => 'Call us today', 'Closed on Monday' => 'Live music on Friday') as $from => $to) { $post = row($wrap($from) . "\n\n" . $wrap(whole('Bye', 'Tschau', 'Adiós'))); check("$from becomes $to, $label", true, $asks('shared', trip($post, $top(array($from => $to))), $post)); }
+    $room = row($wrap(whole('Room', 'Zimmer', 'Cuarto') . ' 10 EUR'));
+    check("Another currency everywhere and another price on top, $label", array('de' => $wrap('Zimmer 12 CHF'), 'en' => $wrap('Room 12 CHF'), 'es' => $wrap('Cuarto 12 CHF')), texts(trip($room, $everywhere(array('EUR' => 'CHF'), $top(array('10' => '12'))))));
+    $phone = row($wrap('Tel 20 ' . whole('rooms', 'Zimmer', 'cuartos')));
+    check("Added everywhere, and the word beside it changed on top, $label", array('de' => $wrap('ca. 20 Zimmer'), 'en' => $wrap('ca. 20 rooms'), 'es' => $wrap('ca. 20 cuartos')), texts(trip($phone, $everywhere(array('20' => 'ca. 20'), $top(array('Tel ca.' => 'ca.'))))));
+    $net = row($wrap('Netto Hotel 555, Calle Mar 7, Marbella, Costa Sol ' . whole('rooms', 'Zimmer', 'cuartos')));
+    check("Changed everywhere, and the word beside it on top, $label", array('de' => $wrap('Brutto Pension 555, Calle Mar 7, Marbella, Costa Sol Zimmer'), 'en' => $wrap('Brutto Pension 555, Calle Mar 7, Marbella, Costa Sol rooms'), 'es' => $wrap('Brutto Pension 555, Calle Mar 7, Marbella, Costa Sol cuartos')), texts(trip($net, $everywhere(array('Hotel' => 'Pension'), $top(array('Netto' => 'Brutto'))))));
+    $end = row($wrap(whole('Our hotel', 'Unser Hotel', 'Casa') . ' 20 EUR ' . whole('net', 'netto', 'neto')));
+    foreach (texts(trip($end, $top(array('20 EUR net' => '20 EUR')), array('shared' => 'all'))) as $lang => $text) check("The last words taken out for all, $label, $lang", 0, preg_match('~EUR\S*net|EUR n~', $text));
+    $image = row($wrap(whole('One', 'Eins', 'Uno')) . "\n\n" . $wrap('Hotline 555') . "\n\n" . $wrap(whole('Two', 'Zwei', 'Dos')));
+    $rows = array('post_content' => array('original' => '', 'written' => '', 'language' => 'en', 'map' => array('rebuild' => true))); $merged = qtrad_readable_merge($rows, array('post_content' => copies($image)['post_content']['written'], 'post_title' => 'T'));
+    check("Made from accordions with less than the main text: said so, $label", array('less', 'less'), array_column($merged['questions'], 'reason'));
+}
+$post = row(whole(p('One') . "\n\n" . p('Two'), $de, $es));
+$drag = function(&$now) { preg_match('~<!-- wp:details [^>]*lang-es"[^>]*-->.*?<!-- /wp:details -->~s', $now['post_content'], $match); $now['post_content'] = str_replace(array($match[0], p('Two')), array('', p('Two changed')), $now['post_content']); $now['post_content'] = str_replace(p('One'), p('One') . "\n\n" . $match[0], $now['post_content']); };
+check('An accordion in the middle of the text, and the text below it changed', true, $asks('loose', trip($post, $drag), $post));
+$lines = row('<p>' . whole('One', 'Eins', 'Uno') . "</p>\n<p>Hotline 555</p>\n<p>" . whole('Two', 'Zwei', 'Dos') . '</p>');
+check('Written anew on both sides of a shared paragraph', true, $asks('order', trip($lines, function(&$now) { $now['post_content'] = preg_replace('~<p>Eins</p>\s*<p>Zwei</p>~', "Eins\n\nZwei", $now['post_content']); }), $lines));
+$moved = array('original' => whole('http://old.test/a', 'http://old.test/b', 'c'), 'written' => 'http://old.test/a http://old.test/b', 'map' => array('home' => 'http://old.test', 'siteurl' => 'http://old.test')); $home = untrailingslashit(get_option('home'));
+check('One old address typed after a move', array(true, false), array(strpos(qtrad_readable_moved_site($moved, "$home/a http://old.test/x")['original'], "$home/b") !== false, strpos(qtrad_readable_moved_site($moved, 'http://old.test/a http://old.test/x')['original'], "$home/b")));
+
 // Random posts, random edits: no word is lost, none ends up in another language.
 function fuzz($seed) {
     mt_srand($seed);
@@ -551,7 +584,7 @@ $reset(); set($ids[0], array('post_content' => str_replace('Two', 'Second', get(
 $merged_text = str_replace('Two', 'Second', $three['post_content']);
 $question = qtrad_readable_questions($ids[0]);
 check('R9 what is certain is merged, the rest waits with its text', array(array($ids[0]), $merged_text, array(array('loose', p('Wohin')))), array($report['review'], get($ids[0]), array_map(function($q) { return array($q['reason'], $q['new']); }, $question)));
-check('R9 it waits through another run', array($merged_text, $question, array('next' => 0, 'written' => 0, 'review' => array(), 'skipped' => array())), (function() use ($back, $ids) { $report = $back(); return array(get($ids[0]), qtrad_readable_questions($ids[0]), $report); })());
+check('R9 it waits through another run', array($merged_text, $question, array('next' => 0, 'written' => 0, 'review' => array($ids[0]), 'skipped' => array())), (function() use ($back, $ids) { $report = $back(); return array(get($ids[0]), qtrad_readable_questions($ids[0]), $report); })());
 check('R9 and a conversion leaves the post alone', array(array(array($ids[0], '', 'pending')), $merged_text), (function() use ($first, $ids) { $report = qtrad_readable_save($first, 1); return array($report['skipped'], get($ids[0])); })());
 check('R9 only its answers count', array('invalid', 'invalid'), array(qtrad_readable_answer($ids[0], $question[0]['key'], 'fr'), qtrad_readable_answer($ids[0], 'x', 'de')));
 check('R9 answered', array('done', str_replace(p('Zwei'), p('Zwei') . "\n\n" . p('Wohin'), $merged_text), 0), array(qtrad_readable_answer($ids[0], $question[0]['key'], 'de'), get($ids[0]), count(array_filter(originals(), function($row) use ($ids) { return (int) $row['object_id'] === $ids[0]; }))));
@@ -623,7 +656,7 @@ for ($at = 1; $at < 50; $at++) {
         $reset(); $wpdb->query("DELETE FROM {$wpdb->prefix}qtrad_originals");
         $done = interrupt($at, $after, function() use ($ids) { qtrad_readable_rebuild_post($ids[0]); });
         $back(); qtrad_readable_rebuild_posts($ids[0] - 1);
-        if (get($ids[0]) !== $three['post_content'] || get($ids[0], 'post_title') !== $three['post_title'] || originals()) $bad[] = $at;
+        if (get($ids[0]) !== $three['post_content'] || get($ids[0], 'post_title') !== $three['post_title'] || in_array($ids[0], array_map('intval', array_column(originals(), 'object_id')), true)) $bad[] = $at;
     }
     if ($done) break;
 }
@@ -708,6 +741,64 @@ $reset(); qtrad_readable_undo_post($ids[0]); qtrad_readable_save($ids[0] - 1, 1)
 $other = function($query) use (&$other, $wpdb, $ids) { if (strpos($query, "UPDATE {$wpdb->posts} SET") === 0) { remove_filter('query', $other); qtrad_readable_undo_post($ids[0]); qtrad_readable_save($ids[0] - 1, 1); } return $query; };
 add_filter('query', $other); $report = qtrad_readable_write($ids[0] - 1, 1);
 check('  and saved again by it: the overtaken run writes nothing', array($three['post_content'], array('saved')), array(get($ids[0]), array_values(array_unique(array_column(qtrad_originals_rows('post', $ids[0]), 'state')))));
+// The second review of 25 December 2026.
+$states = function($id) { return array_values(array_unique(array_column(qtrad_originals_rows('post', $id), 'state'))); };
+$whole = function($id) use ($three) { return array(get($id, 'post_title'), get($id, 'post_excerpt'), get($id)) === array($three['post_title'], $three['post_excerpt'], $three['post_content']); };
+// The post is read from a server that is behind, or in an older transaction.
+$reset(); $qtrad_old = "{$wpdb->prefix}qtrad_behind"; $wpdb->query("DROP TABLE IF EXISTS $qtrad_old"); $wpdb->query("CREATE TABLE $qtrad_old LIKE {$wpdb->posts}"); $wpdb->insert($qtrad_old, $original[0]);
+$behind = function($query) use ($wpdb, $qtrad_old) { return strpos($query, 'SELECT ID, post_type, post_date') === 0 ? str_replace("FROM {$wpdb->posts} ", "FROM $qtrad_old ", $query) : $query; };
+add_filter('query', $behind); $report = array(qtrad_readable_undo($ids[0] - 1, 1)['skipped']); qtrad_originals_delete(); remove_filter('query', $behind); $wpdb->query("DROP TABLE $qtrad_old");
+check('Undone after an outdated read: the originals stay', array(array(array(array($ids[0], '', 'edited'))), array('written')), array($report, $states($ids[0])));
+$back(); check('  and come back', true, $whole($ids[0]));
+$reset(); $gone = $wpdb->get_row("SELECT * FROM {$wpdb->posts} WHERE ID = {$ids[0]}", ARRAY_A); $wpdb->delete($wpdb->posts, array('ID' => $ids[0]));
+$other = function($query) use (&$other, $wpdb, $gone) { if (strpos($query, "DELETE FROM {$wpdb->prefix}qtrad_originals") === 0) { remove_filter('query', $other); $wpdb->insert($wpdb->posts, $gone); } return $query; };
+add_filter('query', $other); qtrad_originals_delete(); $back(); check('Imported again while its originals are being deleted: they stay', true, $whole($ids[0]));
+// All fields or none.
+$reset(); qtrad_readable_undo_post($ids[0]); $inserts = 0; $count = function($query) use (&$inserts) { $inserts += strpos($query, 'INSERT IGNORE') === 0 ? 1 : 0; return $query; };
+add_filter('query', $count); qtrad_readable_save($ids[0] - 1, 1); remove_filter('query', $count);
+check('All originals of a post are saved in one statement', array(1, 3), array($inserts, count(qtrad_originals_rows('post', $ids[0]))));
+qtrad_originals_query("DELETE FROM {$wpdb->prefix}qtrad_originals WHERE field = 'post_excerpt' AND object_id = {$ids[0]}"); qtrad_readable_write($ids[0] - 1, 1);
+check('A field without its original: saved again, not written by halves', array(3, false, array('written')), array(count(qtrad_originals_rows('post', $ids[0])), qtrad_has_lang_tags(get($ids[0], 'post_excerpt')), $states($ids[0])));
+// The readable version comes back while a question is open.
+$open = function($bare) use ($reset, $ids, $back) { $reset(); $read = array(); foreach (array('post_title', 'post_excerpt', 'post_content') as $f) $read[$f] = get($ids[0], $f); $read['post_content'] .= "\n\n" . p('Wohin'); set($ids[0], $read); $back(); set($ids[0], $bare + $read); };
+$reasons = function() use ($ids) { return array_column(array_filter(qtrad_readable_questions($ids[0]), function($q) { return '' === $q['answer']; }), 'reason'); };
+$key = function($reason) use ($ids) { return array_column(qtrad_readable_questions($ids[0]), 'key', 'reason')[$reason]; };
+$open(array()); $report = $back(); check('Saved again by an old editor: the languages come back, the question stays', array(true, array('loose'), array($ids[0])), array($whole($ids[0]), $reasons(), $report['review']));
+$open(array()); $answer = qtrad_readable_answer($ids[0], $key('loose'), 'discard'); check('  discarded at once: the languages are there', array('done', true), array($answer, $whole($ids[0])));
+$open(array('post_title' => 'Another title')); $answer = qtrad_readable_answer($ids[0], $key('loose'), 'discard');
+check('Another text without languages: discarding a paragraph does not give the originals up', array('review', array('changed'), 'Another title', 3), array($answer, $reasons(), get($ids[0], 'post_title'), count(qtrad_originals_rows('post', $ids[0]))));
+check('  the languages can be brought back', array('done', true), array(qtrad_readable_answer($ids[0], $key('changed'), 'restored'), $whole($ids[0])));
+$open(array('post_title' => 'Another title')); qtrad_readable_answer($ids[0], $key('loose'), 'discard'); $answer = qtrad_readable_answer($ids[0], $key('changed'), 'discard');
+check('  or given up by choice', array('done', 'Another title', $three['post_content']), array($answer, get($ids[0], 'post_title'), get($ids[0])));
+$reset(); $read = array('post_title' => get($ids[0], 'post_title'), 'post_content' => get($ids[0]), 'post_excerpt' => get($ids[0], 'post_excerpt')); $did = false;
+$other = function($query) use (&$other, &$did, $ids, $read, $wpdb) { if ($did && strpos($query, 'SELECT ID, post_type') === 0) { remove_filter('query', $other); set($ids[0], $read); } $did = $did || strpos($query, "UPDATE {$wpdb->posts} SET") === 0; return $query; };
+add_filter('query', $other); $report = $back(); remove_filter('query', $other); check('Saved by an old editor right after it was restored', array(true, array()), array($whole($ids[0]), qtrad_originals_rows('post', $ids[0])));
+// Another post with the ID of a deleted one.
+$reset(); $wpdb->delete($wpdb->posts, array('ID' => $ids[0])); $wpdb->insert($wpdb->posts, array('ID' => $ids[0], 'post_type' => 'page', 'post_date' => '2026-12-01 10:00:00', 'post_title' => 'Impressum', 'post_content' => p('Versand'), 'post_excerpt' => '') + $original[0]);
+$report = $back(); check('Another post with the same ID: listed and left alone', array(array(array($ids[0], '', 'other')), 'Impressum', p('Versand'), 3), array($report['skipped'], get($ids[0], 'post_title'), get($ids[0]), count(qtrad_originals_rows('post', $ids[0]))));
+$reset(); set($ids[0], array('post_date' => '2026-12-01 10:00:00', 'post_type' => 'page')); $back(); check('The same post with another date and type is restored', true, $whole($ids[0]));
+// A damaged copy with a question.
+$reset(); set($ids[0], array('post_content' => get($ids[0]) . "\n\n" . p('Wohin'))); $back(); $wpdb->query("UPDATE {$wpdb->prefix}qtrad_originals SET questions = LEFT(questions, 20) WHERE object_id = {$ids[0]} AND field = 'post_content'"); $report = $back();
+check('Damaged while its question is open: listed, and can be given up', array(array(array($ids[0], 'post_content', 'damaged')), 'done', true, array()), array($report['skipped'], qtrad_readable_rebuild_post($ids[0], true), $whole($ids[0]), qtrad_originals_rows('post', $ids[0])));
+// The second answer is stopped, and cannot be written any more.
+$reset(); $det = strpos(get($ids[0]), '<!-- wp:details {"className":"qtrad-translation qtrad-lang-es"'); set($ids[0], array('post_content' => substr_replace(get($ids[0]), p('Erster') . "\n\n", $det, 0) . "\n\n" . p('Zweiter'))); $back();
+$loose = array_column(qtrad_readable_questions($ids[0]), 'key', 'new'); $loose = array($loose[p('Erster')], $loose[p('Zweiter')]); $one = qtrad_readable_answer($ids[0], $loose[0], 'de');
+$stop = function($query) use ($wpdb) { if (strpos($query, "UPDATE {$wpdb->posts} SET") === 0) throw new Interrupted(); return $query; };
+add_filter('query', $stop); try { qtrad_readable_answer($ids[0], $loose[1], 'es'); } catch (Interrupted $e) {} remove_filter('query', $stop);
+set($ids[0], array('post_content' => str_replace('Uno', 'Primero', get($ids[0])))); $report = $back();
+check('The second answer cannot be written: the first one stays', array('review', array(array($ids[0], '', 'edited')), true, false, array(p('Erster') => 'de', p('Zweiter') => '')), array($one, $report['skipped'], strpos(get($ids[0]), 'Erster') !== false, strpos(get($ids[0]), 'Zweiter'), array_intersect_key(array_column(qtrad_readable_questions($ids[0]), 'answer', 'new'), array(p('Erster') => 1, p('Zweiter') => 1))));
+// The connection has a smaller character set than the table.
+$reset(); qtrad_readable_undo_post($ids[0]); set($ids[0], array('post_title' => '[:en]Title 😀[:de]Titel 😀[:]')); $charset = $wpdb->charset; $wpdb->set_charset($wpdb->dbh, 'utf8'); $wpdb->charset = 'utf8'; $report = qtrad_readable_save($ids[0] - 1, 1); $wpdb->charset = $charset; $wpdb->set_charset($wpdb->dbh, $charset);
+check('Characters that do not get through the connection: not converted', array(array(array($ids[0], '', 'charset')), '[:en]Title 😀[:de]Titel 😀[:]'), array($report['skipped'], get($ids[0], 'post_title')));
+// Percent signs count as one byte, a limit can be a text.
+$reset(); qtrad_readable_undo_post($ids[0]); $links = str_repeat('%C3%A4', 60000); set($ids[0], array('post_content' => str_replace('Zwei', $links, $three['post_content']))); $report = array(qtrad_readable_save($ids[0] - 1, 1)['saved'], qtrad_readable_write($ids[0] - 1, 1)['written']); $back();
+check('A text with very many percent signs', array(array(1, 1), str_replace('Zwei', $links, $three['post_content'])), array($report, get($ids[0])));
+$reset(); $report = qtrad_readable_restore(0, '2'); check('A limit given as text', $ids[1], $report['next']); $back();
+// Preview and save look at the size first.
+$reset(); qtrad_readable_undo_post($ids[0]); $memory = ini_get('memory_limit'); add_filter('admin_memory_limit', $small = function() { return '1M'; }); set($ids[0], array('post_content' => '[:en]One[:de]' . str_repeat('<b>x</b>', 250000) . '[:]')); ini_set('memory_limit', '256M');
+$report = array(qtrad_readable_preview($ids[0] - 1, 1)['skipped'], qtrad_readable_save($ids[0] - 1, 1)['skipped']); remove_filter('admin_memory_limit', $small); ini_set('memory_limit', $memory);
+check('Too many tags for the memory: listed before it is parsed', array_fill(0, 2, array(array($ids[0], '', 'large'))), $report);
+
 // An old posts table that is not in UTF-8.
 $table = $wpdb->posts; $latin = $wpdb->prefix . 'latin_posts'; $wpdb->query("DROP TABLE IF EXISTS $latin"); $wpdb->query("CREATE TABLE $latin LIKE $table"); $wpdb->query("ALTER TABLE $latin CONVERT TO CHARACTER SET latin1"); $wpdb->query("DELETE FROM {$wpdb->prefix}qtrad_originals");
 $wpdb->posts = $latin; $umlauts = str_replace('Zwei', 'Größe', $three['post_content']); $greek = '[:en]One[:de]Eins[:]';
@@ -761,7 +852,13 @@ if (getenv('QTRAD_EVERY')) fwrite(STDERR, "$met combinations, " . count($lost) .
 // I2, I3, I5.
 $reset(); $fail = function($query) use ($wpdb) { return strpos($query, "UPDATE {$wpdb->posts} SET") === 0 ? 'UPDATE no_such_table SET a = 1' : $query; };
 add_filter('query', $fail); $wpdb->suppress_errors(true); $report = $back(); remove_filter('query', $fail); $wpdb->suppress_errors(false); $stopped = dump(); $back();
-check('I3 a database error stops the run, which can go on later', array(false, $converted, $original, array()), array($report, $stopped, dump(), originals()));
+check('I3 a database error: every post is listed and stays, a later run brings them back', array(array_fill(0, count($ids), 'database'), 0, $converted, $original, array()), array(array_column($report['skipped'], 2), $report['written'], $stopped, dump(), originals()));
+$reset(); $fail = function($query) use ($wpdb, $ids) { return strpos($query, "UPDATE {$wpdb->posts} SET") === 0 && strpos($query, "WHERE ID = {$ids[0]} ") ? 'UPDATE no_such_table SET a = 1' : $query; };
+add_filter('query', $fail); $wpdb->suppress_errors(true); $report = $back(); remove_filter('query', $fail); $wpdb->suppress_errors(false);
+check('I3 one post always fails: the ones after it are restored', array(array(array($ids[0], '', 'database')), array_slice($original, 1)), array($report['skipped'], array_slice(dump(), 1))); $back();
+$reset(); $fail = function($query) use ($wpdb) { return strpos($query, "UPDATE {$wpdb->posts} SET") === 0 || $query === 'SELECT 1' ? 'SELECT 1 FROM no_such_table' : $query; };
+add_filter('query', $fail); $wpdb->suppress_errors(true); $report = $back(); remove_filter('query', $fail); $wpdb->suppress_errors(false);
+check('I3 the database is gone: the run stops', array(false, $converted), array($report, dump())); $back();
 $wpdb->query("DELETE FROM {$wpdb->prefix}qtrad_originals"); qtrad_readable_save($first, 50); $back();
 check('I5 only saved, never written: the copies go, the posts stay', array($original, array()), array(dump(), originals()));
 

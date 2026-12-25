@@ -327,7 +327,7 @@ $report = qtrad_readable_write(0, 50);
 remove_filter('query', $fail); $wpdb->suppress_errors(false);
 $stopped = dump();
 $run();
-check('A database error stops the run, which can go on later', array(false, $original, $converted), array($report, $stopped, dump()));
+check('A database error: every post is listed and stays, a later run goes on', array(array('database'), $original, $converted), array(array_values(array_unique(array_column($report['skipped'], 2))), $stopped, dump()));
 
 $wpdb->query("DROP TABLE {$wpdb->prefix}qtrad_originals");
 $wpdb->query("DELETE FROM {$wpdb->posts} WHERE ID IN (" . implode(',', $ids) . ')');

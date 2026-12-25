@@ -235,14 +235,34 @@ function qtrad_readable_is_bare( $row, $text ) {
 	return qtrad_has_lang_tags( $row['restored'] ) && ! qtrad_has_lang_tags( $text ) && ! qtrad_readable_is_kept( $row );
 }
 
-/** How often a text has each of its words and addresses. */
-function qtrad_readable_word_counts( $text ) {
+/**
+ * How often a text has each of its words.
+ *
+ * @param int $kind 0: words and addresses, 1: tags and block settings, 2: words with the one before, which tells their order.
+ */
+function qtrad_readable_word_counts( $text, $kind = 0 ) {
 	$counts = array();
+	$last   = '';
+	$add    = function ( $word ) use ( &$counts ) {
+		// Long ones as hashes, so that the questions stay small.
+		$word            = strlen( $word ) > 32 ? md5( $word ) : $word;
+		$counts[ $word ] = ( isset( $counts[ $word ] ) ? $counts[ $word ] : 0 ) + 1;
+	};
 	// One after the other, as in qtrad_readable_words().
 	preg_replace_callback(
-		'~\b(?:src|href)\s*=\s*(?:"[^"]+"|\'[^\']+\')|<[^<>]*>|[\p{L}\p{M}\p{N}_]+~ui',
-		function ( $match ) use ( &$counts ) {
-			$counts[ $match[0] ] = ( isset( $counts[ $match[0] ] ) ? $counts[ $match[0] ] : 0 ) + 1;
+		'~<!--.*?-->|<[^<>]*>|[\p{L}\p{M}\p{N}_]+~us',
+		function ( $match ) use ( $kind, $add, &$last ) {
+			$word = $match[0];
+			if ( '<' !== $word[0] ) {
+				if ( 1 !== $kind ) {
+					$add( $kind ? $last . ' ' . $word : $word );
+				}
+				$last = $word;
+			} elseif ( 1 === $kind ) {
+				$add( $word );
+			} elseif ( ! $kind && preg_match_all( '~\b(?:src|href)\s*=\s*(?:"[^"]+"|\'[^\']+\')~i', $word, $found ) ) {
+				array_map( $add, $found[0] );
+			}
 			return '';
 		},
 		$text
@@ -254,6 +274,7 @@ function qtrad_readable_word_counts( $text ) {
  * What an answer has changed in each language: to see when somebody puts a text from before back.
  *
  * @return array[] By language: hash of the text before, and words with how often they were there before and after.
+ *                 Tags only if no word is different: a paragraph more somewhere else has the same ones.
  */
 function qtrad_readable_was( $before, $after ) {
 	$was = array();
@@ -265,16 +286,18 @@ function qtrad_readable_was( $before, $after ) {
 		if ( qtrad_readable_text_hash( $one ) === qtrad_readable_text_hash( $two ) ) {
 			continue;
 		}
-		$one_counts = qtrad_readable_word_counts( $one );
-		$two_counts = qtrad_readable_word_counts( $two );
-		$words      = array();
-		foreach ( $one_counts + $two_counts as $word => $count ) {
-			$pair = array( isset( $one_counts[ $word ] ) ? $one_counts[ $word ] : 0, isset( $two_counts[ $word ] ) ? $two_counts[ $word ] : 0 );
-			if ( $pair[0] !== $pair[1] && count( $words ) < 60 && strlen( $word ) < 300 ) {
-				$words[] = array( (string) $word, $pair[0], $pair[1] );
+		$words = array();
+		for ( $kind = 0; $kind < 3 && ! $words; $kind++ ) {
+			$one_counts = qtrad_readable_word_counts( $one, $kind );
+			$two_counts = qtrad_readable_word_counts( $two, $kind );
+			foreach ( $one_counts + $two_counts as $word => $count ) {
+				$pair = array( isset( $one_counts[ $word ] ) ? $one_counts[ $word ] : 0, isset( $two_counts[ $word ] ) ? $two_counts[ $word ] : 0 );
+				if ( $pair[0] !== $pair[1] && count( $words ) < 60 ) {
+					$words[] = array( (string) $word, $pair[0], $pair[1] );
+				}
 			}
 		}
-		$was[ $lang ] = array( 'hash' => qtrad_readable_text_hash( $one ), 'words' => $words );
+		$was[ $lang ] = array( 'hash' => qtrad_readable_text_hash( $one ), 'kind' => $kind - 1, 'words' => $words );
 	}
 	return $was;
 }
@@ -284,34 +307,42 @@ function qtrad_readable_text_hash( $text ) {
 	return md5( rtrim( str_replace( "\r\n", "\n", $text ) ) );
 }
 
-/** Whether a text is more like it was before an answer than after it. */
+/** Whether a text is at least as much like it was before an answer as after it. */
 function qtrad_readable_is_before( $was, $text ) {
 	if ( ! $was['words'] ) {
 		return qtrad_readable_text_hash( $text ) === $was['hash'];
 	}
-	$counts = qtrad_readable_word_counts( $text );
+	$counts = qtrad_readable_word_counts( $text, $was['kind'] );
 	$back   = 0;
 	foreach ( $was['words'] as $word ) {
 		$count = isset( $counts[ $word[0] ] ) ? $counts[ $word[0] ] : 0;
 		$back += $word[2] > $word[1] ? $count <= $word[1] : $count >= $word[1];
 	}
-	return 2 * $back > count( $was['words'] );
+	return 2 * $back >= count( $was['words'] );
 }
 
-/** @return string[] The languages of a text that do not have a written answer any more, by key of the question and language. */
-function qtrad_readable_lost_languages( $row, $text ) {
-	$lost      = array();
-	$questions = json_decode( $row['questions'], true );
-	if ( $text === $row['restored'] || ! qtrad_has_lang_tags( $text ) ) {
+/**
+ * The languages of a field that do not have a written answer any more.
+ *
+ * @param array[] $rows All fields: an answer about the content can have changed the title or the excerpt too.
+ * @return string[] By key of the question and language.
+ */
+function qtrad_readable_lost_languages( $rows, $field, $text ) {
+	$lost     = array();
+	$restored = $rows[ $field ]['restored'];
+	if ( $text === $restored || ! qtrad_has_lang_tags( $text ) ) {
 		return $lost;
 	}
 	$now    = qtrad_language_blocks( $text );
-	$should = qtrad_language_blocks( $row['restored'] );
-	foreach ( is_array( $questions ) ? $questions : array() as $question ) {
-		foreach ( empty( $question['written'] ) || empty( $question['was'][ $row['field'] ] ) ? array() : $question['was'][ $row['field'] ] as $lang => $was ) {
-			// Not when a later answer has taken it away.
-			if ( qtrad_readable_is_before( $was, qtrad_readable_text( $now, $lang )['text'] ) && ! qtrad_readable_is_before( $was, qtrad_readable_text( $should, $lang )['text'] ) ) {
-				$lost[ $question['key'] . ' ' . $lang ] = (string) $lang;
+	$should = qtrad_language_blocks( $restored );
+	foreach ( $rows as $row ) {
+		$questions = json_decode( $row['questions'], true );
+		foreach ( is_array( $questions ) ? $questions : array() as $question ) {
+			foreach ( empty( $question['written'] ) || empty( $question['was'][ $field ] ) ? array() : $question['was'][ $field ] as $lang => $was ) {
+				// Not when a later answer has taken it away.
+				if ( qtrad_readable_is_before( $was, qtrad_readable_text( $now, $lang )['text'] ) && ! qtrad_readable_is_before( $was, qtrad_readable_text( $should, $lang )['text'] ) ) {
+					$lost[ $question['key'] . ' ' . $lang ] = (string) $lang;
+				}
 			}
 		}
 	}
@@ -368,7 +399,7 @@ function qtrad_readable_restored( $id, $rows, $damaged, $other = null, $new = tr
 		$questions = json_decode( $row['questions'], true );
 		$questions = is_array( $questions ) ? $questions : array();
 		$bare      = qtrad_readable_is_bare( $row, $other[ $field ] );
-		$lost      = qtrad_readable_lost_languages( $row, $other[ $field ] );
+		$lost      = qtrad_readable_lost_languages( $rows, $field, $other[ $field ] );
 		$asked     = array_filter( $questions, function ( $question ) use ( $other, $field, $lost ) { return 'changed' === $question['reason'] && ( '' === $question['answer'] || ( ! $lost && 'discard' === $question['answer'] && $question['new'] === $other[ $field ] ) ); } );
 		$kept      = ! $bare && qtrad_has_lang_tags( $row['restored'] ) && ! qtrad_has_lang_tags( $other[ $field ] );
 		if ( $other[ $field ] !== ( isset( $back[ $field ] ) ? $back[ $field ] : $row['restored'] ) && ( $new || $bare || $lost ) && ! $kept && ! $asked ) {
@@ -571,7 +602,7 @@ function qtrad_readable_try_answer( $id, $key, $answer ) {
 	}
 	foreach ( $post ? $rows : array() as $field => $row ) {
 		$asked = array_filter( (array) json_decode( $row['questions'], true ), function ( $question ) { return 'changed' === $question['reason'] && '' === $question['answer']; } );
-		if ( 'review' === $row['state'] && ! $asked && ( qtrad_readable_is_bare( $row, $post[ $field ] ) || qtrad_readable_lost_languages( $row, $post[ $field ] ) ) ) {
+		if ( 'review' === $row['state'] && ! $asked && ( qtrad_readable_is_bare( $row, $post[ $field ] ) || qtrad_readable_lost_languages( $rows, $field, $post[ $field ] ) ) ) {
 			// Somebody has saved the post without its languages, or as it was before an answer. That comes first.
 			qtrad_readable_try_restore( $id );
 			$all  = qtrad_originals_claim( 'post', $id );
@@ -590,6 +621,11 @@ function qtrad_readable_try_answer( $id, $key, $answer ) {
 			}
 			$questions[ $i ]['answer'] = $answer;
 			$rows[ $field ]            = array( 'questions' => qtrad_readable_json( $questions ), 'state' => 'answering' ) + $row;
+			// All in hexadecimal, and with what the answer changes: 60 words for each language and field.
+			$langs = count( array_filter( qtrad_readable_languages( $row['original'] ) ) + array_filter( qtrad_readable_languages( $row['restored'] ) ) ) + 1;
+			if ( 2 * ( strlen( $row['edited'] ) + strlen( $row['restored'] ) + strlen( $rows[ $field ]['questions'] ) + ( strlen( $question['new'] ) + 9000 ) * $langs ) + 65536 > qtrad_originals_packet() ) {
+				return 'large';
+			}
 			return qtrad_readable_write_answers( $id, $rows );
 		}
 	}
@@ -706,7 +742,7 @@ function qtrad_readable_write_answers( $id, $rows, $again = false ) {
 			foreach ( $open as $question ) {
 				if ( $question['field'] === $field && 'changed' === $question['reason'] && 'restored' === $question['answer'] && $current[ $field ] !== $target ) {
 					if ( $question['new'] === $current[ $field ] ) {
-						$new[ $field ] = qtrad_readable_answers_back( $current[ $field ], $target, qtrad_readable_lost_languages( $rows[ $field ], $current[ $field ] ) );
+						$new[ $field ] = qtrad_readable_answers_back( $current[ $field ], $target, qtrad_readable_lost_languages( $rows, $field, $current[ $field ] ) );
 					} else {
 						// Not the text any more that the question was about.
 						$other[ $question['key'] ] = $current[ $field ];
@@ -746,9 +782,9 @@ function qtrad_readable_write_answers( $id, $rows, $again = false ) {
 	foreach ( $open as $question ) {
 		if ( 'changed' === $question['reason'] && 'discard' === $question['answer'] ) {
 			// Decided for the answers that are missing now, not for later ones.
-			$row = $rows[ $question['field'] ];
-			foreach ( array_intersect_key( qtrad_readable_lost_languages( $row, $question['new'] ), qtrad_readable_lost_languages( $row, $new[ $question['field'] ] ) ) as $name => $lang ) {
-				unset( $kept[ substr( $name, 0, strrpos( $name, ' ' ) ) ][ $question['field'] ][ $lang ] );
+			$field = $question['field'];
+			foreach ( array_intersect_key( qtrad_readable_lost_languages( $rows, $field, $question['new'] ), qtrad_readable_lost_languages( $rows, $field, $new[ $field ] ) ) as $name => $lang ) {
+				unset( $kept[ substr( $name, 0, strrpos( $name, ' ' ) ) ][ $field ][ $lang ] );
 			}
 		}
 	}
@@ -768,7 +804,7 @@ function qtrad_readable_write_answers( $id, $rows, $again = false ) {
 		$rows[ $field ] = array( 'restored' => $goal[ $field ], 'questions' => qtrad_originals_questions( $questions, $field, $rows ), 'state' => 'review' ) + $row;
 	}
 	foreach ( $rows as $field => $row ) {
-		if ( qtrad_readable_is_bare( $row, $new[ $field ] ) || qtrad_readable_lost_languages( $row, $new[ $field ] ) ) {
+		if ( qtrad_readable_is_bare( $row, $new[ $field ] ) || qtrad_readable_lost_languages( $rows, $field, $new[ $field ] ) ) {
 			// The copies must not go while the post is without its languages, or without an answer that was written.
 			return qtrad_readable_restored( $id, $rows, array(), $new )['state'];
 		}
@@ -917,8 +953,13 @@ function qtrad_readable_edits_apart( $old, $one, $two ) {
 		$gaps[] = array( $start, strlen( $old ) - $end, substr( $text, $start, strlen( $text ) - $end - $start ) );
 	}
 	usort( $gaps, function ( $a, $b ) { return $a[0] === $b[0] ? $a[1] - $b[1] : $a[0] - $b[0]; } );
+	$from = $gaps[0][1];
+	$to   = $gaps[1][0];
+	// A space beside something added between two words is still there.
+	$from -= $gaps[0][0] === $from && preg_match( '~[\s>]$~', substr( $old, 0, $from ) ) && preg_match( '~[\s>]$~', $gaps[0][2] ) ? 1 : 0;
+	$to   += $gaps[1][1] === $to && preg_match( '~^[\s<]~', substr( $old, $to, 1 ) ) && preg_match( '~^[\s<]~', $gaps[1][2] ) ? 1 : 0;
 	// At least a word between them that both have left alone.
-	if ( $gaps[1][0] < $gaps[0][1] || ! preg_match( '~[\s>][^\s<>]+[\s<]~', preg_replace( '~<!--.*?-->|<[^<>]*>~s', '<>', substr( $old, $gaps[0][1], $gaps[1][0] - $gaps[0][1] ) ) ) ) {
+	if ( $gaps[1][0] < $gaps[0][1] || ! preg_match( '~[\s>][^\s<>]+[\s<]~', preg_replace( '~<!--.*?-->|<[^<>]*>~s', '<>', substr( $old, $from, max( 0, $to - $from ) ) ) ) ) {
 		return null;
 	}
 	return substr_replace( substr_replace( $old, $gaps[1][2], $gaps[1][0], $gaps[1][1] - $gaps[1][0] ), $gaps[0][2], $gaps[0][0], $gaps[0][1] - $gaps[0][0] );

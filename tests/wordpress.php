@@ -660,7 +660,7 @@ for ($run = 0; $run < 50 && !qtrad_language_index_build(20); $run++);
 check_case('the new set gets its own index', true, qtrad_language_index_ready());
 check_case('the new language finds the same posts', $es, index_visible(array_diff($indexed, array($indexed['both'])),'es'));
 $network_tables = qtrad_language_index_drop_tables(array(), get_current_blog_id());
-check_case('a deleted network site drops its index', array($index_table, $wpdb->prefix.'qtrad_slugs'), $network_tables);
+check_case('a deleted network site drops its index', array($index_table, $wpdb->prefix.'qtrad_slugs', $wpdb->prefix.'qtrad_originals'), $network_tables);
 qtrad_language_index_reset(false);
 check_case('activation starts a new index', false, get_option('qtrad_language_index'));
 $wpdb->query("DROP TABLE IF EXISTS {$index_table}");

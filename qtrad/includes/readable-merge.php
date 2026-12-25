@@ -137,13 +137,16 @@ function qtrad_readable_change( $lang, $from, $to, $text, $more = array() ) {
 /** Old addresses of the site and the new ones, if it has moved since the text was saved. */
 function qtrad_readable_new_address( $row ) {
 	$pairs = array();
+	$done  = array();
 	foreach ( array( 'home', 'siteurl' ) as $option ) {
 		$old = isset( $row['map'][ $option ] ) ? untrailingslashit( $row['map'][ $option ] ) : '';
 		$new = untrailingslashit( (string) get_option( $option ) );
-		if ( '' !== $old && $old !== $new ) {
+		// If both were the same, links are to the site and not to WordPress's own address.
+		if ( '' !== $old && ! isset( $done[ $old ] ) && $old !== $new ) {
 			$pairs[ $old ] = $new;
 			$pairs[ str_replace( '/', '\/', $old ) ] = str_replace( '/', '\/', $new );
 		}
+		$done[ $old ] = true;
 	}
 	return $pairs;
 }

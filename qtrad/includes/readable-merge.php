@@ -493,7 +493,7 @@ function qtrad_readable_same_figures( $old, $new, $gaps ) {
  */
 function qtrad_readable_word_changes( $old, $new ) {
 	$cut = function ( $text ) {
-		return preg_match_all( '~<!--.*?-->|</?[a-z][^<>]*>|\s+|[\p{L}\p{M}\p{N}_]+|.~sui', $text, $match ) ? $match[0] : array( $text );
+		return preg_match_all( '~<!--.*?-->|</?[a-z][^<>]*>|\s+|\p{N}+(?:[.,:]\p{N}+)+(?![\p{L}\p{M}\p{N}_])|[\p{L}\p{M}\p{N}_]+|.~sui', $text, $match ) ? $match[0] : array( $text );
 	};
 	$old_words = $cut( $old );
 	$new_words = $cut( $new );
@@ -529,6 +529,16 @@ function qtrad_readable_word_changes( $old, $new ) {
 		$text = substr( $new, $new_at[ $gap[2] ], $new_at[ $gap[3] ] - $new_at[ $gap[2] ] );
 		$was  = substr( $old, $from, $to - $from );
 		$both = array( $was, $text );
+		$list = min( $gap[1] - $gap[0], $gap[3] - $gap[2] ) > 0 && max( $gap[1] - $gap[0], $gap[3] - $gap[2] ) > 1 ? qtrad_readable_by_elements( $was, $text ) : array();
+		foreach ( $list as $change ) {
+			foreach ( array( 0, 1, 5, 6 ) as $k ) {
+				$change[ $k ] += $from;
+			}
+			$changes[] = $change;
+		}
+		if ( $list ) {
+			continue;
+		}
 		// Without the characters that are the same at both ends, but never in the middle of one.
 		$max  = min( strlen( $was ), strlen( $text ) );
 		$head = strspn( substr( $was, 0, $max ) ^ substr( $text, 0, $max ), "\0" );
@@ -546,6 +556,62 @@ function qtrad_readable_word_changes( $old, $new ) {
 			--$tail;
 		}
 		$changes[] = array( $from + $head, $to - $tail, substr( $text, 0, strlen( $text ) - $tail ), $both[0], $both[1], $from, $to );
+	}
+	return $changes;
+}
+
+/**
+ * Changes of a text with elements: those of each element, and of each text between them.
+ *
+ * @return array[] As qtrad_readable_word_changes(), none if there are no elements or not the same ones.
+ */
+function qtrad_readable_by_elements( $old, $new ) {
+	$cut   = function ( $text ) { return preg_split( '~(<!--.*?-->|</?[a-z][^<>]*>)~si', $text, -1, PREG_SPLIT_DELIM_CAPTURE ); };
+	$name  = function ( $tag ) { return preg_match( '~^<(?:!--\s+)?/?[a-z][a-z0-9:/-]*~i', $tag, $match ) ? strtolower( $match[0] ) : $tag; };
+	$old   = $cut( $old );
+	$new   = $cut( $new );
+	$names = function ( $parts ) use ( $name ) {
+		$list = array();
+		for ( $i = 1; $i < count( $parts ); $i += 2 ) {
+			$list[] = $name( $parts[ $i ] );
+		}
+		return $list;
+	};
+	if ( $names( $old ) !== $names( $new ) ) {
+		// One was added or removed: a picture or link is the same one only with the same address.
+		$name = function ( $tag ) use ( $name ) { return $name( $tag ) . ( preg_match( '~\s(?:src|href)\s*=\s*("[^"]*"|\'[^\']*\')~i', $tag, $match ) ? $match[1] : '' ); };
+	}
+	$start = 1;
+	$least = min( count( $old ), count( $new ) );
+	while ( $start < $least && $name( $old[ $start ] ) === $name( $new[ $start ] ) ) {
+		$start += 2;
+	}
+	$end = 1;
+	while ( $end < $least - $start && $name( $old[ count( $old ) - 1 - $end ] ) === $name( $new[ count( $new ) - 1 - $end ] ) ) {
+		$end += 2;
+	}
+	if ( 1 === $start && 1 === $end ) {
+		return array();
+	}
+	$pairs = array();
+	for ( $i = 0; $i < $start - 1; $i++ ) {
+		$pairs[] = array( $old[ $i ], $new[ $i ] );
+	}
+	// What is not the same in between is one change.
+	$pairs[] = array( implode( '', array_slice( $old, $start - 1, count( $old ) - $start + 2 - $end ) ), implode( '', array_slice( $new, $start - 1, count( $new ) - $start + 2 - $end ) ) );
+	for ( $i = $end - 2; $i >= 0; $i-- ) {
+		$pairs[] = array( $old[ count( $old ) - 1 - $i ], $new[ count( $new ) - 1 - $i ] );
+	}
+	$changes = array();
+	$at      = 0;
+	foreach ( $pairs as $pair ) {
+		foreach ( $pair[0] === $pair[1] ? array() : qtrad_readable_word_changes( $pair[0], $pair[1] ) as $change ) {
+			foreach ( array( 0, 1, 5, 6 ) as $k ) {
+				$change[ $k ] += $at;
+			}
+			$changes[] = $change;
+		}
+		$at += strlen( $pair[0] );
 	}
 	return $changes;
 }
@@ -1703,7 +1769,9 @@ function qtrad_readable_merge_section( &$merge, $row, $lang, $old, $new ) {
 				}
 			} else {
 				$to     = min( $to, $intro );
-				$put    = $gap[0] === $gap[1] ? trim( $put ) : rtrim( $put );
+				// The blank line below stays as it was.
+				$was    = substr( $old['body'], $gap[0], $to - $gap[0] );
+				$put    = $gap[0] === $gap[1] ? trim( $put ) : ( '' === trim( $put ) ? '' : rtrim( $put ) . substr( $was, strlen( rtrim( $was ) ) ) );
 				$behind = $gap[0] > 0 && ! ctype_space( $old['body'][ $gap[0] - 1 ] );
 				$put    = $gap[0] === $gap[1] ? ( $behind ? "\n\n" . $put : $put . "\n\n" ) : $put;
 				$edits[] = array( $with[ $i ], $gap[0], $to, $put );
@@ -1759,17 +1827,32 @@ function qtrad_readable_split_intro( $gaps, $old, $new, $intro ) {
 		$is    = array_values( array_filter( $gap[5], $real ) );
 		$mine  = count( array_filter( $was, function ( $unit ) use ( $intro ) { return $unit[0] < $intro; } ) );
 		$rest  = array_slice( $was, $mine );
-		$known = ! array_filter( $rest, function ( $unit ) use ( $old, $all ) { return ! in_array( trim( substr( $old, $unit[0], $unit[1] - $unit[0] ) ), $all, true ); } );
-		if ( ! $mine || count( $is ) < $mine || ( count( $is ) === $mine && ! $rest ) || ! $known || '' !== trim( substr( $old, $gap[1], max( 0, $intro - $gap[1] ) ) ) ) {
+		$said  = function ( $body, $unit ) { return trim( substr( $body, $unit[0], $unit[1] - $unit[0] ) ); };
+		// Paragraphs that are still like one of the short description, or one of the text, show where the border is.
+		$low   = 0;
+		$high  = count( $is );
+		$known = true;
+		foreach ( $was as $n => $unit ) {
+			$there = $n >= $mine && in_array( $said( $old, $unit ), $all, true );
+			foreach ( $is as $m => $one ) {
+				if ( $said( $old, $unit ) === $said( $new, $one ) || qtrad_readable_alike( $said( $old, $unit ), $said( $new, $one ) ) ) {
+					$there = true;
+					$low   = $n < $mine ? max( $low, $m + 1 ) : $low;
+					$high  = $n < $mine ? $high : min( $high, $m );
+				}
+			}
+			$known = $known && ( $there || $n < $mine );
+		}
+		$border = max( $low, min( $high, $mine ) );
+		if ( ! $mine || ! $is || ! $known || $low > $high || ( count( $is ) < $mine && count( $is ) === $high ) || ( count( $is ) === $border && ! $rest ) || '' !== trim( substr( $old, $gap[1], max( 0, $intro - $gap[1] ) ) ) ) {
 			$list[] = $gap;
 			continue;
 		}
-		// As many paragraphs as before are the short description.
 		$end    = $was[ $mine - 1 ][1];
-		$to     = $is[ $mine - 1 ][1];
+		$to     = $border ? $is[ $border - 1 ][1] : $gap[2];
 		$begin  = $rest ? $rest[0][0] : max( $gap[1], $intro + strspn( $old, " \t\r\n", $intro ) );
-		$list[] = array( $gap[0], $end, $gap[2], $to, array_slice( $was, 0, $mine ), array_slice( $is, 0, $mine ) );
-		$list[] = array( $begin, max( $begin, $gap[1] ), isset( $is[ $mine ] ) ? $is[ $mine ][0] : $gap[3], $gap[3], $rest, array_slice( $is, $mine ) );
+		$list[] = array( $gap[0], $end, $gap[2], $to, array_slice( $was, 0, $mine ), array_slice( $is, 0, $border ) );
+		$list[] = array( $begin, max( $begin, $gap[1] ), isset( $is[ $border ] ) ? $is[ $border ][0] : $gap[3], $gap[3], $rest, array_slice( $is, $border ) );
 	}
 	return $list;
 }

@@ -363,7 +363,8 @@ function qtrad_readable_body( $chunks, $block_mode ) {
 }
 
 function qtrad_readable_html( $html, $block_mode ) {
-	return $block_mode ? "<!-- wp:html -->\n" . trim( shortcode_unautop( wpautop( trim( $html ) ) ) ) . "\n<!-- /wp:html -->" : trim( $html );
+	// A short description can have blocks of its own.
+	return $block_mode && ! has_blocks( $html ) ? "<!-- wp:html -->\n" . trim( shortcode_unautop( wpautop( trim( $html ) ) ) ) . "\n<!-- /wp:html -->" : trim( $html );
 }
 
 /** "Read more" and page breaks, which would cut the post inside an accordion. */

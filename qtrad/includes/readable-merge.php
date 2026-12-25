@@ -1894,21 +1894,34 @@ function qtrad_readable_split_intro( $gaps, $old, $new, $intro ) {
 		$low   = 0;
 		$high  = count( $is );
 		$known = true;
-		$like  = function ( $one, $two ) {
-			$one = qtrad_readable_words( qtrad_readable_plain( $one ) );
-			$two = qtrad_readable_words( qtrad_readable_plain( $two ) );
+		$like  = function ( $one, $two, $share ) {
+			$one = qtrad_readable_words( strtolower( qtrad_readable_plain( $one ) ) );
+			$two = qtrad_readable_words( strtolower( qtrad_readable_plain( $two ) ) );
 			// Bold now, or one half of it.
-			return $one && $two && 2 * count( array_intersect_key( $one, $two ) ) >= count( $two );
+			return $one && $two && count( array_intersect_key( $one, $two ) ) >= $share * count( $two );
 		};
 		$seen  = 0;
+		$pairs = array();
+		foreach ( array( true, false ) as $sure ) {
+			// Bold paragraphs only among those that no other one is like, and halves with all of their words.
+			$left = array( array_column( $pairs, 0 ), array_column( $pairs, 1 ) );
+			foreach ( $was as $n => $unit ) {
+				foreach ( $is as $m => $one ) {
+					$texts = array( $said( $old, $unit ), $said( $new, $one ) );
+					if ( $sure ? $texts[0] === $texts[1] || qtrad_readable_alike( $texts[0], $texts[1] ) : ! in_array( $m, $left[1], true ) && $like( $texts[0], $texts[1], in_array( $n, $left[0], true ) ? 1 : 0.5 ) ) {
+						$pairs[] = array( $n, $m );
+					}
+				}
+			}
+		}
 		foreach ( $was as $n => $unit ) {
 			$there = $n >= $mine && in_array( $said( $old, $unit ), $all, true );
-			foreach ( $is as $m => $one ) {
-				if ( $said( $old, $unit ) === $said( $new, $one ) || qtrad_readable_alike( $said( $old, $unit ), $said( $new, $one ) ) || $like( $said( $old, $unit ), $said( $new, $one ) ) ) {
+			foreach ( $pairs as $pair ) {
+				if ( $pair[0] === $n ) {
 					$there = true;
 					$seen |= $n < $mine ? 1 : 2;
-					$low   = $n < $mine ? max( $low, $m + 1 ) : $low;
-					$high  = $n < $mine ? $high : min( $high, $m );
+					$low   = $n < $mine ? max( $low, $pair[1] + 1 ) : $low;
+					$high  = $n < $mine ? $high : min( $high, $pair[1] );
 				}
 			}
 			$known = $known && ( $there || $n < $mine );

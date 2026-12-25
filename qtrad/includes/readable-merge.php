@@ -962,6 +962,50 @@ function qtrad_readable_unrelated( $old, $new ) {
 	return count( $letters ) > 1 && 2 * count( array_intersect_key( array_flip( $letters ), $new ) ) < min( count( $letters ), count( $new ) );
 }
 
+/**
+ * Whether changes of a paragraph or table put something else in the place of a shared part of it, or words in the place of a number.
+ *
+ * @param array   $gap     From qtrad_readable_gaps().
+ * @param array[] $changes From qtrad_readable_word_changes(), counted from the beginning of the gap.
+ */
+function qtrad_readable_says_else( $text, $own, $edges, $gap, $changes ) {
+	$edges   = array_filter( $edges, function ( $edge ) use ( $gap ) { return $edge > $gap[0] && $edge < $gap[1]; } );
+	$edges[] = $gap[0];
+	$edges[] = $gap[1];
+	sort( $edges );
+	$edges  = array_values( array_unique( $edges ) );
+	$number = function ( $text ) { return 1 === preg_match( '~(?<![\p{L}\p{M}\p{N}_])\p{N}~u', qtrad_readable_plain( $text ) ); };
+	$i      = 0;
+	$parts  = array();
+	foreach ( $changes as $change ) {
+		$from = $gap[0] + $change[0];
+		$to   = $gap[0] + $change[1];
+		while ( isset( $edges[ $i + 2 ] ) && $edges[ $i + 1 ] <= $from ) {
+			++$i;
+		}
+		$before = substr( $text, $gap[0], $from - $gap[0] );
+		if ( $from === $to || ! isset( $edges[ $i + 1 ] ) || $to > $edges[ $i + 1 ] || 'shared' !== qtrad_readable_owner( $own, $from, $to ) || (int) strrpos( $before, '<' ) > (int) strrpos( $before, '>' ) ) {
+			// Nothing shared, or an attribute.
+			continue;
+		}
+		if ( qtrad_readable_words( $change[2] ) && $number( substr( $text, $from, $to - $from ) ) && ! $number( $change[2] ) ) {
+			return true;
+		}
+		$parts[ $i ][] = array( $from - $edges[ $i ], $to - $from, $change[2] );
+	}
+	foreach ( $parts as $i => $list ) {
+		$old = substr( $text, $edges[ $i ], $edges[ $i + 1 ] - $edges[ $i ] );
+		$new = $old;
+		foreach ( array_reverse( $list ) as $one ) {
+			$new = substr_replace( $new, $one[2], $one[0], $one[1] );
+		}
+		if ( qtrad_readable_unrelated( $old, $new ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
 /** A new paragraph with blank lines to its neighbors, where there are none. */
 function qtrad_readable_apart( $text, $at, $new ) {
 	$before = rtrim( substr( $text, 0, $at ), " \t\r" );
@@ -1071,6 +1115,9 @@ function qtrad_readable_main_changes( $original, $items, $own, $text, $lang, $pl
 		// Another text instead of a shared one. The other languages may still need theirs.
 		return null;
 	}
+	if ( qtrad_readable_says_else( $text, $own, array_keys( $edges ), $gap, $words ) ) {
+		return null;
+	}
 	foreach ( $words as $change ) {
 		$wide = array( $gap[0] + $change[5], $gap[0] + $change[6] );
 		if ( $wide[0] < $wide[1] && 'mixed' !== qtrad_readable_owner( $own, $wide[0], $wide[1] ) ) {
@@ -1111,6 +1158,20 @@ function qtrad_readable_main_changes( $original, $items, $own, $text, $lang, $pl
 					$place = $slide;
 				}
 			}
+			if ( null !== $place && isset( $edges[ $place ] ) && preg_match( '~\p{N}~u', qtrad_readable_plain( $put ) ) && false === strpos( $put, "\n" ) ) {
+				$sides = array( array( 0, $place ), array( $place, strlen( $text ) ) );
+				foreach ( array_keys( $edges ) as $edge ) {
+					$sides[0][0] = $edge < $place ? max( $edge, $sides[0][0] ) : $sides[0][0];
+					$sides[1][1] = $edge > $place ? min( $edge, $sides[1][1] ) : $sides[1][1];
+				}
+				foreach ( $sides as $n => $side ) {
+					$beside = 'shared' === qtrad_readable_owner( $own, $side[0], $side[1] ) ? preg_split( '~\n|</?(?:p|h[1-6]|li|td|th|div|figure)\b[^<>]*>~i', substr( $text, $side[0], $side[1] - $side[0] ) ) : array( '' );
+					if ( preg_match( '~\p{N}~u', qtrad_readable_plain( $n ? $beside[0] : end( $beside ) ) ) ) {
+						// Another number beside a shared one can belong to it.
+						return null;
+					}
+				}
+			}
 			if ( null === $place && ( preg_match( '~\n[ \t\r]*\n|<!--\s+/?wp:~', $put ) || ( ( 0 === $from || strlen( rtrim( $text ) ) === $from ) && false !== strpos( $put, "\n" ) ) || ( qtrad_readable_words( $put ) && preg_match( '~</(?:p|h[1-6]|ul|ol|table|blockquote|figure|pre)\s*>~i', $put ) && ! preg_match( '~</?(?:li|tr|td|th)\b~i', $put ) ) ) ) {
 				// Whole paragraphs, or lines before or after everything.
 				foreach ( $places as $slide ) {
@@ -1140,7 +1201,8 @@ function qtrad_readable_main_changes( $original, $items, $own, $text, $lang, $pl
 			if ( null === $places ) {
 				return null;
 			}
-			foreach ( $places as $slide ) {
+			$whole = array_filter( $places, function ( $slide ) use ( $text, $from, $to ) { return 1 === preg_match( '~^\s*<!--\s+wp:.*-->\s*$~sD', substr( $text, $slide, $to - $from ) ); } );
+			foreach ( $whole ? $whole : $places as $slide ) {
 				$whose = qtrad_readable_owner( $own, $slide, $slide + $to - $from );
 				$piece = substr( $text, $slide, $to - $from );
 				if ( 'mixed' === $whose && '' !== trim( $piece ) && 'shared' !== qtrad_readable_owner( $own, $slide + strspn( $piece, " \t\r\n" ), $slide + strlen( rtrim( $piece ) ) ) ) {
@@ -1754,7 +1816,7 @@ function qtrad_readable_merge_section( &$merge, $row, $lang, $old, $new ) {
 		$put = substr( $new['body'], $gap[2], $gap[3] - $gap[2] );
 		if ( $gap[0] < $intro ) {
 			$to = $gap[1];
-			if ( $to > $intro && '' !== trim( substr( $old['body'], $intro, $to - $intro ) ) || ( $gap[0] === $gap[1] && ! $parts && '' === trim( substr( $old['body'], $gap[0], $intro - $gap[0] ) ) ) ) {
+			if ( ! empty( $gap['unclear'] ) || $to > $intro && '' !== trim( substr( $old['body'], $intro, $to - $intro ) ) || ( $gap[0] === $gap[1] && ! $parts && '' === trim( substr( $old['body'], $gap[0], $intro - $gap[0] ) ) ) ) {
 				// The short description and the text behind it are no longer told apart.
 				$answer = qtrad_readable_ask( $merge, 'post_content', 'part', $lang, substr( $old['body'], $gap[0], $gap[1] - $gap[0] ), $put, array( 'post_excerpt', 'post_content', 'discard' ) );
 				if ( '' === $answer || 'discard' === $answer ) {
@@ -1832,11 +1894,19 @@ function qtrad_readable_split_intro( $gaps, $old, $new, $intro ) {
 		$low   = 0;
 		$high  = count( $is );
 		$known = true;
+		$like  = function ( $one, $two ) {
+			$one = qtrad_readable_words( qtrad_readable_plain( $one ) );
+			$two = qtrad_readable_words( qtrad_readable_plain( $two ) );
+			// Bold now, or one half of it.
+			return $one && $two && 2 * count( array_intersect_key( $one, $two ) ) >= count( $two );
+		};
+		$seen  = 0;
 		foreach ( $was as $n => $unit ) {
 			$there = $n >= $mine && in_array( $said( $old, $unit ), $all, true );
 			foreach ( $is as $m => $one ) {
-				if ( $said( $old, $unit ) === $said( $new, $one ) || qtrad_readable_alike( $said( $old, $unit ), $said( $new, $one ) ) ) {
+				if ( $said( $old, $unit ) === $said( $new, $one ) || qtrad_readable_alike( $said( $old, $unit ), $said( $new, $one ) ) || $like( $said( $old, $unit ), $said( $new, $one ) ) ) {
 					$there = true;
+					$seen |= $n < $mine ? 1 : 2;
 					$low   = $n < $mine ? max( $low, $m + 1 ) : $low;
 					$high  = $n < $mine ? $high : min( $high, $m );
 				}
@@ -1844,6 +1914,11 @@ function qtrad_readable_split_intro( $gaps, $old, $new, $intro ) {
 			$known = $known && ( $there || $n < $mine );
 		}
 		$border = max( $low, min( $high, $mine ) );
+		if ( $mine && ! $rest && count( $is ) > $mine && ! $seen ) {
+			// Other paragraphs, and nothing tells which of them are the short description.
+			$list[] = $gap + array( 'unclear' => true );
+			continue;
+		}
 		if ( ! $mine || ! $is || ! $known || $low > $high || ( count( $is ) < $mine && count( $is ) === $high ) || ( count( $is ) === $border && ! $rest ) || '' !== trim( substr( $old, $gap[1], max( 0, $intro - $gap[1] ) ) ) ) {
 			$list[] = $gap;
 			continue;
@@ -2684,6 +2759,10 @@ function qtrad_readable_merge_tags( $old, $shared, $own ) {
 		$parts = array();
 		$rest  = preg_replace_callback( '~\s+[a-z_:][a-z0-9_:.-]*(?:\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s"\'=<>`]+))?|"[a-z0-9_-]+":(?:"(?:[^"\\\\]|\\\\.)*"|[^,{}\[\]"]+)~i', function ( $match ) use ( &$parts ) {
 			$name = strtolower( trim( preg_split( '~[=:](?!\w+=)~', trim( $match[0] ), 2 )[0] ) );
+			for ( $n = 2, $base = $name; '"' === $base[0] && isset( $parts[ $name ] ); $n++ ) {
+				// The same key in each item of a list.
+				$name = $base . ' ' . $n;
+			}
 			$parts[ $name ] = $match[0];
 			return "\0";
 		}, $text );

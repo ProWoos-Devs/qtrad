@@ -570,6 +570,11 @@ function qtrad_same_texts( $one, $two ) {
 	return $one === $two;
 }
 
+/** Whether a title or excerpt is too long for its column, where the database would cut it. */
+function qtrad_readable_too_long( $texts ) {
+	return strlen( isset( $texts['post_title'] ) ? $texts['post_title'] : '' ) > 65535 || strlen( isset( $texts['post_excerpt'] ) ? $texts['post_excerpt'] : '' ) > 65535;
+}
+
 /**
  * Replace texts of a post in one statement, only if all of them are still what they
  * were and the rows with the originals still belong to this run. No save hooks, no

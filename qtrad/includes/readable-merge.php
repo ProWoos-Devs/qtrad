@@ -22,14 +22,18 @@ if ( ! defined( 'ABSPATH' ) ) {
  * @param array[] $rows    By column: original, written, language (the one on top) and map.
  * @param array   $current Stored texts by column.
  * @param array   $answers Answers by question key.
+ * @param array[] $asked   The questions as they were asked. The languages of the site at that time count, not the
+ *                         ones of today, because an answer would no longer fit its question.
  * @return array fields: new text by column. questions: list of array( key, field, reason,
  *               language, old, new, answers ), the last one being the possible answers.
  */
-function qtrad_readable_merge( $rows, $current, $answers = array() ) {
-	$merge = array( 'texts' => array(), 'changes' => array(), 'questions' => array(), 'answers' => $answers );
+function qtrad_readable_merge( $rows, $current, $answers = array(), $asked = array() ) {
+	$merge = array( 'texts' => array(), 'changes' => array(), 'questions' => array(), 'answers' => $answers, 'asked' => array_column( $asked, 'answers', 'key' ) );
+	$then  = array_column( $asked, 'languages' );
+	qtrad_readable_site_languages( $then ? $then[0] : array_values( array_unique( array_merge( array( qtrad_default_language() ), qtrad_enabled_languages() ) ) ) );
 	$done  = array();
 	if ( isset( $rows['post_content'] ) && ! empty( $rows['post_content']['map']['rebuild'] ) ) {
-		return qtrad_readable_rebuild( $merge, $current );
+		return qtrad_readable_rebuild( $merge, $rows, $current );
 	}
 	foreach ( array( 'post_title', 'post_excerpt', 'post_content' ) as $column ) {
 		if ( ! isset( $rows[ $column ] ) ) {
@@ -114,6 +118,17 @@ function qtrad_readable_line_ends( $written, $now ) {
 }
 
 /**
+ * The languages of the site for the post being merged, the default one first.
+ *
+ * @param string[]|null $set New value.
+ */
+function qtrad_readable_site_languages( $set = null ) {
+	static $languages = array();
+	$languages = null === $set ? $languages : $set;
+	return $languages ? $languages : qtrad_enabled_languages();
+}
+
+/**
  * Record a question.
  *
  * @return string The answer, or an empty string while there is none.
@@ -124,8 +139,9 @@ function qtrad_readable_ask( &$merge, $column, $reason, $lang, $old, $new, $answ
 		// The same text twice needs two answers.
 		$key = $question['key'] === $key ? substr( hash( 'sha256', $key ), 0, 16 ) : $key;
 	}
+	$answers              = isset( $merge['asked'][ $key ] ) ? $merge['asked'][ $key ] : $answers;
 	$answer               = isset( $merge['answers'][ $key ] ) && in_array( $merge['answers'][ $key ], $answers, true ) ? $merge['answers'][ $key ] : '';
-	$merge['questions'][] = array( 'key' => $key, 'field' => $column, 'reason' => $reason, 'language' => $lang, 'old' => $old, 'new' => $new, 'answers' => $answers, 'answer' => $answer );
+	$merge['questions'][] = array( 'key' => $key, 'field' => $column, 'reason' => $reason, 'language' => $lang, 'old' => $old, 'new' => $new, 'answers' => $answers, 'answer' => $answer, 'languages' => qtrad_readable_site_languages() );
 	return $answer;
 }
 
@@ -1360,7 +1376,7 @@ function qtrad_readable_merge_content( &$merge, $row, $now ) {
 	}
 	$chosen  = array();
 	$choices = array_keys( array_filter( qtrad_readable_languages( $row['original'] ) ) );
-	$choices = array_values( array_unique( array_merge( $choices, qtrad_enabled_languages(), array_filter( array_column( $unclear, 1 ) ) ) ) );
+	$choices = array_values( array_unique( array_merge( $choices, qtrad_readable_site_languages(), array_filter( array_column( $unclear, 1 ) ) ) ) );
 	foreach ( $unclear as $one ) {
 		$section = $one[2];
 		$answer  = qtrad_readable_ask( $merge, $column, $one[0], $one[1], '' !== $one[1] && isset( $old[ $one[1] ] ) ? $old[ $one[1] ]['body'] : '', trim( ( null === $section['title'] ? '' : $section['title'] . "\n\n" ) . $section['body'] ), array_merge( $choices, array( 'discard' ) ) );
@@ -1425,7 +1441,7 @@ function qtrad_readable_same_label( $one, $two ) {
 function qtrad_readable_section_language( $section, $old ) {
 	$names = array();
 	foreach ( $section['attribute'] as $attribute ) {
-		foreach ( array_merge( array_keys( $old ), qtrad_enabled_languages(), array_keys( $section['class'] ) ) as $lang ) {
+		foreach ( array_merge( array_keys( $old ), qtrad_readable_site_languages(), array_keys( $section['class'] ) ) as $lang ) {
 			if ( strtolower( qtrad_readable_lang_attribute( $lang ) ) === $attribute || 0 === strpos( $attribute . '-', $lang . '-' ) || ( isset( $old[ $lang ] ) && in_array( $attribute, $old[ $lang ]['attribute'], true ) ) ) {
 				$names[ $lang ] = $lang;
 			}
@@ -1762,7 +1778,7 @@ function qtrad_readable_between( $text, $left, $from, $to ) {
  *
  * @return array As qtrad_readable_merge().
  */
-function qtrad_readable_rebuild( $merge, $current ) {
+function qtrad_readable_rebuild( $merge, $rows, $current ) {
 	$column = 'post_content';
 	$parsed = qtrad_readable_parse( $current[ $column ] );
 	$stay   = function () use ( &$merge, $current ) { return array( 'fields' => $current, 'questions' => $merge['questions'] ); };
@@ -1777,8 +1793,23 @@ function qtrad_readable_rebuild( $merge, $current ) {
 	foreach ( $parsed['sections'] as $section ) {
 		$found[ qtrad_readable_section_language( $section, array() ) ][] = $section;
 	}
-	$enabled = array_values( array_unique( array_merge( qtrad_enabled_languages(), array_filter( array_keys( $found ) ) ) ) );
-	$main    = qtrad_default_language();
+	// An accordion removed since the copy was made.
+	$row  = $rows[ $column ];
+	$old  = '' === $row['original'] ? null : qtrad_readable_parse( qtrad_readable_moved_site( $row, $current[ $column ] )['original'] );
+	$gone = array();
+	foreach ( $old ? $old['sections'] : array() as $section ) {
+		$lang = qtrad_readable_section_language( $section, array() );
+		if ( '' !== $lang && ! isset( $found[ $lang ] ) ) {
+			$gone[ $lang ][] = $section;
+		}
+	}
+	foreach ( $gone as $lang => $list ) {
+		if ( 'remove' !== qtrad_readable_ask( $merge, $column, 'removed', $lang, implode( "\n\n", array_column( $list, 'body' ) ), '', array( 'keep', 'remove' ) ) ) {
+			$found[ $lang ] = $list;
+		}
+	}
+	$enabled = array_values( array_unique( array_merge( qtrad_readable_site_languages(), array_filter( array_keys( $found ) ) ) ) );
+	$main    = qtrad_readable_site_languages()[0];
 	if ( isset( $found[ $main ] ) ) {
 		// The default language has an accordion, so the text on top is in another one, perhaps one that is not enabled here.
 		$free = array_diff( $enabled, array_keys( $found ) );
@@ -1800,7 +1831,8 @@ function qtrad_readable_rebuild( $merge, $current ) {
 			}
 			$body         = preg_match( '~<!--\s+wp:(?!html\s+-->)~', $section['body'] ) ? $section['body'] : qtrad_readable_unwrap( $section['body'] );
 			$texts[ $to ] = isset( $texts[ $to ] ) && '' !== $texts[ $to ] ? $texts[ $to ] . "\n\n" . $body : $body;
-			if ( null !== $section['title'] && ! isset( $titles[ $to ] ) ) {
+			if ( null !== $section['title'] && ( ! isset( $titles[ $to ] ) || ( $to === $lang && $to !== $main && 1 === count( $list ) ) ) ) {
+				// The accordion of the language itself comes before one that was given to it.
 				$titles[ $to ] = $section['title'];
 			}
 		}
@@ -2494,7 +2526,7 @@ function qtrad_readable_serialize( $marks, $pieces, $regions, $languages ) {
 	}
 
 	$codes   = array_keys( $languages );
-	$enabled = qtrad_enabled_languages();
+	$enabled = qtrad_readable_site_languages();
 	$order   = array_merge( array_intersect( $enabled, $codes ), array_diff( $codes, $enabled ) );
 	$comment = '<' === $marks[0][0];
 	$out     = '';

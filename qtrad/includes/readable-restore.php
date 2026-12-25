@@ -90,9 +90,8 @@ function qtrad_readable_try_restore( $id ) {
 			return array( 'state' => 'other', 'damaged' => $damaged );
 		}
 		if ( qtrad_readable_is_outdated( $rows, $current ) ) {
-			// Nothing of the copies is in the post yet, and they hold no more than an older state of it.
-			qtrad_originals_delete_rows( $rows, $current );
-			return array( 'state' => qtrad_readable_try_rebuild( $id, false ), 'damaged' => $damaged );
+			// No answer is in the post yet. Everything is asked again about the text as it is now.
+			$states = array();
 		}
 		if ( in_array( 'answering', $states, true ) ) {
 			return array( 'state' => qtrad_readable_write_answers( $id, $rows ), 'damaged' => $damaged );
@@ -145,12 +144,12 @@ function qtrad_readable_try_restore( $id ) {
 
 /**
  * Whether these are the copies of a post that is gone, and another one has got its ID: another type or
- * date, no accordion, and none of the texts qTrad wrote or saved. If it is the same post after all, somebody
+ * date, no accordion, and none of the texts qTrad wrote or saved. Drafts without a fixed date all count as having the same one. If it is the same post after all, somebody
  * has to say so, see qtrad_readable_same_post().
  */
 function qtrad_readable_is_other( $rows, $post ) {
 	$map = json_decode( reset( $rows )['map'], true );
-	if ( empty( $map['post_type'] ) || ( $map['post_type'] === $post['post_type'] && in_array( $map['post_date'], array( '', $post['post_date'] ), true ) ) || false !== strpos( $post['post_content'], 'qtrad-lang-' ) ) {
+	if ( empty( $map['post_type'] ) || ( $map['post_type'] === $post['post_type'] && $map['post_date'] === $post['post_date'] ) || false !== strpos( $post['post_content'], 'qtrad-lang-' ) ) {
 		return false;
 	}
 	foreach ( $rows as $field => $row ) {
@@ -195,7 +194,27 @@ function qtrad_readable_same_post( $id ) {
 	return true;
 }
 
-/** Whether a post made from its accordions still waits for the first answer, and has been edited since, with all accordions still there. */
+/**
+ * Somebody says that a post listed as 'other' is indeed another one. The copies of the one that is gone are removed.
+ *
+ * @return bool|null Null on a database error.
+ */
+function qtrad_readable_not_same_post( $id ) {
+	try {
+		$rows = qtrad_originals_claim( 'post', $id );
+		$post = qtrad_readable_stored_post( $id );
+		$good = array_filter( $rows, 'qtrad_original_is_intact' );
+		if ( ! $post || ! $good || ! qtrad_readable_is_other( $good, $post ) ) {
+			return false;
+		}
+		qtrad_originals_delete_rows( $rows, array_intersect_key( $post, $rows ) );
+	} catch ( Qtrad_Readable_Stop $stop ) {
+		return 'database' === $stop->getMessage() ? null : false;
+	}
+	return true;
+}
+
+/** Whether a post made from its accordions still waits for the first answer, and has been edited since. */
 function qtrad_readable_is_outdated( $rows, $current ) {
 	$map = isset( $rows['post_content'] ) ? json_decode( $rows['post_content']['map'], true ) : array();
 	if ( empty( $map['rebuild'] ) || array( 'review' ) !== array_values( array_unique( array_column( $rows, 'state' ) ) ) || qtrad_has_lang_tags( $current['post_content'] ) ) {
@@ -205,9 +224,7 @@ function qtrad_readable_is_outdated( $rows, $current ) {
 	if ( qtrad_same_texts( $current, $edited ) || ! qtrad_same_texts( $edited, array_column( $rows, 'restored', 'field' ) ) || 1 !== preg_match( '//u', $current['post_content'] ) ) {
 		return false;
 	}
-	$now = qtrad_readable_parse( $current['post_content'] );
-	$old = qtrad_readable_parse( $edited['post_content'] );
-	return $now && $now['sections'] && count( $now['sections'] ) >= count( $old ? $old['sections'] : array() );
+	return null !== qtrad_readable_parse( $current['post_content'] );
 }
 
 /** Whether a field that should have its languages does not have them, and nobody has decided that. */
@@ -220,7 +237,7 @@ function qtrad_readable_is_kept( $row ) {
 	$kept      = false;
 	$questions = json_decode( $row['questions'], true );
 	foreach ( is_array( $questions ) ? $questions : array() as $question ) {
-		if ( 'changed' === $question['reason'] && $question['field'] === $row['field'] && '' !== $question['answer'] && in_array( 'restored', $question['answers'], true ) ) {
+		if ( 'changed' === $question['reason'] && $question['field'] === $row['field'] && '' !== $question['answer'] && in_array( 'restored', $question['answers'], true ) && ! qtrad_has_lang_tags( $question['new'] ) ) {
 			$kept = 'discard' === $question['answer'];
 		}
 	}
@@ -267,7 +284,7 @@ function qtrad_readable_restored( $id, $rows, $damaged, $other = null, $new = tr
 			// Edited right after it was written, not stored as sent, or without its languages. The original stays until somebody has looked.
 			$key         = 'changed-' . $field . '-' . substr( md5( $other[ $field ] ), 0, 8 );
 			$questions   = array_values( array_filter( $questions, function ( $question ) use ( $key ) { return $question['key'] !== $key; } ) );
-			$questions[] = array( 'key' => $key, 'field' => $field, 'reason' => 'changed', 'language' => '', 'old' => $row['restored'], 'new' => $other[ $field ], 'answers' => $bare ? array( 'restored', 'discard' ) : array( 'discard' ), 'answer' => '' );
+			$questions[] = array( 'key' => $key, 'field' => $field, 'reason' => 'changed', 'language' => '', 'old' => $row['restored'], 'new' => $other[ $field ], 'answers' => qtrad_has_lang_tags( $row['restored'] ) ? array( 'restored', 'discard' ) : array( 'discard' ), 'answer' => '' );
 			$rows[ $field ]['questions'] = qtrad_readable_json( $questions );
 			$change = true;
 		}
@@ -426,18 +443,21 @@ function qtrad_readable_json( $questions ) {
 function qtrad_readable_write_answers( $id, $rows ) {
 	$answers = array();
 	$notes   = array();
+	$asked   = array();
 	foreach ( $rows as $field => $row ) {
 		$questions = json_decode( $row['questions'], true );
 		foreach ( is_array( $questions ) ? $questions : array() as $question ) {
 			$answers[ $question['key'] ] = $question['answer'];
 			if ( 'changed' === $question['reason'] ) {
 				$notes[] = $question;
+			} else {
+				$asked[] = $question;
 			}
 		}
 	}
 	$edited   = array_column( $rows, 'edited', 'field' );
 	$restored = array_column( $rows, 'restored', 'field' );
-	$merged   = qtrad_readable_merge( qtrad_originals_read_maps( $rows ), $edited, $answers );
+	$merged   = qtrad_readable_merge( qtrad_originals_read_maps( $rows ), $edited, $answers, $asked );
 	$ready    = false;
 	for ( $try = 0; $try < 3 && ! $ready; $try++ ) {
 		$post = qtrad_readable_stored_post( $id );

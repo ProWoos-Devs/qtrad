@@ -2336,7 +2336,9 @@ function qtrad_readable_conflicts( $items, $changes, $total ) {
 		for ( $k = $from >> 8; $k <= $to >> 8; $k++ ) {
 			$near += isset( $index[ $k ] ) ? $index[ $k ] : array();
 		}
-		$met = array();
+		$met   = array();
+		$mine  = null;
+		$edits = array();
 		foreach ( $near as $n => $yes ) {
 			$shared            = $changes[ $n ];
 			list( $one, $two ) = $spans[ $n ];
@@ -2369,9 +2371,17 @@ function qtrad_readable_conflicts( $items, $changes, $total ) {
 				$same  = $one === $from && $two === $to && $words[0] === $words[1];
 				$tag   = null;
 				if ( ! $same && $own['wide'] && $one >= $from && $two <= $to && $one < $two ) {
-					$tag = $between( $own['lang'], $from, $to );
-					$at  = strlen( $between( $own['lang'], $from, $one ) );
-					$tag = qtrad_readable_merge_tags( $tag, substr_replace( $tag, $words[0], $at, strlen( $between( $own['lang'], $one, $two ) ) ), $words[1] );
+					// All of them together: an address and a number can be changed at several places.
+					$old   = $between( $own['lang'], $from, $to );
+					$new   = $old;
+					$mine  = null === $mine ? $words[1] : $mine;
+					$tries = $edits + array( strlen( $between( $own['lang'], $from, $one ) ) => array( strlen( $between( $own['lang'], $one, $two ) ), $words[0] ) );
+					krsort( $tries );
+					foreach ( $tries as $at => $edit ) {
+						$new = substr_replace( $new, $edit[1], $at, $edit[0] );
+					}
+					$tag   = qtrad_readable_merge_tags( $old, $new, $mine );
+					$edits = null === $tag ? $edits : $tries;
 				}
 				if ( null !== $tag ) {
 					// Another picture on top, and another description of it in the accordion.

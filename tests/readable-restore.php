@@ -904,6 +904,10 @@ foreach (array('blocks' => 'p', 'classic' => function($x) { return $x; }, 'parag
 }
 $inline = row('<img class="wp-image-7" src="/p7.jpg" alt="' . whole('Beach', 'Strand', 'Playa') . '" id="i7"/>' . "\n\n" . whole('Hi', 'Hallo', 'Hola'));
 check('A picture replaced between translated descriptions', array(array(), str_replace(array('image-7', 'p7', 'i7'), array('image-8', 'p8', 'i8'), $inline['post_content'])), (function($m) { return array($m['questions'], $m['fields']['post_content']); })(trip($inline, $top(array('image-7' => 'image-8', 'p7' => 'p8', 'i7' => 'i8')))));
+$merged = trip($inline, function(&$now) { $at = strpos($now['post_content'], '<div'); $now['post_content'] = str_replace(array('image-7', 'p7', 'i7'), array('image-8', 'new-8', 'i8'), substr($now['post_content'], 0, $at)) . str_replace('Strand', 'Unser Strand', substr($now['post_content'], $at)); });
+check('  and one description changed in its accordion', array(array(), '<img class="wp-image-8" src="/new-8.jpg" alt="Unser Strand" id="i8"/>'), array($merged['questions'], trim(strtok(texts($merged)['de'], "\n"))));
+$photo = row(str_replace('/p7.jpg', '/photo-1004.jpg', $inline['post_content'])); $merged = trip($photo, function(&$now) { $at = strpos($now['post_content'], '<div'); $now['post_content'] = str_replace('photo-1004', 'new-5006', substr($now['post_content'], 0, $at)) . str_replace('Strand', 'Unser Strand', substr($now['post_content'], $at)); });
+check('  with an address changed at two places', array(true, true), array(strpos(texts($merged)['de'], '"/new-5006.jpg" alt="Unser Strand"') !== false, strpos(texts($merged)['es'], '"/new-5006.jpg" alt="Playa"') !== false));
 $form = '[contact-form-7 id="5"]'; $write = row(whole("Write to us any time\n\n$form", "Schreiben Sie uns jederzeit\n\n$form", "Escríbanos\n\n$form"));
 $new = texts(trip($write, $top(array("Write to us any time\n\n$form" => 'Write to us by email')), array('repeated' => 'all')));
 check('A form taken out for all, the sentence above changed: the others keep theirs', array('en' => 'Write to us by email', 'de' => 'Schreiben Sie uns jederzeit', 'es' => 'Escríbanos'), array_map('trim', $new));

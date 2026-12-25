@@ -32,10 +32,11 @@ function qtrad_readable_post_types() {
  *     @type string[] $accordions Languages with an accordion.
  *     @type string[] $disabled   Languages with text that are not enabled. They are not shown.
  *     @type array    $skipped    Fields that stay as they are: column => 'encoding', 'structured', 'markup' or 'markers'.
+ *     @type array    $map        Where the parts of the content come from, see qtrad_readable_content(). Empty without accordions.
  * }
  */
 function qtrad_readable_post( $post, $label = '' ) {
-	$result = array( 'fields' => array(), 'accordions' => array(), 'disabled' => array(), 'skipped' => array() );
+	$result = array( 'fields' => array(), 'accordions' => array(), 'disabled' => array(), 'skipped' => array(), 'map' => array() );
 	$fields = array();
 	foreach ( array( 'post_title', 'post_excerpt', 'post_content' ) as $column ) {
 		$fields[ $column ] = qtrad_readable_field( (string) $post[ $column ] );
@@ -59,6 +60,7 @@ function qtrad_readable_post( $post, $label = '' ) {
 			unset( $result['fields']['post_content'] );
 		} elseif ( $content ) {
 			$result['accordions']             = $content['accordions'];
+			$result['map']                    = $content['map'];
 			$result['fields']['post_content'] = array( 'value' => $content['value'], 'language' => $fields['post_content']['main'] );
 		}
 	}
@@ -69,6 +71,7 @@ function qtrad_readable_post( $post, $label = '' ) {
 			unset( $result['fields'][ $column ] );
 			if ( 'post_content' === $column ) {
 				$result['accordions'] = array();
+				$result['map']        = array();
 			}
 		}
 	}
@@ -140,9 +143,19 @@ function qtrad_readable_text( $blocks, $lang ) {
 /**
  * Main text and accordions.
  *
- * @param array $fields     qtrad_readable_field() of the three columns.
- * @param bool  $is_product Whether the excerpt, a product's short description, goes into the accordions.
- * @return array|string|null value and accordions; the reason when it cannot be done safely; null without accordions.
+ * The map says where each part comes from, so that edits made without qTrad find their way
+ * back. All numbers are byte offsets, 'text' being qtrad_readable_text() of the language:
+ *     main      length of the main text in the value
+ *     formatted whether paragraphs were added to the main text
+ *     sections  by language:
+ *         intro  array( start, end ) of the short description in the value, or null
+ *         parts  list of array( start, end in the value, start, end in the text, whether copied as is )
+ *         left   list of array( start, end in the text, 'once' or 'break' ), left out of the accordion
+ *
+ * @param array  $fields     qtrad_readable_field() of the three columns.
+ * @param bool   $is_product Whether the excerpt, a product's short description, goes into the accordions.
+ * @param string $label      Heading above the accordions, empty for "Other languages".
+ * @return array|string|null value, accordions and map; the reason when it cannot be done safely; null without accordions.
  */
 function qtrad_readable_content( $fields, $is_product, $label ) {
 	$content = $fields['post_content'];
@@ -163,89 +176,104 @@ function qtrad_readable_content( $fields, $is_product, $label ) {
 	if ( null === $main_chunks ) {
 		return 'markup';
 	}
-	$has_blocks  = has_blocks( $main['text'] );
-	$block_mode  = $has_blocks;
-	$known       = array();
-	$known_inner = qtrad_readable_inner_blocks( $main['text'] );
-	foreach ( $main_chunks as $chunk ) {
-		$known[ trim( $chunk['text'] ) ] = true;
+	$has_blocks = has_blocks( $main['text'] );
+	$block_mode = $has_blocks;
+	$once       = array();
+	foreach ( qtrad_readable_once( $main['text'], $main_chunks ) as $range ) {
+		$once[ $range[2] ] = true;
 	}
 
 	$kept = array();
+	$left = array();
 	foreach ( $others as $lang ) {
 		$kept[ $lang ] = array();
+		$left[ $lang ] = array();
 		if ( ! in_array( $lang, $own, true ) ) {
 			continue;
 		}
-		$chunks = qtrad_readable_chunks( $content['texts'][ $lang ]['text'] );
+		$text   = $content['texts'][ $lang ]['text'];
+		$chunks = qtrad_readable_chunks( $text );
 		if ( null === $chunks ) {
 			return 'markup';
 		}
+		$repeated = array();
+		foreach ( qtrad_readable_once( $text, $chunks ) as $range ) {
+			if ( isset( $once[ $range[2] ] ) ) {
+				$repeated[] = array( $range[0], $range[1], 'once' );
+			}
+		}
 		foreach ( $chunks as $chunk ) {
-			$text = trim( $chunk['text'] );
-			// Shared parts are in the main text. So is a block or shortcode that is the same there: a form or gallery would run once per language.
-			if ( ! qtrad_readable_is_own( $chunk, $content['texts'][ $lang ] )
-				|| ( isset( $known[ $text ] ) && ( 'block' === $chunk['type'] || qtrad_readable_is_shortcode( $text ) ) ) ) {
+			// Shared parts are in the main text.
+			if ( ! qtrad_readable_is_own( $chunk, $content['texts'][ $lang ] ) ) {
 				continue;
 			}
-			if ( 'block' === $chunk['type'] ) {
-				foreach ( $known_inner as $inner ) {
-					$chunk['text'] = preg_replace( '~\s*' . preg_quote( $inner, '~' ) . '~', '', $chunk['text'] );
-				}
-			}
-			$chunk['text'] = qtrad_readable_without_breaks( $chunk['text'] );
-			if ( '' !== trim( $chunk['text'] ) ) {
+			$chunk = qtrad_readable_without( $chunk, $repeated );
+			array_splice( $left[ $lang ], count( $left[ $lang ] ), 0, $chunk['left'] );
+			if ( $chunk['pieces'] ) {
 				$kept[ $lang ][] = $chunk;
 				$block_mode      = $block_mode || 'block' === $chunk['type'];
 			}
 		}
 	}
 
-	$sections = '';
-	$shown    = array();
-	foreach ( $kept as $lang => $chunks ) {
-		$intro = in_array( $lang, $excerpt['found'], true ) && $lang !== $excerpt['main'] ? trim( qtrad_readable_without_breaks( $excerpt['texts'][ $lang ]['text'] ) ) : '';
-		if ( ! $chunks && '' === $intro ) {
-			continue;
-		}
-		$title = in_array( $lang, $fields['post_title']['found'], true ) ? $fields['post_title']['texts'][ $lang ]['text'] : '';
-		$body  = ( '' === $intro ? '' : qtrad_readable_html( $intro, $block_mode ) . "\n\n" ) . qtrad_readable_body( $chunks, $block_mode );
-		if ( null === qtrad_readable_chunks( $body ) ) {
-			return 'markup';
-		}
-		$sections .= qtrad_readable_section( $lang, qtrad_readable_title( $title ), trim( $body ), $block_mode );
-		$shown[]   = $lang;
-	}
-	if ( ! $shown ) {
-		return null;
-	}
-	$text = rtrim( $main['text'] );
-	if ( $block_mode && ! $has_blocks && '' !== $text ) {
+	$text      = rtrim( $main['text'] );
+	$formatted = $block_mode && ! $has_blocks && '' !== $text;
+	if ( $formatted ) {
 		// WordPress makes no paragraphs once there is a block in the text.
 		$text = rtrim( shortcode_unautop( wpautop( $text ) ) );
 	}
 	$label = '' === $label ? __( 'Other languages', 'qtrad' ) : $label;
-	$group = $block_mode
-		? "<!-- wp:group {\"className\":\"qtrad-translations\"} -->\n<div class=\"wp-block-group qtrad-translations\"><!-- wp:heading -->\n<h2 class=\"wp-block-heading\">" . esc_html( $label ) . "</h2>\n<!-- /wp:heading -->" . $sections . "</div>\n<!-- /wp:group -->"
-		: "<div class=\"qtrad-translations\">\n<h2>" . esc_html( $label ) . '</h2>' . $sections . "\n</div>";
-	return array( 'value' => ( '' === $text ? '' : $text . "\n\n" ) . $group, 'accordions' => $shown );
+	$value = ( '' === $text ? '' : $text . "\n\n" ) . ( $block_mode
+		? "<!-- wp:group {\"className\":\"qtrad-translations\"} -->\n<div class=\"wp-block-group qtrad-translations\"><!-- wp:heading -->\n<h2 class=\"wp-block-heading\">" . esc_html( $label ) . "</h2>\n<!-- /wp:heading -->"
+		: "<div class=\"qtrad-translations\">\n<h2>" . esc_html( $label ) . '</h2>' );
+	$map   = array( 'main' => strlen( $text ), 'formatted' => $formatted, 'sections' => array() );
+	foreach ( $kept as $lang => $chunks ) {
+		$intro = in_array( $lang, $excerpt['found'], true ) && $lang !== $excerpt['main'] ? trim( preg_replace( qtrad_readable_breaks(), '', $excerpt['texts'][ $lang ]['text'] ) ) : '';
+		if ( ! $chunks && '' === $intro ) {
+			continue;
+		}
+		$intro = '' === $intro ? '' : qtrad_readable_html( $intro, $block_mode );
+		$body  = qtrad_readable_body( $chunks, $block_mode );
+		if ( null === qtrad_readable_chunks( $intro . "\n\n" . $body['text'] ) ) {
+			return 'markup';
+		}
+		$title   = in_array( $lang, $fields['post_title']['found'], true ) ? $fields['post_title']['texts'][ $lang ]['text'] : '';
+		$section = qtrad_readable_section( $lang, qtrad_readable_title( $title ), $block_mode );
+		$start   = strlen( $value . $section[0] );
+		$offset  = $start + ( '' === $intro || '' === $body['text'] ? strlen( $intro ) : strlen( $intro ) + 2 );
+		foreach ( $body['parts'] as $i => $part ) {
+			$body['parts'][ $i ][0] += $offset;
+			$body['parts'][ $i ][1] += $offset;
+		}
+		$map['sections'][ $lang ] = array( 'intro' => '' === $intro ? null : array( $start, $start + strlen( $intro ) ), 'parts' => $body['parts'], 'left' => $left[ $lang ] );
+		$value                   .= $section[0] . trim( $intro . "\n\n" . $body['text'], "\n" ) . $section[1];
+	}
+	if ( ! $map['sections'] ) {
+		return null;
+	}
+	$value .= $block_mode ? "</div>\n<!-- /wp:group -->" : "\n</div>";
+	return array( 'value' => $value, 'accordions' => array_keys( $map['sections'] ), 'map' => $map );
 }
 
-/** One accordion. */
-function qtrad_readable_section( $lang, $title, $body, $block_mode ) {
+/** One accordion: what comes before its text and what comes after. */
+function qtrad_readable_section( $lang, $title, $block_mode ) {
 	$class = 'qtrad-translation qtrad-lang-' . $lang;
 	$attrs = 'lang="' . esc_attr( qtrad_readable_lang_attribute( $lang ) ) . '" dir="' . qtrad_language_direction( $lang ) . '"';
 	$name  = esc_html( qtrad_language_name( $lang ) );
 	if ( ! $block_mode ) {
-		return "\n<details class=\"$class\" $attrs><summary>$name</summary>\n\n"
-			. ( '' === $title ? '' : "<h3 class=\"qtrad-title\">$title</h3>\n\n" ) . $body . "\n\n</details>";
+		return array(
+			"\n<details class=\"$class\" $attrs><summary>$name</summary>\n\n" . ( '' === $title ? '' : "<h3 class=\"qtrad-title\">$title</h3>\n\n" ),
+			"\n\n</details>",
+		);
 	}
 	// The block editor rejects lang on its own blocks, so two locked HTML blocks carry it.
 	$html = '<!-- wp:html {"lock":{"move":true,"remove":true}} -->' . "\n%s\n<!-- /wp:html -->";
-	return "\n\n<!-- wp:details {\"className\":\"$class\"} -->\n<details class=\"wp-block-details $class\"><summary><bdo $attrs>$name</bdo></summary>"
-		. sprintf( $html, "<div $attrs>" ) . "\n\n"
-		. ( '' === $title ? '' : "<!-- wp:heading {\"level\":3,\"className\":\"qtrad-title\"} -->\n<h3 class=\"wp-block-heading qtrad-title\">$title</h3>\n<!-- /wp:heading -->\n\n" )
-		. $body . "\n\n" . sprintf( $html, '</div>' ) . "</details>\n<!-- /wp:details -->";
+	return array(
+		"\n\n<!-- wp:details {\"className\":\"$class\"} -->\n<details class=\"wp-block-details $class\"><summary><bdo $attrs>$name</bdo></summary>"
+			. sprintf( $html, "<div $attrs>" ) . "\n\n"
+			. ( '' === $title ? '' : "<!-- wp:heading {\"level\":3,\"className\":\"qtrad-title\"} -->\n<h3 class=\"wp-block-heading qtrad-title\">$title</h3>\n<!-- /wp:heading -->\n\n" ),
+		"\n\n" . sprintf( $html, '</div>' ) . "</details>\n<!-- /wp:details -->",
+	);
 }
 
 /** The language code, or the locale where a site uses a code of its own. */
@@ -263,32 +291,201 @@ function qtrad_readable_title( $title ) {
 	return preg_replace_callback( '/' . get_shortcode_regex() . '/', function ( $match ) { return '[' === $match[1] && ']' === $match[6] ? $match[0] : '[' . $match[0] . ']'; }, $title );
 }
 
-/** The kept parts of a language. In block mode, text outside blocks becomes Custom HTML blocks. */
+/**
+ * The kept parts of a language. In block mode, text outside blocks becomes Custom HTML blocks.
+ *
+ * @param array[] $chunks From qtrad_readable_without().
+ * @return array text; parts as in the map, the first two offsets counting from the start of this text.
+ */
 function qtrad_readable_body( $chunks, $block_mode ) {
-	$body = '';
-	$html = '';
+	$body  = '';
+	$parts = array();
+	$html  = '';
+	$from  = 0;
+	$to    = 0;
+	$flush = function () use ( &$body, &$parts, &$html, &$from, &$to ) {
+		if ( '' !== trim( $html ) ) {
+			$start   = strlen( $body );
+			$body   .= qtrad_readable_html( $html, true );
+			$parts[] = array( $start, strlen( $body ), $from, $to, false );
+			$body   .= "\n\n";
+		}
+		$html = '';
+	};
 	foreach ( $chunks as $chunk ) {
-		if ( ! $block_mode || 'html' === $chunk['type'] ) {
-			$html .= $chunk['text'];
+		if ( $block_mode && 'html' === $chunk['type'] ) {
+			$from  = '' === $html ? $chunk['pieces'][0][0] : $from;
+			$html .= implode( '', array_column( $chunk['pieces'], 2 ) );
+			$to    = $chunk['pieces'][ count( $chunk['pieces'] ) - 1 ][1];
 			continue;
 		}
-		$body .= ( '' === trim( $html ) ? '' : qtrad_readable_html( $html, true ) . "\n\n" ) . trim( $chunk['text'] ) . "\n\n";
-		$html  = '';
+		$flush();
+		foreach ( $chunk['pieces'] as $piece ) {
+			$parts[] = array( strlen( $body ), strlen( $body ) + strlen( $piece[2] ), $piece[0], $piece[1], true );
+			$body   .= $piece[2];
+		}
+		$body .= $block_mode ? "\n\n" : '';
 	}
-	return $body . ( '' === trim( $html ) ? '' : qtrad_readable_html( $html, $block_mode ) );
+	$flush();
+	// Without the white space at both ends.
+	$skip = strlen( $body ) - strlen( ltrim( $body ) );
+	$body = trim( $body );
+	$kept = array();
+	foreach ( $parts as $part ) {
+		$start = max( 0, $skip - $part[0] );
+		$end   = max( 0, $part[1] - $skip - strlen( $body ) );
+		if ( $part[1] - $part[0] > $start + $end ) {
+			$kept[] = array( $part[0] + $start - $skip, $part[1] - $end - $skip, $part[2] + $start, $part[3] - $end, $part[4] );
+		}
+	}
+	return array( 'text' => $body, 'parts' => $kept );
 }
 
 function qtrad_readable_html( $html, $block_mode ) {
 	return $block_mode ? "<!-- wp:html -->\n" . trim( shortcode_unautop( wpautop( trim( $html ) ) ) ) . "\n<!-- /wp:html -->" : trim( $html );
 }
 
-/** "Read more" and page breaks would cut the post inside an accordion. */
-function qtrad_readable_without_breaks( $text ) {
-	return preg_replace( array( '~<!--\s+wp:(more|nextpage)\b(?:(?!-->).)*-->.*?<!--\s+/wp:\1\s+-->\s*~s', '~<!--(?:more(?:(?!-->).)*|nextpage|noteaser)-->~s' ), '', $text );
+/** "Read more" and page breaks, which would cut the post inside an accordion. */
+function qtrad_readable_breaks() {
+	return '~<!--\s+wp:(more|nextpage)\b(?:(?!-->).)*-->.*?<!--\s+/wp:\1\s+-->\s*|<!--(?:more(?:(?!-->).)*|nextpage|noteaser)-->~s';
 }
 
-function qtrad_readable_is_shortcode( $text ) {
-	return '' !== $text && false !== strpos( $text, '[' ) && '' === trim( preg_replace( '/' . get_shortcode_regex() . '/', '', $text ) );
+/**
+ * A part of a text without breaks and without what is already in the main text.
+ *
+ * @param array   $chunk    From qtrad_readable_chunks().
+ * @param array[] $repeated Ranges of the whole text to leave out: list of array( start, end, 'once' ).
+ * @return array type; pieces: list of array( start, end, text ), none if nothing is left; left: ranges left out.
+ */
+function qtrad_readable_without( $chunk, $repeated ) {
+	$text = $chunk['text'];
+	$size = strlen( $text );
+	$cuts = array();
+	$left = array();
+	foreach ( $repeated as $range ) {
+		$start = $range[0] - $chunk['start'];
+		if ( $start >= 0 && $range[1] - $chunk['start'] <= $size ) {
+			// With the white space before it, so that no blank lines stay behind.
+			$cuts[] = array( strlen( rtrim( substr( $text, 0, $start ) ) ), $range[1] - $chunk['start'] );
+			$left[] = $range;
+		}
+	}
+	preg_match_all( qtrad_readable_breaks(), $text, $matches, PREG_OFFSET_CAPTURE );
+	foreach ( $matches[0] as $match ) {
+		$end    = $match[1] + strlen( $match[0] );
+		$inside = false;
+		foreach ( $cuts as $cut ) {
+			$inside = $inside || ( $match[1] < $cut[1] && $end > $cut[0] );
+		}
+		if ( ! $inside ) {
+			$cuts[] = array( $match[1], $end );
+			$left[] = array( $chunk['start'] + $match[1], $chunk['start'] + $match[1] + strlen( rtrim( $match[0] ) ), 'break' );
+		}
+	}
+	sort( $cuts );
+	sort( $left );
+	$pieces = array();
+	$rest   = '';
+	$from   = 0;
+	$to     = $size;
+	if ( 'block' === $chunk['type'] ) {
+		$from = $size - strlen( ltrim( $text ) );
+		$to   = strlen( rtrim( $text ) );
+	}
+	foreach ( array_merge( $cuts, array( array( $to, $to ) ) ) as $cut ) {
+		if ( $cut[0] > $from ) {
+			$piece    = substr( $text, $from, $cut[0] - $from );
+			$pieces[] = array( $chunk['start'] + $from, $chunk['start'] + $cut[0], $piece );
+			$rest    .= $piece;
+		}
+		$from = max( $from, $cut[1] );
+	}
+	// A group or column around nothing but a form has nothing left to show.
+	$empty = '' === trim( $rest ) || ( $cuts && '' === trim( preg_replace( '~<!--\s+/?wp:(?:group|columns?)\b(?:(?!-->).)*-->|</?div\b[^>]*>~s', '', $rest ) ) );
+	return array( 'type' => $chunk['type'], 'pieces' => $empty ? array() : $pieces, 'left' => $left );
+}
+
+/**
+ * Blocks that run or show something a page should have once: forms, galleries, carts and lists
+ * WordPress puts together itself. The same one in two languages is not repeated in an accordion.
+ * All other blocks are, also unknown ones: a repeated element does less harm than a missing text.
+ */
+function qtrad_readable_once_blocks() {
+	/**
+	 * Blocks that an accordion leaves out when the main text has the same one.
+	 *
+	 * @param string[] $names Block names.
+	 */
+	return (array) apply_filters( 'qtrad_readable_once_blocks', array(
+		'core/archives', 'core/calendar', 'core/categories', 'core/comments', 'core/gallery', 'core/latest-comments', 'core/latest-posts', 'core/legacy-widget',
+		'core/loginout', 'core/navigation', 'core/page-list', 'core/playlist', 'core/post-comments-form', 'core/query', 'core/rss', 'core/search', 'core/tag-cloud',
+		'contact-form-7/contact-form-selector', 'everest-forms/form-selector', 'fluentfom/guten-block', 'formidable/simple-form', 'forminator/forms', 'forminator/polls', 'forminator/quizzes',
+		'gravityforms/form', 'jetpack/contact-form', 'jetpack/subscriptions', 'mailchimp-for-wp/form', 'mailpoet/subscription-form-block', 'ninja-forms/form', 'srfm/form', 'wpforms/form-selector',
+		'woocommerce/all-products', 'woocommerce/cart', 'woocommerce/checkout', 'woocommerce/classic-shortcode', 'woocommerce/customer-account', 'woocommerce/handpicked-products', 'woocommerce/mini-cart', 'woocommerce/product-best-sellers',
+		'qtrad/language-switcher',
+	) );
+}
+
+/** The same for shortcodes, in a Shortcode block or on a line of their own. */
+function qtrad_readable_once_shortcodes() {
+	/**
+	 * Shortcodes that an accordion leaves out when the main text has the same one.
+	 *
+	 * @param string[] $names Shortcode names.
+	 */
+	return (array) apply_filters( 'qtrad_readable_once_shortcodes', array(
+		'gallery', 'playlist', 'contact-form', 'contact-form-7', 'everest_form', 'fluentform', 'formidable', 'forminator_form', 'forminator_poll', 'forminator_quiz', 'gravityform',
+		'jetpack_subscription_form', 'mailpoet_form', 'mc4wp_form', 'ninja_form', 'ninja_forms', 'sureforms', 'wpforms', 'best_selling_products', 'featured_products', 'product_categories', 'product_category', 'products',
+		'recent_products', 'sale_products', 'top_rated_products', 'woocommerce_cart', 'woocommerce_checkout', 'woocommerce_my_account', 'woocommerce_order_tracking', 'qtrad_switcher',
+	) );
+}
+
+/**
+ * Where a text has something of these two lists, at any depth.
+ *
+ * @return array[] array( start, end, text ), none inside another.
+ */
+function qtrad_readable_once( $text, $chunks ) {
+	$names  = array_flip( qtrad_readable_once_blocks() );
+	$ranges = array();
+	foreach ( $chunks as $chunk ) {
+		$trimmed = trim( $chunk['text'] );
+		if ( 'html' === $chunk['type'] && qtrad_readable_is_once_shortcode( $trimmed ) ) {
+			$start    = $chunk['start'] + strpos( $chunk['text'], $trimmed );
+			$ranges[] = array( $start, $start + strlen( $trimmed ), $trimmed );
+		}
+	}
+	$open = array();
+	preg_match_all( qtrad_readable_delimiter(), $text, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE );
+	foreach ( $matches as $match ) {
+		$start = $match[0][1];
+		$end   = $start + strlen( $match[0][0] );
+		if ( '' === $match[1][0] ) {
+			$open[] = array( $start, $end, ( '' === $match[2][0] ? 'core/' : $match[2][0] ) . $match[3][0] );
+			if ( empty( $match[5][0] ) ) {
+				continue;
+			}
+		}
+		$block = array_pop( $open );
+		$inner = substr( $text, $block[1], $start - $block[1] );
+		if ( isset( $names[ $block[2] ] ) || ( 'core/shortcode' === $block[2] && qtrad_readable_is_once_shortcode( trim( $inner ) ) ) ) {
+			while ( $ranges && $ranges[ count( $ranges ) - 1 ][0] > $block[0] ) {
+				array_pop( $ranges );
+			}
+			$ranges[] = array( $block[0], $end, substr( $text, $block[0], $end - $block[0] ) );
+		}
+	}
+	return $ranges;
+}
+
+function qtrad_readable_is_once_shortcode( $text ) {
+	$names = qtrad_readable_once_shortcodes();
+	return '' !== $text && $names && '[' === $text[0] && '' === trim( preg_replace( '/' . get_shortcode_regex( $names ) . '/', '', $text ) );
+}
+
+/** The pattern of WordPress's block parser: closing, namespace, name, attributes, without content. */
+function qtrad_readable_delimiter() {
+	return '~<!--\s+(/)?wp:([a-z][a-z0-9_-]*/)?([a-z][a-z0-9_-]*)\s+({(?:(?:[^}]+|}+(?=})|(?!}\s+/?-->).)*+)?}\s+)?(/)?-->~s';
 }
 
 /** Whether a part of a text has something only this language has. */
@@ -304,12 +501,6 @@ function qtrad_readable_is_own( $chunk, $text ) {
 	return false;
 }
 
-/** Blocks inside other blocks that run code rather than hold text: shortcodes and those without saved markup. */
-function qtrad_readable_inner_blocks( $text ) {
-	preg_match_all( '~<!--\s+wp:shortcode\s+-->.*?<!--\s+/wp:shortcode\s+-->|<!--\s+wp:(?:(?!-->).)*/-->~s', $text, $matches );
-	return array_values( array_unique( $matches[0] ) );
-}
-
 /**
  * Cut a text into its outermost parts: blocks, and in text outside blocks elements,
  * paragraphs and lines that are a shortcode. Joined, the parts are the text again.
@@ -320,8 +511,7 @@ function qtrad_readable_chunks( $text ) {
 	$chunks = array();
 	$depth  = array();
 	$from   = 0;
-	// The delimiter pattern of WordPress's block parser.
-	$count = preg_match_all( '~<!--\s+(/)?wp:([a-z][a-z0-9_-]*/)?([a-z][a-z0-9_-]*)\s+({(?:(?:[^}]+|}+(?=})|(?!}\s+/?-->).)*+)?}\s+)?(/)?-->~s', $text, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE );
+	$count = preg_match_all( qtrad_readable_delimiter(), $text, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE );
 	if ( false === $count || null === qtrad_readable_boundaries( $text ) ) {
 		return null;
 	}
@@ -441,7 +631,7 @@ function qtrad_readable_text_boundaries( $html, $from, $to ) {
 		foreach ( $matches as $match ) {
 			$start = $from + $match[0][1];
 			$end   = $start + strlen( $match[0][0] );
-			if ( ( 0 === $start || "\n" === $html[ $start - 1 ] ) && ( strlen( $html ) === $end || "\n" === $html[ $end - 1 ] ) && qtrad_readable_is_shortcode( $match[1][0] ) ) {
+			if ( ( 0 === $start || "\n" === $html[ $start - 1 ] ) && ( strlen( $html ) === $end || "\n" === $html[ $end - 1 ] ) && qtrad_readable_is_once_shortcode( trim( $match[1][0] ) ) ) {
 				array_push( $cuts, $start, $end );
 			}
 		}

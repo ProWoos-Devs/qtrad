@@ -26,6 +26,7 @@ foreach ($options as $name => $value) { $before[$name] = get_option($name); upda
 qtrad_reset_config();
 register_post_type('product', array('public' => true, 'supports' => array('title', 'editor', 'excerpt')));
 add_shortcode('audit_form', function() { return '<form>form</form>'; });
+add_filter('qtrad_readable_once_shortcodes', function($names) { return array_merge($names, array('audit_form')); });
 add_shortcode('audit_year', function() { return '2026'; });
 
 function row($content, $title = 'T', $excerpt = '', $type = 'post') {
@@ -94,6 +95,29 @@ check('A shortcode inside a sentence stays', 2, substr_count($done, '[audit_year
 $group = function($text) use ($form) { return "<!-- wp:group -->\n<div class=\"wp-block-group\">" . p($text) . "\n\n$form\n\n<!-- wp:latest-posts /--></div>\n<!-- /wp:group -->"; };
 $done = convert('[:en]' . $group('Hello') . '[:de]' . $group('Hallo') . '[:]')['post_content'];
 check('Nor does one inside another block repeat', array(1, 1, true), array(substr_count($done, '[audit_form'), substr_count($done, 'wp:latest-posts'), strpos(accordion($done, 'de'), "<div class=\"wp-block-group\">" . p('Hallo') . '</div>') !== false));
+// Only known elements are left out: what is the same in two languages is text like any other.
+$same = function($text, $en = 'Hello', $de = 'Hallo') { $done = convert('[:en]' . p($en) . "\n\n$text" . '[:de]' . p($de) . "\n\n$text" . '[:]')['post_content']; return array(substr_count($done, $text), strpos((string) accordion($done, 'de'), $text) !== false); };
+$heading = "<!-- wp:heading -->\n<h2 class=\"wp-block-heading\">FAQ</h2>\n<!-- /wp:heading -->";
+$code = "<!-- wp:code -->\n<pre class=\"wp-block-code\"><code>npm  install\n\n\tqtrad</code></pre>\n<!-- /wp:code -->";
+foreach (array('heading' => $heading, 'code sample' => $code, 'paragraph' => p('ProWoos'), 'image' => $image, 'unknown block' => '<!-- wp:audit/unknown {"id":5} /-->', 'unknown shortcode' => "<!-- wp:shortcode -->\n[audit_year]\n<!-- /wp:shortcode -->", 'synced pattern' => '<!-- wp:block {"ref":5} /-->') as $label => $text) {
+    check("The same $label is in both languages", array(2, true), $same($text));
+}
+$gallery = "<!-- wp:gallery {\"linkTo\":\"none\"} -->\n<figure class=\"wp-block-gallery\">$image</figure>\n<!-- /wp:gallery -->";
+$search = '<!-- wp:search {"label":"Search"} /-->';
+foreach (array('gallery' => $gallery, 'search form' => $search, 'contact form' => '<!-- wp:contact-form-7/contact-form-selector {"id":3} --><div>[contact-form-7 id="3"]</div><!-- /wp:contact-form-7/contact-form-selector -->', 'gallery shortcode' => "<!-- wp:shortcode -->\n[gallery ids=\"1,2\"]\n<!-- /wp:shortcode -->") as $label => $text) {
+    check("The same $label is there once", array(1, false), $same($text));
+}
+check('A form that differs is in both languages', 2, substr_count(convert('[:en]' . p('a') . str_replace('Search', 'Find', $search) . '[:de]' . p('b') . $search . '[:]')['post_content'], 'wp:search'));
+$nest = function($text) use ($heading, $code, $gallery, $search) { return "<!-- wp:columns -->\n<div class=\"wp-block-columns\"><!-- wp:column -->\n<div class=\"wp-block-column\">$heading\n\n" . p($text) . "\n\n$code\n\n<!-- wp:audit/unknown /-->\n\n$gallery\n\n$search</div>\n<!-- /wp:column --></div>\n<!-- /wp:columns -->"; };
+$inside = accordion(convert('[:en]' . $nest('Hello') . '[:de]' . $nest('Hallo') . '[:]')['post_content'], 'de');
+check('Nested: text and unknown blocks stay, known elements go', array(true, true, true, true, false, false), array_map(function($text) use ($inside) { return strpos($inside, $text) !== false; }, array($heading, $code, p('Hallo'), 'wp:audit/unknown', 'wp:gallery', 'wp:search')));
+$done = convert('[:en]' . $nest('Same') . '[:de]' . $nest('Same') . '[:]');
+check('A nested block that is the same as a whole is shown too', array(array('de'), true), array($done['accordions'], strpos(accordion($done['post_content'], 'de'), p('Same')) !== false));
+$done = convert('[:en]' . "$heading\n\n" . p('ProWoos') . '[:de]' . "$heading\n\n" . p('ProWoos') . '[:]');
+check('A translation that is the same throughout is shown', array(array('de'), 2, 2), array($done['accordions'], substr_count($done['post_content'], 'FAQ'), substr_count($done['post_content'], 'ProWoos')));
+check('So is one in classic text', array(array('de'), 2), (function($done) { return array($done['accordions'], substr_count($done['post_content'], '<pre>npm  install</pre>')); })(convert("[:en]<h2>FAQ</h2>\n<pre>npm  install</pre>[:de]<h2>FAQ</h2>\n<pre>npm  install</pre>[:]")));
+$only = "<!-- wp:group -->\n<div class=\"wp-block-group\">$search</div>\n<!-- /wp:group -->";
+check('A translation that is only the same form has no accordion', array(), convert('[:en]' . p('Hello') . $only . '[:de]' . $only . '[:]')['accordions']);
 check('A shortcode in a title does not run', true, strpos(convert('[:en]a[:de]b[:]', '[:en]T[:de]Neu [audit_form][:]')['post_content'], 'Neu [[audit_form]]') !== false);
 check('And prints as written', true, strpos(apply_filters('the_content', convert('[:en]a[:de]b[:]', '[:en]T[:de]Neu [audit_form][:]')['post_content']), 'Neu [audit_form]</h3>') !== false);
 check('Titles become valid headings', true, strpos(convert('[:en]a[:de]b[:]', '[:en]T[:de]A & B < C <em>D[:]')['post_content'], '>A &amp; B &lt; C <em>D</em></h3>') !== false);
@@ -139,6 +163,22 @@ check('Block accordion on the page', array(1, 1, false), array(preg_match('~<det
 // Chunks joined are the text again.
 $samples = array($classic, $blocks, "a\r\n\r\nb\n[audit_form]\nc <hr/> d<div>x\n\ny</div>\n\n\n", '<!-- wp:a {"x":"}"} /-->text<!-- wp:b/c --><p>q</p><!-- /wp:b/c -->', '');
 check('Cutting a text loses nothing', $samples, array_map(function($text) { return implode('', array_column(qtrad_readable_chunks($text), 'text')); }, $samples));
+
+// The map: every copied part is the same bytes in both places.
+$maps = array();
+foreach (array('Costs [:en]ten[:de]zehn <!--more-->mehr[:] EUR.', '[:en]' . $nest('Hello') . "[:de]  \n" . $nest('Hallo') . "\n\n" . p('Ende') . '[:]', "[:en]Hello\n\n[gallery]\n\nBye[:de]\nHallo\n\n[gallery]\n\nAde  [:]", '[:en]' . p('a') . "[:de]Eins\n\nZwei" . p('b') . 'Drei[:]') as $text) {
+    $fields = array('post_title' => qtrad_readable_field('[:en]a[:de]b[:]'), 'post_excerpt' => qtrad_readable_field('[:en]Short[:de]Kurz[:]'), 'post_content' => qtrad_readable_field($text));
+    $done = qtrad_readable_content($fields, true, '');
+    $de = $fields['post_content']['texts']['de']['text'];
+    $bad = 0; $copied = '';
+    foreach ($done['map']['sections']['de']['parts'] as $part) {
+        $value = substr($done['value'], $part[0], $part[1] - $part[0]);
+        $bad += $part[4] ? (int) ($value !== substr($de, $part[2], $part[3] - $part[2])) : (int) (strpos($value, '<!-- wp:html -->') !== 0);
+    }
+    $intro = $done['map']['sections']['de']['intro'];
+    $maps[] = array($bad, strpos(substr($done['value'], $intro[0], $intro[1] - $intro[0]), 'Kurz') !== false, count($done['map']['sections']['de']['left']));
+}
+check('The map leads from each part to its original', array(array(0, true, 1), array(0, true, 2), array(0, true, 1), array(0, true, 0)), $maps);
 
 // The store. Only the fixtures of this suite may have markers.
 $wpdb->query("DROP TABLE IF EXISTS {$wpdb->prefix}qtrad_originals");

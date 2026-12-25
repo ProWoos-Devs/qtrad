@@ -30,7 +30,7 @@
                     "de": "Sterne v1",
                     "es": "Estrellas v1"
                 },
-                "path": "\/certificates\/certificate-v1\/?course_id=5059&cert-nonce=1ba96051dc"
+                "path": "\/certificates\/certificate-v1\/?course_id=5059&cert-nonce=69f31a718f"
             },
             "v2": {
                 "course": 5062,
@@ -40,7 +40,7 @@
                     "de": "Sterne v2",
                     "es": "Estrellas v2"
                 },
-                "path": "\/certificates\/certificate-v2\/?course_id=5062&cert-nonce=bb321c0ea8"
+                "path": "\/certificates\/certificate-v2\/?course_id=5062&cert-nonce=fa014be541"
             }
         },
         "profile_path": "\/profile\/",

@@ -2,7 +2,7 @@
 
 All notable changes to **qTrad** are documented in this file. From 1.3.0 on, the same entries appear in the Changelog section of `qtrad/readme.txt`. Versions 1.0.0 to 1.2.1 are the builds made before this repository existed.
 
-## [1.14.8] - 2026-12-24
+## [1.14.8] - 2026-12-25
 
 - Undo and redo no longer mix languages. In the block editor, undoing past a change of language takes you back to that language with its own text; before, the text of one language could end up in, and be saved as, another. In the classic visual editor, undo stays within the language on screen.
 - Block editor: Save and Publish stay available while a language without texts is on screen, as long as another language has some. The last text of a language can be removed and saved there too.

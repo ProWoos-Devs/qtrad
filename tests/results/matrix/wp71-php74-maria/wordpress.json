@@ -5,8 +5,8 @@
     },
     "browser_post_id": 5009,
     "browser_post_slug": "qtrad-audit-browser",
-    "passed": 395,
-    "total": 395,
+    "passed": 406,
+    "total": 406,
     "cases": [
         {
             "case": "Canonical activation file is qtrad.php",
@@ -1355,6 +1355,76 @@
             }
         },
         {
+            "case": "a \"more\" tag added at the end is saved",
+            "pass": true,
+            "expected": "[:en]Tea[:de]Tee[:]<!--more-->",
+            "actual": "[:en]Tea[:de]Tee[:]<!--more-->"
+        },
+        {
+            "case": "and removed again",
+            "pass": true,
+            "expected": "[:en]Tea[:de]Tee[:]",
+            "actual": "[:en]Tea[:de]Tee[:]"
+        },
+        {
+            "case": "removed after an autosave had added it",
+            "pass": true,
+            "expected": "[:en]Tea[:de]Tee[:]",
+            "actual": "[:en]Tea[:de]Tee[:]"
+        },
+        {
+            "case": "an autosaved one is not added twice",
+            "pass": true,
+            "expected": "[:en]Tea[:de]Tee[:]<!--more-->",
+            "actual": "[:en]Tea[:de]Tee[:]<!--more-->"
+        },
+        {
+            "case": "one of two is removed",
+            "pass": true,
+            "expected": "[:en]Tea[:de]Tee[:]<!--more-->",
+            "actual": "[:en]Tea[:de]Tee[:]<!--more-->"
+        },
+        {
+            "case": "a \"more\" tag another language needs stays",
+            "pass": true,
+            "expected": "[:en]Tea 2[:de]Tee[:]<!--more-->[:de]Mehr[:]",
+            "actual": "[:en]Tea 2[:de]Tee[:]<!--more-->[:de]Mehr[:]"
+        },
+        {
+            "case": "an edit elsewhere in the text keeps the tag at the end",
+            "pass": true,
+            "expected": "[:en]Tea 2[:de]Tee[:]<!--more-->",
+            "actual": "[:en]Tea 2[:de]Tee[:]<!--more-->"
+        },
+        {
+            "case": "a language nobody edited does not lose one added elsewhere",
+            "pass": true,
+            "expected": "[:en]Tea[:de]Tee 2[:]<!--more-->",
+            "actual": "[:en]Tea[:de]Tee 2[:]<!--more-->"
+        },
+        {
+            "case": "removing a whole text keeps the tag of the others",
+            "pass": true,
+            "expected": "[:de]Tee[:]<!--more-->",
+            "actual": "[:de]Tee[:]<!--more-->"
+        },
+        {
+            "case": "and so does a first text",
+            "pass": true,
+            "expected": "[:en]New[:de]Tee[:]<!--more-->",
+            "actual": "[:en]New[:de]Tee[:]<!--more-->"
+        },
+        {
+            "case": "a newer text is still a conflict",
+            "pass": true,
+            "expected": [
+                "en"
+            ],
+            "actual": [
+                "en"
+            ]
+        },
+        {
             "case": "a form that shows an empty language is saved",
             "pass": true,
             "expected": "[:en]Changed[:]",
@@ -1645,26 +1715,26 @@
             "pass": true,
             "expected": {
                 "languages": "de,en",
-                "build": 2909484491,
+                "build": 2479396555,
                 "pass": "done",
                 "next": 87,
-                "since": 1798076219,
+                "since": 1798149769,
                 "top": 96,
-                "started": 1798076219,
+                "started": 1798149769,
                 "ready": true,
-                "checked": 1798076219,
+                "checked": 1798149769,
                 "errors": 0
             },
             "actual": {
                 "languages": "de,en",
-                "build": 2909484491,
+                "build": 2479396555,
                 "pass": "done",
                 "next": 87,
-                "since": 1798076219,
+                "since": 1798149769,
                 "top": 96,
-                "started": 1798076219,
+                "started": 1798149769,
                 "ready": true,
-                "checked": 1798076219,
+                "checked": 1798149769,
                 "errors": 0
             }
         },
@@ -2405,32 +2475,32 @@
         {
             "case": "post link takes the slug of its language",
             "pass": true,
-            "expected": "http://127.0.0.1:8931/s6b2c773baea52-hallo/",
-            "actual": "http://127.0.0.1:8931/s6b2c773baea52-hallo/"
+            "expected": "http://127.0.0.1:8931/s6b2d96895f427-hallo/",
+            "actual": "http://127.0.0.1:8931/s6b2d96895f427-hallo/"
         },
         {
             "case": "qTranslate Slug meta is read",
             "pass": true,
-            "expected": "http://127.0.0.1:8931/s6b2c773baea52-hola/",
-            "actual": "http://127.0.0.1:8931/s6b2c773baea52-hola/"
+            "expected": "http://127.0.0.1:8931/s6b2d96895f427-hola/",
+            "actual": "http://127.0.0.1:8931/s6b2d96895f427-hola/"
         },
         {
             "case": "language without a translated slug keeps the stored one",
             "pass": true,
-            "expected": "http://127.0.0.1:8931/s6b2c773baea52-hello/",
-            "actual": "http://127.0.0.1:8931/s6b2c773baea52-hello/"
+            "expected": "http://127.0.0.1:8931/s6b2d96895f427-hello/",
+            "actual": "http://127.0.0.1:8931/s6b2d96895f427-hello/"
         },
         {
             "case": "links follow the current language",
             "pass": true,
-            "expected": "http://127.0.0.1:8931/s6b2c773baea52-hallo/",
-            "actual": "http://127.0.0.1:8931/s6b2c773baea52-hallo/"
+            "expected": "http://127.0.0.1:8931/s6b2d96895f427-hallo/",
+            "actual": "http://127.0.0.1:8931/s6b2d96895f427-hallo/"
         },
         {
             "case": "language-neutral links keep the stored slug",
             "pass": true,
-            "expected": "http://127.0.0.1:8931/s6b2c773baea52-hello/",
-            "actual": "http://127.0.0.1:8931/s6b2c773baea52-hello/"
+            "expected": "http://127.0.0.1:8931/s6b2d96895f427-hello/",
+            "actual": "http://127.0.0.1:8931/s6b2d96895f427-hello/"
         },
         {
             "case": "SEO URL of another language uses its slug",
@@ -2441,26 +2511,26 @@
         {
             "case": "child page link uses the translated slug of its parent",
             "pass": true,
-            "expected": "http://127.0.0.1:8931/s6b2c773baea52-eltern/s6b2c773baea52-child/",
-            "actual": "http://127.0.0.1:8931/s6b2c773baea52-eltern/s6b2c773baea52-child/"
+            "expected": "http://127.0.0.1:8931/s6b2d96895f427-eltern/s6b2d96895f427-child/",
+            "actual": "http://127.0.0.1:8931/s6b2d96895f427-eltern/s6b2d96895f427-child/"
         },
         {
             "case": "page link translates every level",
             "pass": true,
-            "expected": "http://127.0.0.1:8931/s6b2c773baea52-eltern/s6b2c773baea52-kind/",
-            "actual": "http://127.0.0.1:8931/s6b2c773baea52-eltern/s6b2c773baea52-kind/"
+            "expected": "http://127.0.0.1:8931/s6b2d96895f427-eltern/s6b2d96895f427-kind/",
+            "actual": "http://127.0.0.1:8931/s6b2d96895f427-eltern/s6b2d96895f427-kind/"
         },
         {
             "case": "category link uses the translated slug of its parent",
             "pass": true,
-            "expected": "http://127.0.0.1:8931/category/s6b2c773baea52-kategorie/s6b2c773baea52-sub/",
-            "actual": "http://127.0.0.1:8931/category/s6b2c773baea52-kategorie/s6b2c773baea52-sub/"
+            "expected": "http://127.0.0.1:8931/category/s6b2d96895f427-kategorie/s6b2d96895f427-sub/",
+            "actual": "http://127.0.0.1:8931/category/s6b2d96895f427-kategorie/s6b2d96895f427-sub/"
         },
         {
             "case": "category link without a translation is unchanged",
             "pass": true,
-            "expected": "http://127.0.0.1:8931/category/s6b2c773baea52-cat/s6b2c773baea52-sub/",
-            "actual": "http://127.0.0.1:8931/category/s6b2c773baea52-cat/s6b2c773baea52-sub/"
+            "expected": "http://127.0.0.1:8931/category/s6b2d96895f427-cat/s6b2d96895f427-sub/",
+            "actual": "http://127.0.0.1:8931/category/s6b2d96895f427-cat/s6b2d96895f427-sub/"
         },
         {
             "case": "path swap leaves host and query alone",
@@ -2471,122 +2541,122 @@
         {
             "case": "translated post address maps to the stored one",
             "pass": true,
-            "expected": "/s6b2c773baea52-hello/",
-            "actual": "/s6b2c773baea52-hello/"
+            "expected": "/s6b2d96895f427-hello/",
+            "actual": "/s6b2d96895f427-hello/"
         },
         {
             "case": "page number and query string survive the mapping",
             "pass": true,
-            "expected": "/s6b2c773baea52-hello/2/?x=1",
-            "actual": "/s6b2c773baea52-hello/2/?x=1"
+            "expected": "/s6b2d96895f427-hello/2/?x=1",
+            "actual": "/s6b2d96895f427-hello/2/?x=1"
         },
         {
             "case": "slug of another language is not mapped",
             "pass": true,
-            "expected": "/s6b2c773baea52-hallo/",
-            "actual": "/s6b2c773baea52-hallo/"
+            "expected": "/s6b2d96895f427-hallo/",
+            "actual": "/s6b2d96895f427-hallo/"
         },
         {
             "case": "stored address is left alone",
             "pass": true,
-            "expected": "/s6b2c773baea52-hello/",
-            "actual": "/s6b2c773baea52-hello/"
+            "expected": "/s6b2d96895f427-hello/",
+            "actual": "/s6b2d96895f427-hello/"
         },
         {
             "case": "translated page path maps to the stored path",
             "pass": true,
-            "expected": "/s6b2c773baea52-parent/s6b2c773baea52-child/",
-            "actual": "/s6b2c773baea52-parent/s6b2c773baea52-child/"
+            "expected": "/s6b2d96895f427-parent/s6b2d96895f427-child/",
+            "actual": "/s6b2d96895f427-parent/s6b2d96895f427-child/"
         },
         {
             "case": "translated parent with a stored child maps",
             "pass": true,
-            "expected": "/s6b2c773baea52-parent/s6b2c773baea52-child/",
-            "actual": "/s6b2c773baea52-parent/s6b2c773baea52-child/"
+            "expected": "/s6b2d96895f427-parent/s6b2d96895f427-child/",
+            "actual": "/s6b2d96895f427-parent/s6b2d96895f427-child/"
         },
         {
             "case": "translated category feed maps to the stored path",
             "pass": true,
-            "expected": "/category/s6b2c773baea52-cat/s6b2c773baea52-sub/feed/",
-            "actual": "/category/s6b2c773baea52-cat/s6b2c773baea52-sub/feed/"
+            "expected": "/category/s6b2d96895f427-cat/s6b2d96895f427-sub/feed/",
+            "actual": "/category/s6b2d96895f427-cat/s6b2d96895f427-sub/feed/"
         },
         {
             "case": "PATH_INFO and PHP_SELF follow the mapped path",
             "pass": true,
             "expected": [
-                "/s6b2c773baea52-hello/",
-                "/index.php/s6b2c773baea52-hello/"
+                "/s6b2d96895f427-hello/",
+                "/index.php/s6b2d96895f427-hello/"
             ],
             "actual": [
-                "/s6b2c773baea52-hello/",
-                "/index.php/s6b2c773baea52-hello/"
+                "/s6b2d96895f427-hello/",
+                "/index.php/s6b2d96895f427-hello/"
             ]
         },
         {
             "case": "category in the post address is translated",
             "pass": true,
-            "expected": "http://127.0.0.1:8931/s6b2c773baea52-kategorie/s6b2c773baea52-sub/s6b2c773baea52-hallo/",
-            "actual": "http://127.0.0.1:8931/s6b2c773baea52-kategorie/s6b2c773baea52-sub/s6b2c773baea52-hallo/"
+            "expected": "http://127.0.0.1:8931/s6b2d96895f427-kategorie/s6b2d96895f427-sub/s6b2d96895f427-hallo/",
+            "actual": "http://127.0.0.1:8931/s6b2d96895f427-kategorie/s6b2d96895f427-sub/s6b2d96895f427-hallo/"
         },
         {
             "case": "post under a translated category maps to the stored address",
             "pass": true,
-            "expected": "/s6b2c773baea52-cat/s6b2c773baea52-sub/s6b2c773baea52-plain/",
-            "actual": "/s6b2c773baea52-cat/s6b2c773baea52-sub/s6b2c773baea52-plain/"
+            "expected": "/s6b2d96895f427-cat/s6b2d96895f427-sub/s6b2d96895f427-plain/",
+            "actual": "/s6b2d96895f427-cat/s6b2d96895f427-sub/s6b2d96895f427-plain/"
         },
         {
             "case": "post slug stays stored where a request could not be mapped back",
             "pass": true,
-            "expected": "http://127.0.0.1:8931/s6b2c773baea52-hello-120/",
-            "actual": "http://127.0.0.1:8931/s6b2c773baea52-hello-120/"
+            "expected": "http://127.0.0.1:8931/s6b2d96895f427-hello-120/",
+            "actual": "http://127.0.0.1:8931/s6b2d96895f427-hello-120/"
         },
         {
             "case": "post name with an extension is translated",
             "pass": true,
-            "expected": "http://127.0.0.1:8931/s6b2c773baea52-hallo.html",
-            "actual": "http://127.0.0.1:8931/s6b2c773baea52-hallo.html"
+            "expected": "http://127.0.0.1:8931/s6b2d96895f427-hallo.html",
+            "actual": "http://127.0.0.1:8931/s6b2d96895f427-hallo.html"
         },
         {
             "case": "post name with an extension maps to the stored address",
             "pass": true,
-            "expected": "/s6b2c773baea52-hello.html",
-            "actual": "/s6b2c773baea52-hello.html"
+            "expected": "/s6b2d96895f427-hello.html",
+            "actual": "/s6b2d96895f427-hello.html"
         },
         {
             "case": "new translated slug is stored in the qTranslate-XT key",
             "pass": true,
             "expected": [
-                "s6b2c773baea52-neu",
-                "s6b2c773baea52-neu"
+                "s6b2d96895f427-neu",
+                "s6b2d96895f427-neu"
             ],
             "actual": [
-                "s6b2c773baea52-neu",
-                "s6b2c773baea52-neu"
+                "s6b2d96895f427-neu",
+                "s6b2d96895f427-neu"
             ]
         },
         {
             "case": "slug taken by a translation in that language gets a suffix",
             "pass": true,
-            "expected": "s6b2c773baea52-hallo-2",
-            "actual": "s6b2c773baea52-hallo-2"
+            "expected": "s6b2d96895f427-hallo-2",
+            "actual": "s6b2d96895f427-hallo-2"
         },
         {
             "case": "slug taken by a stored slug gets a suffix",
             "pass": true,
-            "expected": "s6b2c773baea52-plain-2",
-            "actual": "s6b2c773baea52-plain-2"
+            "expected": "s6b2d96895f427-plain-2",
+            "actual": "s6b2d96895f427-plain-2"
         },
         {
             "case": "same slug is free in another language",
             "pass": true,
-            "expected": "s6b2c773baea52-hallo",
-            "actual": "s6b2c773baea52-hallo"
+            "expected": "s6b2d96895f427-hallo",
+            "actual": "s6b2d96895f427-hallo"
         },
         {
             "case": "unchanged slug keeps its value",
             "pass": true,
-            "expected": "s6b2c773baea52-plain-2",
-            "actual": "s6b2c773baea52-plain-2"
+            "expected": "s6b2d96895f427-plain-2",
+            "actual": "s6b2d96895f427-plain-2"
         },
         {
             "case": "feed names are not usable as slugs",
@@ -2611,50 +2681,50 @@
             "pass": true,
             "expected": [
                 "",
-                "s6b2c773baea52-hola",
-                "http://127.0.0.1:8931/s6b2c773baea52-hello/"
+                "s6b2d96895f427-hola",
+                "http://127.0.0.1:8931/s6b2d96895f427-hello/"
             ],
             "actual": [
                 "",
-                "s6b2c773baea52-hola",
-                "http://127.0.0.1:8931/s6b2c773baea52-hello/"
+                "s6b2d96895f427-hola",
+                "http://127.0.0.1:8931/s6b2d96895f427-hello/"
             ]
         },
         {
             "case": "page slug is unique among pages with the same parent",
             "pass": true,
-            "expected": "s6b2c773baea52-kind-2",
-            "actual": "s6b2c773baea52-kind-2"
+            "expected": "s6b2d96895f427-kind-2",
+            "actual": "s6b2d96895f427-kind-2"
         },
         {
             "case": "page slug may repeat under another parent",
             "pass": true,
-            "expected": "s6b2c773baea52-kind",
-            "actual": "s6b2c773baea52-kind"
+            "expected": "s6b2d96895f427-kind",
+            "actual": "s6b2d96895f427-kind"
         },
         {
             "case": "term slug is unique within its taxonomy",
             "pass": true,
-            "expected": "s6b2c773baea52-kategorie-2",
-            "actual": "s6b2c773baea52-kategorie-2"
+            "expected": "s6b2d96895f427-kategorie-2",
+            "actual": "s6b2d96895f427-kategorie-2"
         },
         {
             "case": "meta box saves a sanitized slug",
             "pass": true,
-            "expected": "s6b2c773baea52-uber-uns",
-            "actual": "s6b2c773baea52-uber-uns"
+            "expected": "s6b2d96895f427-uber-uns",
+            "actual": "s6b2d96895f427-uber-uns"
         },
         {
             "case": "meta box ignores a wrong nonce or another post",
             "pass": true,
-            "expected": "s6b2c773baea52-uber-uns",
-            "actual": "s6b2c773baea52-uber-uns"
+            "expected": "s6b2d96895f427-uber-uns",
+            "actual": "s6b2d96895f427-uber-uns"
         },
         {
             "case": "term form saves a sanitized slug",
             "pass": true,
-            "expected": "s6b2c773baea52-unter",
-            "actual": "s6b2c773baea52-unter"
+            "expected": "s6b2d96895f427-unter",
+            "actual": "s6b2d96895f427-unter"
         },
         {
             "case": "bases are saved sanitized, next to settings qTrad does not own",
@@ -2681,50 +2751,50 @@
         {
             "case": "category link uses the translated base",
             "pass": true,
-            "expected": "http://127.0.0.1:8931/rubrik/thema/s6b2c773baea52-kategorie/s6b2c773baea52-sub/",
-            "actual": "http://127.0.0.1:8931/rubrik/thema/s6b2c773baea52-kategorie/s6b2c773baea52-sub/"
+            "expected": "http://127.0.0.1:8931/rubrik/thema/s6b2d96895f427-kategorie/s6b2d96895f427-sub/",
+            "actual": "http://127.0.0.1:8931/rubrik/thema/s6b2d96895f427-kategorie/s6b2d96895f427-sub/"
         },
         {
             "case": "language without a translated base keeps the stored one",
             "pass": true,
-            "expected": "http://127.0.0.1:8931/category/s6b2c773baea52-cat/s6b2c773baea52-sub/",
-            "actual": "http://127.0.0.1:8931/category/s6b2c773baea52-cat/s6b2c773baea52-sub/"
+            "expected": "http://127.0.0.1:8931/category/s6b2d96895f427-cat/s6b2d96895f427-sub/",
+            "actual": "http://127.0.0.1:8931/category/s6b2d96895f427-cat/s6b2d96895f427-sub/"
         },
         {
             "case": "address under a translated base maps to the stored one",
             "pass": true,
-            "expected": "/category/s6b2c773baea52-cat/s6b2c773baea52-sub/",
-            "actual": "/category/s6b2c773baea52-cat/s6b2c773baea52-sub/"
+            "expected": "/category/s6b2d96895f427-cat/s6b2d96895f427-sub/",
+            "actual": "/category/s6b2d96895f427-cat/s6b2d96895f427-sub/"
         },
         {
             "case": "address from before the base was translated still maps",
             "pass": true,
-            "expected": "/category/s6b2c773baea52-cat/s6b2c773baea52-sub/page/2/",
-            "actual": "/category/s6b2c773baea52-cat/s6b2c773baea52-sub/page/2/"
+            "expected": "/category/s6b2d96895f427-cat/s6b2d96895f427-sub/page/2/",
+            "actual": "/category/s6b2d96895f427-cat/s6b2d96895f427-sub/page/2/"
         },
         {
             "case": "term without a translated slug maps under a translated base",
             "pass": true,
-            "expected": "/category/s6b2c773baea52-plaincat/",
-            "actual": "/category/s6b2c773baea52-plaincat/"
+            "expected": "/category/s6b2d96895f427-plaincat/",
+            "actual": "/category/s6b2d96895f427-plaincat/"
         },
         {
             "case": "custom post type link uses the translated base",
             "pass": true,
-            "expected": "http://127.0.0.1:8931/bucher/s6b2c773baea52-book/",
-            "actual": "http://127.0.0.1:8931/bucher/s6b2c773baea52-book/"
+            "expected": "http://127.0.0.1:8931/bucher/s6b2d96895f427-book/",
+            "actual": "http://127.0.0.1:8931/bucher/s6b2d96895f427-book/"
         },
         {
             "case": "custom post type address under a translated base maps to the stored one",
             "pass": true,
-            "expected": "/slugbooks/s6b2c773baea52-book/",
-            "actual": "/slugbooks/s6b2c773baea52-book/"
+            "expected": "/slugbooks/s6b2d96895f427-book/",
+            "actual": "/slugbooks/s6b2d96895f427-book/"
         },
         {
             "case": "custom post type address with translated base and slug maps",
             "pass": true,
-            "expected": "/slugbooks/s6b2c773baea52-book/",
-            "actual": "/slugbooks/s6b2c773baea52-book/"
+            "expected": "/slugbooks/s6b2d96895f427-book/",
+            "actual": "/slugbooks/s6b2d96895f427-book/"
         },
         {
             "case": "the index gives the same answers as searching post meta",
@@ -2742,40 +2812,40 @@
             "case": "new slugs are recorded",
             "pass": true,
             "expected": [
-                "de:s6b2c773baea52-eins",
-                "es:s6b2c773baea52-uno"
+                "de:s6b2d96895f427-eins",
+                "es:s6b2d96895f427-uno"
             ],
             "actual": [
-                "de:s6b2c773baea52-eins",
-                "es:s6b2c773baea52-uno"
+                "de:s6b2d96895f427-eins",
+                "es:s6b2d96895f427-uno"
             ]
         },
         {
             "case": "changed and removed slugs are recorded",
             "pass": true,
             "expected": [
-                "de:s6b2c773baea52-zwei"
+                "de:s6b2d96895f427-zwei"
             ],
             "actual": [
-                "de:s6b2c773baea52-zwei"
+                "de:s6b2d96895f427-zwei"
             ]
         },
         {
             "case": "a row left behind does not open the post",
             "pass": true,
-            "expected": "/s6b2c773baea52-stale/",
-            "actual": "/s6b2c773baea52-stale/"
+            "expected": "/s6b2d96895f427-stale/",
+            "actual": "/s6b2d96895f427-stale/"
         },
         {
             "case": "a long encoded slug maps",
             "pass": true,
             "expected": [
                 true,
-                "/s6b2c773baea52-indexed/"
+                "/s6b2d96895f427-indexed/"
             ],
             "actual": [
                 true,
-                "/s6b2c773baea52-indexed/"
+                "/s6b2d96895f427-indexed/"
             ]
         },
         {
@@ -2783,11 +2853,11 @@
             "pass": true,
             "expected": [
                 "/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaac/",
-                "/s6b2c773baea52-indexed/"
+                "/s6b2d96895f427-indexed/"
             ],
             "actual": [
                 "/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaac/",
-                "/s6b2c773baea52-indexed/"
+                "/s6b2d96895f427-indexed/"
             ]
         },
         {
@@ -2800,11 +2870,11 @@
             "case": "when the index cannot be read post meta is searched",
             "pass": true,
             "expected": [
-                "/s6b2c773baea52-hello/",
+                "/s6b2d96895f427-hello/",
                 true
             ],
             "actual": [
-                "/s6b2c773baea52-hello/",
+                "/s6b2d96895f427-hello/",
                 true
             ]
         },
@@ -2812,11 +2882,11 @@
             "case": "an address two objects share keeps its owner",
             "pass": true,
             "expected": [
-                "/s6b2c773baea52-shared-post/",
+                "/s6b2d96895f427-shared-post/",
                 []
             ],
             "actual": [
-                "/s6b2c773baea52-shared-post/",
+                "/s6b2d96895f427-shared-post/",
                 []
             ]
         },
@@ -2825,11 +2895,11 @@
             "pass": true,
             "expected": [
                 true,
-                "/s6b2c773baea52-late/"
+                "/s6b2d96895f427-late/"
             ],
             "actual": [
                 true,
-                "/s6b2c773baea52-late/"
+                "/s6b2d96895f427-late/"
             ]
         },
         {
@@ -2838,13 +2908,13 @@
             "expected": [
                 [],
                 [
-                    "de:s6b2c773baea52-import"
+                    "de:s6b2d96895f427-import"
                 ]
             ],
             "actual": [
                 [],
                 [
-                    "de:s6b2c773baea52-import"
+                    "de:s6b2d96895f427-import"
                 ]
             ]
         },
@@ -2867,8 +2937,8 @@
         {
             "case": "a slug written to the database is not in the index",
             "pass": true,
-            "expected": "/s6b2c773baea52-direkt/",
-            "actual": "/s6b2c773baea52-direkt/"
+            "expected": "/s6b2d96895f427-direkt/",
+            "actual": "/s6b2d96895f427-direkt/"
         },
         {
             "case": "a page that is found needs no repair",
@@ -2892,23 +2962,23 @@
             "case": "a 404 adds the slug and asks again",
             "pass": true,
             "expected": [
-                "http://127.0.0.1:8931/de/s6b2c773baea52-direkt/",
+                "http://127.0.0.1:8931/de/s6b2d96895f427-direkt/",
                 [
-                    "de:s6b2c773baea52-direkt"
+                    "de:s6b2d96895f427-direkt"
                 ]
             ],
             "actual": [
-                "http://127.0.0.1:8931/de/s6b2c773baea52-direkt/",
+                "http://127.0.0.1:8931/de/s6b2d96895f427-direkt/",
                 [
-                    "de:s6b2c773baea52-direkt"
+                    "de:s6b2d96895f427-direkt"
                 ]
             ]
         },
         {
             "case": "and the slug maps from then on",
             "pass": true,
-            "expected": "/s6b2c773baea52-indexed/",
-            "actual": "/s6b2c773baea52-indexed/"
+            "expected": "/s6b2d96895f427-indexed/",
+            "actual": "/s6b2d96895f427-indexed/"
         },
         {
             "case": "a repaired address is not redirected again",
@@ -2931,8 +3001,8 @@
         {
             "case": "and maps in full",
             "pass": true,
-            "expected": "/s6b2c773baea52-parent/s6b2c773baea52-child/",
-            "actual": "/s6b2c773baea52-parent/s6b2c773baea52-child/"
+            "expected": "/s6b2d96895f427-parent/s6b2d96895f427-child/",
+            "actual": "/s6b2d96895f427-parent/s6b2d96895f427-child/"
         },
         {
             "case": "a deleted post leaves the index",
@@ -2973,8 +3043,8 @@
         {
             "case": "until then post meta is searched",
             "pass": true,
-            "expected": "/s6b2c773baea52-hello/",
-            "actual": "/s6b2c773baea52-hello/"
+            "expected": "/s6b2d96895f427-hello/",
+            "actual": "/s6b2d96895f427-hello/"
         },
         {
             "case": "admin pages build the slug index where WP-Cron does not run",
@@ -2993,55 +3063,55 @@
             "pass": true,
             "expected": [
                 [
-                    "s6b2c773baea52-hallo",
+                    "s6b2d96895f427-hallo",
                     "de",
                     "post",
                     "120"
                 ],
                 [
-                    "s6b2c773baea52-hola",
+                    "s6b2d96895f427-hola",
                     "es",
                     "post",
                     "120"
                 ],
                 [
-                    "s6b2c773baea52-eltern",
+                    "s6b2d96895f427-eltern",
                     "de",
                     "post",
                     "122"
                 ],
                 [
-                    "s6b2c773baea52-kind",
+                    "s6b2d96895f427-kind",
                     "de",
                     "post",
                     "123"
                 ],
                 [
-                    "s6b2c773baea52-uber-uns",
+                    "s6b2d96895f427-uber-uns",
                     "de",
                     "post",
                     "124"
                 ],
                 [
-                    "s6b2c773baea52-kind-2",
+                    "s6b2d96895f427-kind-2",
                     "de",
                     "post",
                     "125"
                 ],
                 [
-                    "s6b2c773baea52-kind",
+                    "s6b2d96895f427-kind",
                     "de",
                     "post",
                     "126"
                 ],
                 [
-                    "s6b2c773baea52-buch",
+                    "s6b2d96895f427-buch",
                     "de",
                     "post",
                     "127"
                 ],
                 [
-                    "s6b2c773baea52-kategorie",
+                    "s6b2d96895f427-kategorie",
                     "de",
                     "term",
                     "5"
@@ -3049,55 +3119,55 @@
             ],
             "actual": [
                 [
-                    "s6b2c773baea52-hallo",
+                    "s6b2d96895f427-hallo",
                     "de",
                     "post",
                     "120"
                 ],
                 [
-                    "s6b2c773baea52-hola",
+                    "s6b2d96895f427-hola",
                     "es",
                     "post",
                     "120"
                 ],
                 [
-                    "s6b2c773baea52-eltern",
+                    "s6b2d96895f427-eltern",
                     "de",
                     "post",
                     "122"
                 ],
                 [
-                    "s6b2c773baea52-kind",
+                    "s6b2d96895f427-kind",
                     "de",
                     "post",
                     "123"
                 ],
                 [
-                    "s6b2c773baea52-uber-uns",
+                    "s6b2d96895f427-uber-uns",
                     "de",
                     "post",
                     "124"
                 ],
                 [
-                    "s6b2c773baea52-kind-2",
+                    "s6b2d96895f427-kind-2",
                     "de",
                     "post",
                     "125"
                 ],
                 [
-                    "s6b2c773baea52-kind",
+                    "s6b2d96895f427-kind",
                     "de",
                     "post",
                     "126"
                 ],
                 [
-                    "s6b2c773baea52-buch",
+                    "s6b2d96895f427-buch",
                     "de",
                     "post",
                     "127"
                 ],
                 [
-                    "s6b2c773baea52-kategorie",
+                    "s6b2d96895f427-kategorie",
                     "de",
                     "term",
                     "5"
@@ -3108,11 +3178,11 @@
             "case": "without its table post meta is searched",
             "pass": true,
             "expected": [
-                "/s6b2c773baea52-hello/",
+                "/s6b2d96895f427-hello/",
                 false
             ],
             "actual": [
-                "/s6b2c773baea52-hello/",
+                "/s6b2d96895f427-hello/",
                 false
             ]
         },
@@ -3134,22 +3204,22 @@
             "expected": [
                 [
                     false,
-                    "/s6b2c773baea52-erste/"
+                    "/s6b2d96895f427-erste/"
                 ],
                 true,
-                "/s6b2c773baea52-first/",
+                "/s6b2d96895f427-first/",
                 true,
-                "/s6b2c773baea52-first/"
+                "/s6b2d96895f427-first/"
             ],
             "actual": [
                 [
                     false,
-                    "/s6b2c773baea52-erste/"
+                    "/s6b2d96895f427-erste/"
                 ],
                 true,
-                "/s6b2c773baea52-first/",
+                "/s6b2d96895f427-first/",
                 true,
-                "/s6b2c773baea52-first/"
+                "/s6b2d96895f427-first/"
             ]
         },
         {
@@ -3158,22 +3228,22 @@
             "expected": [
                 [
                     false,
-                    "/category/s6b2c773baea52-erste/"
+                    "/category/s6b2d96895f427-erste/"
                 ],
                 true,
-                "/category/s6b2c773baea52-term/",
+                "/category/s6b2d96895f427-term/",
                 true,
-                "/category/s6b2c773baea52-term/"
+                "/category/s6b2d96895f427-term/"
             ],
             "actual": [
                 [
                     false,
-                    "/category/s6b2c773baea52-erste/"
+                    "/category/s6b2d96895f427-erste/"
                 ],
                 true,
-                "/category/s6b2c773baea52-term/",
+                "/category/s6b2d96895f427-term/",
                 true,
-                "/category/s6b2c773baea52-term/"
+                "/category/s6b2d96895f427-term/"
             ]
         },
         {
@@ -3182,22 +3252,22 @@
             "expected": [
                 [
                     false,
-                    "/s6b2c773baea52-erste/"
+                    "/s6b2d96895f427-erste/"
                 ],
                 true,
-                "/s6b2c773baea52-first/",
+                "/s6b2d96895f427-first/",
                 true,
-                "/s6b2c773baea52-first/"
+                "/s6b2d96895f427-first/"
             ],
             "actual": [
                 [
                     false,
-                    "/s6b2c773baea52-erste/"
+                    "/s6b2d96895f427-erste/"
                 ],
                 true,
-                "/s6b2c773baea52-first/",
+                "/s6b2d96895f427-first/",
                 true,
-                "/s6b2c773baea52-first/"
+                "/s6b2d96895f427-first/"
             ]
         },
         {
@@ -3206,22 +3276,22 @@
             "expected": [
                 [
                     false,
-                    "/category/s6b2c773baea52-erste/"
+                    "/category/s6b2d96895f427-erste/"
                 ],
                 true,
-                "/category/s6b2c773baea52-term/",
+                "/category/s6b2d96895f427-term/",
                 true,
-                "/category/s6b2c773baea52-term/"
+                "/category/s6b2d96895f427-term/"
             ],
             "actual": [
                 [
                     false,
-                    "/category/s6b2c773baea52-erste/"
+                    "/category/s6b2d96895f427-erste/"
                 ],
                 true,
-                "/category/s6b2c773baea52-term/",
+                "/category/s6b2d96895f427-term/",
                 true,
-                "/category/s6b2c773baea52-term/"
+                "/category/s6b2d96895f427-term/"
             ]
         },
         {
@@ -3229,11 +3299,11 @@
             "pass": true,
             "expected": [
                 true,
-                "/s6b2c773baea52-first/"
+                "/s6b2d96895f427-first/"
             ],
             "actual": [
                 true,
-                "/s6b2c773baea52-first/"
+                "/s6b2d96895f427-first/"
             ]
         },
         {
@@ -3242,12 +3312,12 @@
             "expected": [
                 false,
                 true,
-                "/s6b2c773baea52-first/"
+                "/s6b2d96895f427-first/"
             ],
             "actual": [
                 false,
                 true,
-                "/s6b2c773baea52-first/"
+                "/s6b2d96895f427-first/"
             ]
         },
         {

@@ -297,6 +297,440 @@
       "pass": true
     },
     {
+      "name": "Undo goes back through a change of language",
+      "actual": [
+        "de|Hallo|Eins",
+        "en|Hello 2|One",
+        "en|Hello|One"
+      ],
+      "expected": [
+        "de|Hallo|Eins",
+        "en|Hello 2|One",
+        "en|Hello|One"
+      ],
+      "pass": true
+    },
+    {
+      "name": "Redo goes forward through it",
+      "actual": [
+        "en|Hello 2|One",
+        "de|Hallo|Eins",
+        "de|Hallo 2|Eins"
+      ],
+      "expected": [
+        "en|Hello 2|One",
+        "de|Hallo|Eins",
+        "de|Hallo 2|Eins"
+      ],
+      "pass": true
+    },
+    {
+      "name": "Saving after an undo keeps every language its own text",
+      "actual": [
+        true,
+        {
+          "title": "[:en]Hello 2[:de]Hallo[:]",
+          "content": "[:en]<!-- wp:paragraph -->\n<p>One</p>\n<!-- /wp:paragraph -->[:de]<!-- wp:paragraph -->\n<p>Eins</p>\n<!-- /wp:paragraph -->[:]"
+        }
+      ],
+      "expected": [
+        true,
+        {
+          "title": "[:en]Hello 2[:de]Hallo[:]",
+          "content": "[:en]<!-- wp:paragraph -->\n<p>One</p>\n<!-- /wp:paragraph -->[:de]<!-- wp:paragraph -->\n<p>Eins</p>\n<!-- /wp:paragraph -->[:]"
+        }
+      ],
+      "pass": true
+    },
+    {
+      "name": "and so after a reload",
+      "actual": "en|Hello 2|One",
+      "expected": "en|Hello 2|One",
+      "pass": true
+    },
+    {
+      "name": "Typed texts are undone in their own language",
+      "actual": [
+        true,
+        "en|Hello|One"
+      ],
+      "expected": [
+        true,
+        "en|Hello|One"
+      ],
+      "pass": true
+    },
+    {
+      "name": "and redone",
+      "actual": [
+        true,
+        "de|Hallo|Eins zwei"
+      ],
+      "expected": [
+        true,
+        "de|Hallo|Eins zwei"
+      ],
+      "pass": true
+    },
+    {
+      "name": "Both are saved",
+      "actual": [
+        true,
+        "[:en]<!-- wp:paragraph -->\n<p>One two</p>\n<!-- /wp:paragraph -->[:de]<!-- wp:paragraph -->\n<p>Eins zwei</p>\n<!-- /wp:paragraph -->[:]"
+      ],
+      "expected": [
+        true,
+        "[:en]<!-- wp:paragraph -->\n<p>One two</p>\n<!-- /wp:paragraph -->[:de]<!-- wp:paragraph -->\n<p>Eins zwei</p>\n<!-- /wp:paragraph -->[:]"
+      ],
+      "pass": true
+    },
+    {
+      "name": "Going back shows what somebody else saved meanwhile",
+      "actual": "en|Theirs|One",
+      "expected": "en|Theirs|One",
+      "pass": true
+    },
+    {
+      "name": "and keeps it",
+      "actual": true,
+      "expected": true,
+      "pass": true
+    },
+    {
+      "name": "publish: an edit can be saved while an empty language is shown",
+      "actual": [
+        [
+          true,
+          true
+        ],
+        "de||"
+      ],
+      "expected": [
+        [
+          true,
+          true
+        ],
+        "de||"
+      ],
+      "pass": true
+    },
+    {
+      "name": "publish: it is saved, and nothing else",
+      "actual": [
+        true,
+        "[:en]Changed[:es]Hola[:]",
+        "[:en]<!-- wp:paragraph -->\n<p>One</p>\n<!-- /wp:paragraph -->[:]",
+        "",
+        false
+      ],
+      "expected": [
+        true,
+        "[:en]Changed[:es]Hola[:]",
+        "[:en]<!-- wp:paragraph -->\n<p>One</p>\n<!-- /wp:paragraph -->[:]",
+        "",
+        false
+      ],
+      "pass": true
+    },
+    {
+      "name": "publish: the last text of a language can be removed",
+      "actual": [
+        true,
+        "[:en]Changed[:es]Hola[:]",
+        false
+      ],
+      "expected": [
+        true,
+        "[:en]Changed[:es]Hola[:]",
+        false
+      ],
+      "pass": true
+    },
+    {
+      "name": "publish: an excerpt typed there is saved as typed",
+      "actual": [
+        true,
+        "<!--:de-->Kurz<!--:-->"
+      ],
+      "expected": [
+        true,
+        "<!--:de-->Kurz<!--:-->"
+      ],
+      "pass": true
+    },
+    {
+      "name": "draft: an edit can be saved while an empty language is shown",
+      "actual": [
+        [
+          true,
+          true
+        ],
+        "de||"
+      ],
+      "expected": [
+        [
+          true,
+          true
+        ],
+        "de||"
+      ],
+      "pass": true
+    },
+    {
+      "name": "draft: it is saved, and nothing else",
+      "actual": [
+        true,
+        "[:en]Changed[:es]Hola[:]",
+        "[:en]<!-- wp:paragraph -->\n<p>One</p>\n<!-- /wp:paragraph -->[:]",
+        "",
+        false
+      ],
+      "expected": [
+        true,
+        "[:en]Changed[:es]Hola[:]",
+        "[:en]<!-- wp:paragraph -->\n<p>One</p>\n<!-- /wp:paragraph -->[:]",
+        "",
+        false
+      ],
+      "pass": true
+    },
+    {
+      "name": "draft: the last text of a language can be removed",
+      "actual": [
+        true,
+        "[:en]Changed[:es]Hola[:]",
+        false
+      ],
+      "expected": [
+        true,
+        "[:en]Changed[:es]Hola[:]",
+        false
+      ],
+      "pass": true
+    },
+    {
+      "name": "draft: an excerpt typed there is saved as typed",
+      "actual": [
+        true,
+        "<!--:de-->Kurz<!--:-->"
+      ],
+      "expected": [
+        true,
+        "<!--:de-->Kurz<!--:-->"
+      ],
+      "pass": true
+    },
+    {
+      "name": "A draft autosave works there too",
+      "actual": [
+        "[:en]Hello 2[:]",
+        "de||"
+      ],
+      "expected": [
+        "[:en]Hello 2[:]",
+        "de||"
+      ],
+      "pass": true
+    },
+    {
+      "name": "A block added to an empty text after de is saved",
+      "actual": [
+        "de",
+        true,
+        "de:Added"
+      ],
+      "expected": [
+        "de",
+        true,
+        "de:Added"
+      ],
+      "pass": true
+    },
+    {
+      "name": "A block added to an empty text after de, en is saved",
+      "actual": [
+        "en",
+        true,
+        "en:Added"
+      ],
+      "expected": [
+        "en",
+        true,
+        "en:Added"
+      ],
+      "pass": true
+    },
+    {
+      "name": "A block added to an empty text after de, undo is saved",
+      "actual": [
+        "en",
+        true,
+        "en:Added"
+      ],
+      "expected": [
+        "en",
+        true,
+        "en:Added"
+      ],
+      "pass": true
+    },
+    {
+      "name": "and typed as it is",
+      "actual": [
+        true,
+        "[:de]x​y[:]"
+      ],
+      "expected": [
+        true,
+        "[:de]x​y[:]"
+      ],
+      "pass": true
+    },
+    {
+      "name": "Such an excerpt is shown as it is",
+      "actual": "a​b",
+      "expected": "a​b",
+      "pass": true
+    },
+    {
+      "name": "and can be removed",
+      "actual": [
+        true,
+        "[:en]Hello[:]",
+        ""
+      ],
+      "expected": [
+        true,
+        "[:en]Hello[:]",
+        ""
+      ],
+      "pass": true
+    },
+    {
+      "name": "Another field shows the newer text after a save",
+      "actual": "en|Theirs|One",
+      "expected": "en|Theirs|One",
+      "pass": true
+    },
+    {
+      "name": "also in the other language",
+      "actual": "de|Ihrer|Eins",
+      "expected": "de|Ihrer|Eins",
+      "pass": true
+    },
+    {
+      "name": "and can be edited without a conflict",
+      "actual": [
+        true,
+        "[:en]Mine[:de]Ihrer[:]"
+      ],
+      "expected": [
+        true,
+        "[:en]Mine[:de]Ihrer[:]"
+      ],
+      "pass": true
+    },
+    {
+      "name": "nor when typed around",
+      "actual": [
+        true,
+        "<!--:de-->Hallo Welt<!--:-->"
+      ],
+      "expected": [
+        true,
+        "<!--:de-->Hallo Welt<!--:-->"
+      ],
+      "pass": true
+    },
+    {
+      "name": "One of the text itself stays once the editor's own is gone",
+      "actual": [
+        true,
+        "<!--:de-->a​b<!--:-->"
+      ],
+      "expected": [
+        true,
+        "<!--:de-->a​b<!--:-->"
+      ],
+      "pass": true
+    },
+    {
+      "name": "A first text keeps the \"more\" tag of another language",
+      "actual": [
+        true,
+        "[:en]New[:de]Tee[:]<!--more-->",
+        true,
+        "[:en]New[:de]Tee[:]<!--more-->",
+        false
+      ],
+      "expected": [
+        true,
+        "[:en]New[:de]Tee[:]<!--more-->",
+        true,
+        "[:en]New[:de]Tee[:]<!--more-->",
+        false
+      ],
+      "pass": true
+    },
+    {
+      "name": "A request of a plugin does not make the older text an edit",
+      "actual": [
+        true,
+        "[:en]Theirs[:de]Hallo[:]",
+        "[:en]Their text[:de]Eins[:]",
+        "en|Theirs|Their text"
+      ],
+      "expected": [
+        true,
+        "[:en]Theirs[:de]Hallo[:]",
+        "[:en]Their text[:de]Eins[:]",
+        "en|Theirs|Their text"
+      ],
+      "pass": true
+    },
+    {
+      "name": "nor with an edit in another language",
+      "actual": [
+        true,
+        "[:en]Theirs[:de]Hallo 2[:]"
+      ],
+      "expected": [
+        true,
+        "[:en]Theirs[:de]Hallo 2[:]"
+      ],
+      "pass": true
+    },
+    {
+      "name": "nor after a change of language",
+      "actual": [
+        true,
+        "[:en]Theirs[:de]Hallo 2[:]"
+      ],
+      "expected": [
+        true,
+        "[:en]Theirs[:de]Hallo 2[:]"
+      ],
+      "pass": true
+    },
+    {
+      "name": "which then shows the newer text",
+      "actual": "en|Theirs|One",
+      "expected": "en|Theirs|One",
+      "pass": true
+    },
+    {
+      "name": "Typing in the older text is a conflict",
+      "actual": [
+        false,
+        "[:en]Theirs[:de]Hallo[:]"
+      ],
+      "expected": [
+        false,
+        "[:en]Theirs[:de]Hallo[:]"
+      ],
+      "pass": true
+    },
+    {
       "name": "A new post is saved in both languages",
       "actual": [
         true,
@@ -456,8 +890,16 @@
     },
     {
       "name": "The classic notice goes away with the conflict",
-      "actual": true,
-      "expected": true,
+      "actual": [
+        true,
+        "[:en]Theirs[:de]Hallo[:es]Hola[:]",
+        "Theirs"
+      ],
+      "expected": [
+        true,
+        "[:en]Theirs[:de]Hallo[:es]Hola[:]",
+        "Theirs"
+      ],
       "pass": true
     },
     {
@@ -488,6 +930,76 @@
       "name": "and blank paragraphs",
       "actual": "[:en]A\n\n&nbsp;\n\nB\n\nC[:de]d[:]",
       "expected": "[:en]A\n\n&nbsp;\n\nB\n\nC[:de]d[:]",
+      "pass": true
+    },
+    {
+      "name": "Undo in the visual editor does not reach another language",
+      "actual": [
+        "Eins",
+        "Eins",
+        "Eins"
+      ],
+      "expected": [
+        "Eins",
+        "Eins",
+        "Eins"
+      ],
+      "pass": true
+    },
+    {
+      "name": "Redo neither",
+      "actual": [
+        "Eins zwei",
+        "Eins zwei"
+      ],
+      "expected": [
+        "Eins zwei",
+        "Eins zwei"
+      ],
+      "pass": true
+    },
+    {
+      "name": "Both languages are saved",
+      "actual": "[:en]One two[:de]Eins zwei[:]",
+      "expected": "[:en]One two[:de]Eins zwei[:]",
+      "pass": true
+    },
+    {
+      "name": "The \"more\" tag of another language stays after an autosave",
+      "actual": "[:en]New[:de]Tee[:]<!--more-->",
+      "expected": "[:en]New[:de]Tee[:]<!--more-->",
+      "pass": true
+    },
+    {
+      "name": "Undo after a change of language in the plain field stays in the language too",
+      "actual": [
+        "Eins",
+        "Eins",
+        "Eins"
+      ],
+      "expected": [
+        "Eins",
+        "Eins",
+        "Eins"
+      ],
+      "pass": true
+    },
+    {
+      "name": "and both languages are saved",
+      "actual": "[:en]One two[:de]Eins[:]",
+      "expected": "[:en]One two[:de]Eins[:]",
+      "pass": true
+    },
+    {
+      "name": "A \"more\" tag added at the end is saved",
+      "actual": "[:en]Tea[:de]Tee[:]<!--more-->",
+      "expected": "[:en]Tea[:de]Tee[:]<!--more-->",
+      "pass": true
+    },
+    {
+      "name": "and removed",
+      "actual": "[:en]Tea[:de]Tee[:]",
+      "expected": "[:en]Tea[:de]Tee[:]",
       "pass": true
     },
     {

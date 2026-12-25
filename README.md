@@ -9,7 +9,7 @@
 
 **qTranslate compatible multilingual sites.** qTrad is an independent continuation of qTranslate and qTranslate-X. Every translation of a post lives in that same post, so there are no duplicate posts to keep in sync, and switching languages in the editor is one click. Sites built on qTranslate, qTranslate-X or qTranslate-XT keep their translations and settings as they are, and gain modern editing, accessible language controls and multilingual SEO.
 
-> **Current Version: 1.14.8** | **Released: December 24, 2026** | On wordpress.org: https://wordpress.org/plugins/qtrad/
+> **Current Version: 1.14.8** | **Released: December 25, 2026** | On wordpress.org: https://wordpress.org/plugins/qtrad/
 
 ## What it reads
 

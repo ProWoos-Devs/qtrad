@@ -432,8 +432,8 @@ $index = get_post_meta($ids[0], '_qtrad_available_languages', true);
 check('The languages of the post are known again', '|en|de|es|', $index);
 
 // M19 to M21, R5.
-$reset(); $wpdb->delete($wpdb->posts, array('ID' => $ids[0])); $back();
-check('M19 deleted post: its copies go', array(array(), array_slice($original, 1)), array(originals(), dump()));
+$reset(); $wpdb->delete($wpdb->posts, array('ID' => $ids[0])); $report = $back(); $was = originals(); $count = qtrad_originals_count(); qtrad_originals_delete();
+check('M19 deleted post: listed, its copies go with "Delete originals"', array(array(array($ids[0], '', 'deleted')), 3, 3, array(), array_slice($original, 1)), array($report['skipped'], count($was), $count['other'], originals(), dump()));
 $reset(); $new = $original[3]; unset($new['ID']); $new['post_content'] = 'Written without qTrad'; $new['post_title'] = 'New'; $wpdb->insert($wpdb->posts, $new); $new['ID'] = (string) $wpdb->insert_id;
 $back(); qtrad_readable_rebuild_posts($first);
 check('M20 a new post is not touched', array('Written without qTrad', 'New'), array(get($new['ID']), get($new['ID'], 'post_title')));
@@ -451,7 +451,7 @@ check('  answered', array('done', $three['post_content'], array()), array(qtrad_
 update_option('qtranslate_default_language', 'en'); qtrad_reset_config();
 
 // R6: damaged copies.
-foreach (array('one byte changed' => "original = CONCAT('x', SUBSTRING(original, 2))", 'cut off' => 'original = LEFT(original, 5)', 'another character set' => "original = CONVERT(CONVERT(original USING latin1) USING utf8mb4)", 'readable version changed' => "written = CONCAT(written, ' ')", 'places changed' => "map = '{}'", 'checksum missing' => "original_hash = ''") as $label => $damage) {
+foreach (array('one byte changed' => "original = CONCAT('x', SUBSTRING(original, 2))", 'cut off' => 'original = LEFT(original, 5)', 'another character set' => "original = CONVERT(CONVERT(original USING latin1) USING utf8mb4)", 'readable version changed' => "written = CONCAT(written, ' ')", 'places changed' => "map = '{}'", 'checksum missing' => "original_hash = ''", 'language changed' => "language = 'de'", 'state cut off' => "state = 'writte'") as $label => $damage) {
     $reset(); $wpdb->query("UPDATE {$wpdb->prefix}qtrad_originals SET $damage WHERE object_id = {$ids[4]} AND field = 'post_content'"); $wpdb->query("UPDATE {$wpdb->prefix}qtrad_originals SET $damage WHERE object_id = {$ids[0]} AND field = 'post_content'");
     if ('another character set' === $label) $wpdb->query("UPDATE {$wpdb->prefix}qtrad_originals SET original_hash = 'x' WHERE object_id = {$ids[0]} AND field = 'post_content'"); // Nothing but ASCII in it.
     $was = originals(); $report = $back(); $stored = dump();
@@ -463,11 +463,12 @@ check('  only then can the post be made from its accordions instead', array('pen
 $reset();
 set($ids[0], array('post_content' => get($ids[0]) . "\n\n" . p('Wohin'))); qtrad_readable_restore_post($ids[0]);
 $wpdb->query("UPDATE {$wpdb->prefix}qtrad_originals SET original = 'x', state = 'saved' WHERE object_id = {$ids[2]}");
-$wpdb->query("UPDATE {$wpdb->prefix}qtrad_originals SET state = 'saved' WHERE object_id = {$ids[4]}");
+qtrad_originals_set_state(qtrad_originals_claim('post', $ids[3]), 'saved'); // Readable all the same: needed.
+qtrad_originals_set_state(qtrad_originals_claim('post', $ids[4]), 'saved'); set($ids[4], array('post_content' => $original[4]['post_content']));
 $count = qtrad_originals_count(); $was = originals();
 check('R7 counted', array(1, 1, 1), array($count['questions'], $count['damaged'], $count['other']));
 qtrad_originals_delete();
-check('R7 the first confirmation leaves them', array_values(array_filter($was, function($row) use ($ids) { return $row['state'] !== 'saved' || (int) $row['object_id'] === $ids[2]; })), originals());
+check('R7 the first confirmation leaves them', array_values(array_filter($was, function($row) use ($ids) { return (int) $row['object_id'] !== $ids[4]; })), originals());
 qtrad_originals_delete(true);
 check('R7 the second does not', array(), originals());
 
@@ -586,6 +587,80 @@ check('Converted again after an interrupted restore: the post is not left out', 
 $reset(); $alter = function($query) use ($wpdb) { return strpos($query, "UPDATE {$wpdb->posts} SET") === 0 ? str_replace('[:de]', '[:de] ', $query) : $query; };
 add_filter('query', $alter); $state = qtrad_readable_restore_post($ids[0]); remove_filter('query', $alter);
 check('Not stored as sent: the original stays, somebody has to look', array('review', array('changed', 'changed', 'changed'), 3), array($state['state'], array_column(qtrad_readable_questions($ids[0]), 'reason'), count(array_filter(originals(), function($row) use ($ids) { return (int) $row['object_id'] === $ids[0]; }))));
+
+// The post is written, but the answer of the database gets lost: wpdb sends the statement again, which finds nothing to change.
+$reset(); edit($ids[0], 'Two', 'Second'); set($ids[0], array('post_content' => get($ids[0]) . "\n\n" . p('Wohin')));
+$twice = function($query) use (&$twice, $wpdb) { if (strpos($query, "UPDATE {$wpdb->posts} SET") === 0) { remove_filter('query', $twice); $wpdb->query($query); } return $query; };
+add_filter('query', $twice); $state = qtrad_readable_restore_post($ids[0]);
+check('Written without an answer: the question stays', array('review', array(p('Wohin')), str_replace('Two', 'Second', $three['post_content'])), array($state['state'], array_column(qtrad_readable_questions($ids[0]), 'new'), get($ids[0])));
+// Stopped before the cache was cleared.
+foreach (array('qtrad_readable_restore_post' => $three['post_content'], 'qtrad_readable_write_post' => $converted[0]['post_content']) as $run => $text) {
+    $reset(); if ('qtrad_readable_write_post' === $run) { qtrad_readable_undo_post($ids[0]); qtrad_readable_save($ids[0] - 1, 1); }
+    get_post($ids[0]); $stale = wp_cache_get($ids[0], 'posts');
+    $stop = function($query) use ($wpdb) { static $on = false; if ($on) { throw new Interrupted(); } $on = strpos($query, "UPDATE {$wpdb->posts} SET") === 0; return $query; };
+    add_filter('query', $stop); try { $run($ids[0]); } catch (Interrupted $e) {} remove_filter('query', $stop);
+    wp_cache_set($ids[0], $stale, 'posts'); $run($ids[0]);
+    check("$run stopped before the cache was cleared: no old text afterwards", array($text, $text), array(get($ids[0]), get_post($ids[0])->post_content));
+}
+// Title and excerpt are intact, the original of the content is not.
+$french = '[:en]Title[:de]Titel[:fr]Titre[:]'; $reset(); $wpdb->query("DELETE FROM {$wpdb->prefix}qtrad_originals"); set($ids[0], array('post_title' => $french) + array_intersect_key($original[0], array('post_content' => 1, 'post_excerpt' => 1))); $forward();
+$wpdb->query("UPDATE {$wpdb->prefix}qtrad_originals SET original = 'x' WHERE object_id = {$ids[0]} AND field = 'post_content'");
+check('Made from its accordions, title and excerpt from their originals', array('done', $french, $three['post_excerpt'], $three['post_content'], array()), (function() use ($ids) { return array(qtrad_readable_rebuild_post($ids[0], true), get($ids[0], 'post_title'), get($ids[0], 'post_excerpt'), get($ids[0]), array_values(array_filter(originals(), function($row) use ($ids) { return (int) $row['object_id'] === $ids[0]; }))); })());
+// A damaged title does not stand in the way of the content, and can be given up.
+$reset(); set($ids[0], array('post_content' => get($ids[0]) . "\n\n" . p('Wohin'))); $wpdb->query("UPDATE {$wpdb->prefix}qtrad_originals SET original = 'x' WHERE object_id = {$ids[0]} AND field = 'post_title'"); $back();
+check('An answer next to a damaged copy', array('done', array('post_title'), 'done', array()), array(qtrad_readable_answer($ids[0], qtrad_readable_questions($ids[0])[0]['key'], 'de'), array_column(originals(), 'field'), qtrad_readable_rebuild_post($ids[0], true), originals()));
+// The site has moved since the question was opened.
+$link = home_url('/x'); $reset(); $wpdb->query("DELETE FROM {$wpdb->prefix}qtrad_originals"); set($ids[0], array('post_content' => str_replace(array('Eins', 'One'), array("<a href=\"$link\">Eins</a>", "<a href=\"$link\">One</a>"), $three['post_content'])) + array_intersect_key($original[0], array('post_title' => 1, 'post_excerpt' => 1))); $forward();
+set($ids[0], array('post_content' => get($ids[0]) . "\n\n" . p('Wohin'))); $back(); $key = qtrad_readable_questions($ids[0])[0]['key'];
+$move = function() { return 'https://new.example'; }; add_filter('pre_option_home', $move); add_filter('pre_option_siteurl', $move); set($ids[0], array('post_content' => str_replace(untrailingslashit($link === '' ? '' : substr($link, 0, -2)), 'https://new.example', get($ids[0]))));
+check('Answered after the site has moved', array('done', 2, true), array(qtrad_readable_answer($ids[0], $key, 'de'), substr_count(get($ids[0]), 'https://new.example/x'), strpos(get($ids[0]), 'Wohin') !== false));
+remove_filter('pre_option_home', $move); remove_filter('pre_option_siteurl', $move);
+// Too large for the server, on the way there and on the way back.
+$reset(); $wpdb->query("DELETE FROM {$wpdb->prefix}qtrad_originals"); $long = str_repeat('Wort ', 1000000); set($ids[0], array('post_content' => "[:en]One[:de]{$long}[:]")); set($ids[1], array('post_content' => $plain['post_content'], 'post_title' => $plain['post_title'], 'post_excerpt' => $plain['post_excerpt']));
+$report = qtrad_readable_save($ids[0] - 1, 2);
+check('Too large: not converted, the next one is', array(array(array($ids[0], '', 'large')), 1), array($report['skipped'], $report['saved']));
+$reset(); set($ids[0], array('post_content' => str_replace('Two', str_repeat('Two ', 3000000), get($ids[0])))); $report = $back();
+check('Grown too large since: listed, the others are restored', array(array(array($ids[0], '', 'large')), array_slice($original, 1), 3), array($report['skipped'], array_slice(dump(), 1), count(originals())));
+
+// Two runs at the same post: whatever the other one does between two statements, no text may be lost.
+$words = array('One', 'Two', 'Eins', 'Zwei', 'Uno', 'Dos', 'Title', 'Titel', 'Título', 'Kurz', 'Corto');
+$one = $ids[0]; $question = function() use ($one) { foreach (qtrad_readable_questions($one) as $q) if ('' === $q['answer']) return $q['key']; return ''; };
+$actions = array(
+    'save' => function() use ($one) { qtrad_readable_save($one - 1, 1); }, 'write' => function() use ($one) { qtrad_readable_write($one - 1, 1); }, 'undo' => function() use ($one) { qtrad_readable_undo($one - 1, 1); },
+    'restore' => function() use ($one) { qtrad_readable_restore_post($one); }, 'delete' => function() { qtrad_originals_delete(); }, 'rebuild' => function() use ($one) { qtrad_readable_rebuild_post($one); },
+    'answer' => function() use ($one, $question) { qtrad_readable_answer($one, $question(), 'de'); },
+    'edit' => function() use ($one) { static $n = 0; $text = get($one); set($one, array('post_content' => false === strpos($text, '[:') ? "$text\n\n" . p('Edit' . ++$n) : str_replace('One', 'One Edit' . ++$n, $text))); $GLOBALS['edits'][] = "Edit$n"; },
+);
+$starts = array('original' => array(), 'saved' => array('save'), 'written' => array('save', 'write'), 'edited' => array('save', 'write', 'edit'), 'asked' => array('save', 'write', 'edit', 'restore'), 'copies lost' => array('save', 'write', 'edit', 'lose'));
+$others = array(array('save'), array('write'), array('save', 'write'), array('save', 'write', 'edit'), array('write', 'edit'), array('undo'), array('undo', 'edit'), array('restore'), array('restore', 'edit'), array('restore', 'answer'), array('delete'), array('edit'), array('answer'), array('rebuild'), array('restore', 'save', 'write', 'edit'));
+$every = (int) (getenv('QTRAD_EVERY') ?: 12); $part = (int) getenv('QTRAD_PART'); $number = $met = 0; $lost = array();
+$actions['lose'] = function() use ($wpdb) { $wpdb->query("DELETE FROM {$wpdb->prefix}qtrad_originals"); };
+foreach ($starts as $start => $steps) foreach (array('save', 'write', 'undo', 'restore', 'delete', 'answer', 'rebuild') as $action) foreach ($others as $other) for ($at = 1; $at < 40; $at++) {
+    $reached = false;
+    foreach (array(false, true) as $edit) {
+        // Every combination counts, but only some are run each time.
+        if (++$number % $every !== $part % $every) { $reached = $reached || $at < 16; continue; }
+        $GLOBALS['edits'] = array(); $wpdb->query("DELETE FROM {$wpdb->prefix}qtrad_originals"); $wpdb->update($wpdb->posts, array_intersect_key($original[0], array('post_title' => 1, 'post_content' => 1, 'post_excerpt' => 1)), array('ID' => $one));
+        foreach ($steps as $step) $actions[$step]();
+        $count = 0; $inside = false;
+        $filter = function($query) use (&$count, &$inside, $at, $other, $edit, $actions) {
+            if ($inside || (strpos($query, 'qtrad_originals') === false && strpos($query, 'posts') === false) || ++$count !== $at) return $query;
+            $inside = true; foreach ($other as $step) $actions[$step](); if ($edit) $actions['edit'](); $inside = false;
+            return $query;
+        };
+        add_filter('query', $filter); $actions[$action](); remove_filter('query', $filter);
+        $reached = $count >= $at; $met += $reached;
+        for ($round = 0; $round < 2; $round++) {
+            $all = implode(' ', array_intersect_key(qtrad_readable_stored_post($one), array('post_title' => 1, 'post_content' => 1, 'post_excerpt' => 1))) . ' ' . implode(' ', $wpdb->get_col("SELECT CONCAT(original, ' ', edited, ' ', questions) FROM {$wpdb->prefix}qtrad_originals"));
+            foreach (array_merge('copies lost' === $start ? array_diff($words, array('Kurz', 'Corto')) : $words, $GLOBALS['edits']) as $word) if (strpos($all, $word) === false) { $lost[] = "$start: $action, at $at " . implode('+', $other) . ($edit ? '+edit' : '') . ", round $round: $word"; break 2; }
+            // And what the next run makes of it.
+            qtrad_readable_restore_post($one); qtrad_readable_rebuild_post($one);
+        }
+    }
+    if (!$reached) break;
+}
+check('Two runs at the same post: nothing is lost', array(true, array()), array($met > 100, array_slice($lost, 0, 12)));
+if (getenv('QTRAD_EVERY')) fwrite(STDERR, "$met combinations, " . count($lost) . " with a loss\n");
 
 // I2, I3, I5.
 $reset(); $fail = function($query) use ($wpdb) { return strpos($query, "UPDATE {$wpdb->posts} SET") === 0 ? 'UPDATE no_such_table SET a = 1' : $query; };

@@ -235,7 +235,7 @@ check('Undo leaves an edited post and its original alone', array(array(array($id
 reset_posts();
 
 // Damaged copies.
-foreach (array('one byte changed' => "original = CONCAT('x', SUBSTRING(original, 2))", 'cut off' => 'original = LEFT(original, 5)', 'readable version changed' => "written = CONCAT(written, ' ')", 'checksum missing' => "original_hash = ''") as $label => $damage) {
+foreach (array('one byte changed' => "original = CONCAT('x', SUBSTRING(original, 2))", 'cut off' => 'original = LEFT(original, 5)', 'readable version changed' => "written = CONCAT(written, ' ')", 'checksum missing' => "original_hash = ''", 'language changed' => "language = 'de'", 'state changed' => "state = IF(state = 'saved', 'writing', 'saved')") as $label => $damage) {
     qtrad_readable_save($first, 50);
     $wpdb->query("UPDATE {$wpdb->prefix}qtrad_originals SET $damage WHERE object_id = {$ids[0]} AND field = 'post_content'");
     $report = qtrad_readable_write(0, 50);
@@ -314,7 +314,7 @@ check('An interrupted undo can be repeated', array(true, array()), array($at > 5
 
 // Edited after an interruption: whether it had been written is not known.
 reset_posts(); qtrad_readable_save($first, 50);
-qtrad_originals_set_state('post', $ids[0], 'writing');
+qtrad_originals_set_state(qtrad_originals_claim('post', $ids[0]), 'writing');
 $wpdb->update($wpdb->posts, array('post_title' => 'Edited'), array('ID' => $ids[0]));
 $report = qtrad_readable_write(0, 50);
 check('Edited after an interruption: listed, original kept', array(array(array($ids[0], '', 'edited')), 'Edited', $original[0]['post_title']), array($report['skipped'], dump()[0]['post_title'], array_column(originals(), 'original', 'field') ? $wpdb->get_var("SELECT original FROM {$wpdb->prefix}qtrad_originals WHERE object_id = {$ids[0]} AND field = 'post_title'") : null));

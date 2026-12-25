@@ -8,28 +8,101 @@
  * and on the way back (readable-restore.php) restoring, review and answering.
  * Only saved rows are ever replaced, because the others may hold the only copy of
  * a translation.
+ *
+ * Two runs can meet at the same post, and a run can be stopped at any point. Whoever
+ * works on a post first puts a token of its own into the rows, and only then reads them
+ * and the post. Every later write and delete, that of the post included, is bound to
+ * this token. So a run that has been overtaken cannot change anything any more.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/** Ends the work on one post: 'busy' (another run has taken over), 'large' or 'database'. */
+class Qtrad_Readable_Stop extends Exception {}
+
 function qtrad_originals_create_table() {
 	global $wpdb;
 	$collate = $wpdb->get_charset_collate();
 	// The texts are binary, so that no change of the character set can alter them.
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own table.
-	return false !== $wpdb->query( "CREATE TABLE IF NOT EXISTS {$wpdb->prefix}qtrad_originals (id bigint(20) unsigned NOT NULL AUTO_INCREMENT, object_type varchar(20) NOT NULL, object_id bigint(20) unsigned NOT NULL, field varchar(64) NOT NULL, language varchar(10) NOT NULL, original longblob NOT NULL, original_hash char(64) NOT NULL, written longblob NOT NULL, written_hash char(64) NOT NULL, map longblob NOT NULL, map_hash char(64) NOT NULL, edited longblob NOT NULL, restored longblob NOT NULL, questions longblob NOT NULL, review_hash char(64) NOT NULL, state varchar(10) NOT NULL, PRIMARY KEY  (id), UNIQUE KEY object_field (object_type, object_id, field), KEY state (state, id)) {$collate}" );
+	return false !== $wpdb->query( "CREATE TABLE IF NOT EXISTS {$wpdb->prefix}qtrad_originals (id bigint(20) unsigned NOT NULL AUTO_INCREMENT, object_type varchar(20) NOT NULL, object_id bigint(20) unsigned NOT NULL, field varchar(64) NOT NULL, language varchar(10) NOT NULL, original longblob NOT NULL, original_hash char(64) NOT NULL, written longblob NOT NULL, written_hash char(64) NOT NULL, map longblob NOT NULL, map_hash char(64) NOT NULL, edited longblob NOT NULL, restored longblob NOT NULL, questions longblob NOT NULL, review_hash char(64) NOT NULL, state varchar(10) NOT NULL, token char(32) NOT NULL, PRIMARY KEY  (id), UNIQUE KEY object_field (object_type, object_id, field), KEY state (state, id)) {$collate}" );
 }
 
 /** Whether a row still holds what was saved. */
 function qtrad_original_is_intact( $row ) {
-	return hash( 'sha256', $row['original'] ) === $row['original_hash'] && hash( 'sha256', $row['written'] ) === $row['written_hash'] && hash( 'sha256', $row['map'] ) === $row['map_hash']
-		&& qtrad_originals_review_hash( $row['edited'], $row['restored'], $row['questions'] ) === $row['review_hash'];
+	return hash( 'sha256', $row['original'] ) === $row['original_hash'] && hash( 'sha256', $row['written'] ) === $row['written_hash']
+		&& qtrad_originals_map_hash( $row ) === $row['map_hash'] && qtrad_originals_review_hash( $row ) === $row['review_hash'];
 }
 
-function qtrad_originals_review_hash( $edited, $restored, $questions ) {
-	return hash( 'sha256', strlen( $edited ) . ',' . strlen( $restored ) . ',' . $edited . $restored . $questions );
+function qtrad_originals_map_hash( $row ) {
+	return hash( 'sha256', implode( ',', array( $row['object_type'], (int) $row['object_id'], $row['field'], $row['language'], $row['map'] ) ) );
+}
+
+function qtrad_originals_review_hash( $row ) {
+	return hash( 'sha256', implode( ',', array( $row['state'], strlen( $row['edited'] ), strlen( $row['restored'] ), $row['edited'] . $row['restored'] . $row['questions'] ) ) );
+}
+
+/**
+ * Run a statement that changes something.
+ *
+ * @throws Qtrad_Readable_Stop When the server would not take it, or reports an error.
+ */
+function qtrad_originals_query( $sql ) {
+	global $wpdb;
+	if ( strlen( $sql ) > qtrad_originals_packet() ) {
+		throw new Qtrad_Readable_Stop( 'large' );
+	}
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Prepared by the callers.
+	$changed = $wpdb->query( $sql );
+	if ( false === $changed ) {
+		throw new Qtrad_Readable_Stop( 'database' );
+	}
+	return (int) $changed;
+}
+
+/** The longest statement the server takes. */
+function qtrad_originals_packet() {
+	global $wpdb;
+	static $size = 0;
+	if ( ! $size ) {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- A setting of the server.
+		$size = (int) $wpdb->get_var( 'SELECT @@max_allowed_packet' );
+	}
+	return $size > 0 ? $size - 1024 : 1000000;
+}
+
+/**
+ * Whether these texts can be merged and saved here.
+ *
+ * Measured: merging takes up to 14 times the bytes of all texts, and 700 bytes per tag.
+ *
+ * @param string[] $texts Original, readable version and current text.
+ * @param float    $spare Factor for what may be added later.
+ */
+function qtrad_readable_fits( $texts, $spare = 1 ) {
+	wp_raise_memory_limit( 'admin' );
+	$limit = wp_convert_hr_to_bytes( ini_get( 'memory_limit' ) );
+	$need  = 0;
+	$size  = 0;
+	foreach ( $texts as $text ) {
+		$need += 16 * strlen( $text ) + 800 * substr_count( $text, '<' );
+		$size  = max( $size, strlen( $text ) );
+	}
+	// One statement holds the edited text, the result and the questions, in hexadecimal.
+	return ( $limit <= 0 || $need * $spare < $limit - memory_get_usage() ) && 4 * $size * $spare + 65536 < qtrad_originals_packet();
+}
+
+/**
+ * After an error with one post: whether the others can still be tried.
+ *
+ * @param int $errors Errors in a row so far.
+ */
+function qtrad_readable_goes_on( &$errors ) {
+	global $wpdb;
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Is there anybody?
+	return ++$errors < 3 && '1' === (string) $wpdb->get_var( 'SELECT 1' );
 }
 
 /**
@@ -46,11 +119,19 @@ function qtrad_readable_candidates( $after, $limit ) {
 	return '' === $wpdb->last_error ? $rows : false;
 }
 
-/** The stored, unfiltered texts of a post. */
+/**
+ * The stored, unfiltered texts of a post, null without one.
+ *
+ * @throws Qtrad_Readable_Stop When it cannot be read.
+ */
 function qtrad_readable_stored_post( $id ) {
 	global $wpdb;
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Past every cache and filter.
-	return $wpdb->get_row( $wpdb->prepare( "SELECT ID, post_type, post_title, post_content, post_excerpt FROM {$wpdb->posts} WHERE ID = %d", $id ), ARRAY_A );
+	$post = $wpdb->get_row( $wpdb->prepare( "SELECT ID, post_type, post_title, post_content, post_excerpt FROM {$wpdb->posts} WHERE ID = %d", $id ), ARRAY_A );
+	if ( '' !== $wpdb->last_error ) {
+		throw new Qtrad_Readable_Stop( 'database' );
+	}
+	return $post;
 }
 
 /**
@@ -86,8 +167,10 @@ function qtrad_readable_preview( $after = 0, $limit = 50 ) {
  * First pass: save the originals of a batch of posts. The site does not change.
  *
  * @return array|false next; saved: number of posts; skipped as in the preview, with the
- *                     further reasons 'pending' (an older original waits to be restored)
- *                     and 'damaged' (the saved copy is not what was sent).
+ *                     further reasons 'pending' (an older original waits to be restored),
+ *                     'damaged' (the saved copy is not what was sent), 'large' (too long to be
+ *                     brought back safely), 'charset' (the posts table cannot hold the readable
+ *                     version), 'busy' (another run is at it) and 'database'.
  */
 function qtrad_readable_save( $after = 0, $limit = 50, $label = '' ) {
 	$rows = qtrad_readable_candidates( $after, $limit );
@@ -95,14 +178,19 @@ function qtrad_readable_save( $after = 0, $limit = 50, $label = '' ) {
 		return false;
 	}
 	$report = array( 'next' => 0, 'saved' => 0, 'skipped' => array() );
+	$errors = 0;
 	foreach ( $rows as $row ) {
 		$result = qtrad_readable_post( $row, $label );
 		foreach ( $result['skipped'] as $field => $reason ) {
 			$report['skipped'][] = array( (int) $row['ID'], $field, $reason );
 		}
 		$reason = qtrad_originals_save( 'post', (int) $row['ID'], $row, $result['fields'], array( 'post_content' => $result['map'] ) );
+		$errors = false === $reason ? $errors : 0;
 		if ( false === $reason ) {
-			return false;
+			if ( ! qtrad_readable_goes_on( $errors ) ) {
+				return false;
+			}
+			$reason = 'database';
 		}
 		if ( '' !== $reason ) {
 			$report['skipped'][] = array( (int) $row['ID'], '', $reason );
@@ -123,46 +211,65 @@ function qtrad_readable_save( $after = 0, $limit = 50, $label = '' ) {
  * @return string|false Empty when done, a reason when the object must stay as it is, false on a database error.
  */
 function qtrad_originals_save( $type, $id, $current, $fields, $maps = array() ) {
-	global $wpdb;
-	$rows = qtrad_originals_rows( $type, $id );
-	if ( false === $rows ) {
-		return false;
+	try {
+		return qtrad_originals_try_save( $type, $id, $current, $fields, $maps );
+	} catch ( Qtrad_Readable_Stop $stop ) {
+		return 'database' === $stop->getMessage() ? false : $stop->getMessage();
 	}
+}
+
+function qtrad_originals_try_save( $type, $id, $current, $fields, $maps ) {
+	global $wpdb;
+	$rows = qtrad_originals_claim( $type, $id );
 	if ( in_array( 'restoring', array_column( $rows, 'state' ), true ) ) {
 		// Restored, but stopped before the copies were removed.
 		if ( false === qtrad_readable_restore_post( $id ) ) {
 			return false;
 		}
-		$rows = qtrad_originals_rows( $type, $id );
+		$rows = qtrad_originals_claim( $type, $id );
 		$post = qtrad_readable_stored_post( $id );
 		if ( ! $post || array_intersect_key( $post, $current ) !== array_intersect_key( $current, $post ) ) {
 			return 'pending';
 		}
 	}
-	foreach ( $rows as $row ) {
-		if ( 'saved' !== $row['state'] ) {
-			return 'pending';
-		}
+	if ( array_diff( array_column( $rows, 'state' ), array( 'saved' ) ) || qtrad_originals_were_written( $rows, $current ) ) {
+		return 'pending';
 	}
-	// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The plugin's own table.
-	if ( $rows && false === $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->prefix}qtrad_originals WHERE object_type = %s AND object_id = %d AND state = 'saved'", $type, $id ) ) ) {
-		return false;
-	}
-	// phpcs:enable
+	$texts = array();
 	foreach ( $fields as $field => $new ) {
-		if ( ! qtrad_originals_insert( $type, $id, $field, $current[ $field ], $new, isset( $maps[ $field ] ) ? $maps[ $field ] : array(), 'saved' ) ) {
-			return false;
+		array_push( $texts, $current[ $field ], $new['value'], $new['value'] );
+		if ( 'post' === $type && $wpdb->strip_invalid_text_for_column( $wpdb->posts, $field, $new['value'] ) !== $new['value'] ) {
+			return 'charset';
 		}
 	}
-	$rows = qtrad_originals_rows( $type, $id );
-	if ( false === $rows ) {
-		return false;
+	// What could fail on the way back is not converted.
+	if ( ! qtrad_readable_fits( $texts, 1.5 ) ) {
+		return 'large';
 	}
+	qtrad_originals_delete_rows( $rows );
+	$token = $rows ? reset( $rows )['token'] : bin2hex( random_bytes( 16 ) );
+	foreach ( $fields as $field => $new ) {
+		qtrad_originals_insert( $type, $id, $field, $current[ $field ], $new, isset( $maps[ $field ] ) ? $maps[ $field ] : array(), 'saved', $token );
+	}
+	$rows   = qtrad_originals_rows( $type, $id );
 	$intact = count( $rows ) === count( $fields );
 	foreach ( $rows as $row ) {
+		if ( $row['token'] !== $token ) {
+			return 'busy';
+		}
 		$intact = $intact && isset( $fields[ $row['field'] ] ) && $row['original'] === $current[ $row['field'] ] && $row['written'] === $fields[ $row['field'] ]['value'] && qtrad_original_is_intact( $row );
 	}
 	return $intact ? '' : 'damaged';
+}
+
+/** Whether a post has its readable version although its rows say that nothing was written. Then they are needed. */
+function qtrad_originals_were_written( $rows, $current ) {
+	foreach ( $rows as $field => $row ) {
+		if ( isset( $current[ $field ] ) && $row['original'] !== $row['written'] && ! qtrad_has_lang_tags( $current[ $field ] ) && ( $current[ $field ] === $row['written'] || false !== strpos( $current[ $field ], 'qtrad-lang-' ) ) ) {
+			return true;
+		}
+	}
+	return false;
 }
 
 /**
@@ -170,36 +277,85 @@ function qtrad_originals_save( $type, $id, $current, $fields, $maps = array() ) 
  *
  * @param array $new 'value' and 'language', as in qtrad_readable_post().
  */
-function qtrad_originals_insert( $type, $id, $field, $old, $new, $map, $state ) {
+function qtrad_originals_insert( $type, $id, $field, $old, $new, $map, $state, $token ) {
 	global $wpdb;
 	// The address, because these copies are not reached by a search and replace when the site moves.
 	$map = (string) wp_json_encode( array( 'home' => get_option( 'home' ), 'siteurl' => get_option( 'siteurl' ) ) + $map );
+	$row = array( 'object_type' => $type, 'object_id' => $id, 'field' => $field, 'language' => $new['language'], 'map' => $map, 'state' => $state, 'edited' => '', 'restored' => '', 'questions' => '' );
 	// In hexadecimal, so that neither the connection nor wpdb can change a character.
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The plugin's own table.
-	return false !== $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$wpdb->prefix}qtrad_originals (object_type, object_id, field, language, original, original_hash, written, written_hash, map, map_hash, edited, restored, questions, review_hash, state) VALUES (%s, %d, %s, %s, UNHEX(%s), %s, UNHEX(%s), %s, UNHEX(%s), %s, '', '', '', %s, %s)", $type, $id, $field, $new['language'], bin2hex( $old ), hash( 'sha256', $old ), bin2hex( $new['value'] ), hash( 'sha256', $new['value'] ), bin2hex( $map ), hash( 'sha256', $map ), qtrad_originals_review_hash( '', '', '' ), $state ) );
+	qtrad_originals_query( $wpdb->prepare( "INSERT IGNORE INTO {$wpdb->prefix}qtrad_originals (object_type, object_id, field, language, original, original_hash, written, written_hash, map, map_hash, edited, restored, questions, review_hash, state, token) VALUES (%s, %d, %s, %s, UNHEX(%s), %s, UNHEX(%s), %s, UNHEX(%s), %s, '', '', '', %s, %s, %s)", $type, $id, $field, $new['language'], bin2hex( $old ), hash( 'sha256', $old ), bin2hex( $new['value'] ), hash( 'sha256', $new['value'] ), bin2hex( $map ), qtrad_originals_map_hash( $row ), qtrad_originals_review_hash( $row ), $state, $token ) );
 }
 
-/** @return array[]|false Rows of an object by field. */
+/**
+ * Rows of an object by field.
+ *
+ * @throws Qtrad_Readable_Stop When they cannot be read.
+ */
 function qtrad_originals_rows( $type, $id ) {
 	global $wpdb;
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The plugin's own table.
 	$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}qtrad_originals WHERE object_type = %s AND object_id = %d ORDER BY id", $type, $id ), ARRAY_A );
-	return '' === $wpdb->last_error ? array_column( $rows, null, 'field' ) : false;
+	if ( '' !== $wpdb->last_error ) {
+		throw new Qtrad_Readable_Stop( 'database' );
+	}
+	return array_column( $rows, null, 'field' );
 }
 
-/** @return int[]|false IDs of posts with rows in one of these states. */
+/** Take over the rows of an object, and read them afterwards. The post is to be read after this too. */
+function qtrad_originals_claim( $type, $id ) {
+	global $wpdb;
+	$token = bin2hex( random_bytes( 16 ) );
+	qtrad_originals_query( $wpdb->prepare( "UPDATE {$wpdb->prefix}qtrad_originals SET token = %s WHERE object_type = %s AND object_id = %d", $token, $type, $id ) );
+	$rows = qtrad_originals_rows( $type, $id );
+	if ( array_diff( array_column( $rows, 'token' ), array( $token ) ) ) {
+		throw new Qtrad_Readable_Stop( 'busy' );
+	}
+	return $rows;
+}
+
+/** After a statement that changed fewer rows than it should: stop if one of them belongs to another run now. */
+function qtrad_originals_check( $rows ) {
+	global $wpdb;
+	$ids = implode( ',', array_map( 'intval', array_column( $rows, 'id' ) ) );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own table; the list holds integers.
+	$tokens = $wpdb->get_col( "SELECT token FROM {$wpdb->prefix}qtrad_originals WHERE id IN ($ids)" );
+	if ( '' !== $wpdb->last_error ) {
+		throw new Qtrad_Readable_Stop( 'database' );
+	}
+	if ( array_diff( $tokens, array( reset( $rows )['token'] ) ) ) {
+		throw new Qtrad_Readable_Stop( 'busy' );
+	}
+	return count( $tokens );
+}
+
+/** Give all rows of an object another state, in one statement. */
+function qtrad_originals_set_state( $rows, $state ) {
+	global $wpdb;
+	$hashes = '';
+	foreach ( $rows as $field => $row ) {
+		$rows[ $field ]['state'] = $state;
+		$hashes                 .= $wpdb->prepare( ' WHEN %d THEN %s', $row['id'], qtrad_originals_review_hash( $rows[ $field ] ) );
+	}
+	$ids = implode( ',', array_map( 'intval', array_column( $rows, 'id' ) ) );
+	if ( qtrad_originals_query( $wpdb->prepare( "UPDATE {$wpdb->prefix}qtrad_originals SET state = %s, review_hash = CASE id", $state ) . $hashes . " ELSE review_hash END WHERE id IN ($ids)" . $wpdb->prepare( ' AND token = %s', reset( $rows )['token'] ) ) < count( $rows ) && qtrad_originals_check( $rows ) < count( $rows ) ) {
+		throw new Qtrad_Readable_Stop( 'busy' );
+	}
+	return $rows;
+}
+
+/**
+ * IDs of posts with rows.
+ *
+ * @param string[]|null|false $states In one of these states; null: in any but 'review', a damaged one included; false: all.
+ * @return int[]|false
+ */
 function qtrad_originals_posts( $states, $after, $limit ) {
 	global $wpdb;
-	$in = implode( ',', array_fill( 0, count( $states ), '%s' ) );
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- The plugin's own table. $in holds one %s per state.
-	$ids = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT object_id FROM {$wpdb->prefix}qtrad_originals WHERE object_type = 'post' AND object_id > %d AND state IN ($in) ORDER BY object_id LIMIT %d", array_merge( array( $after ), $states, array( $limit ) ) ) );
+	$in = is_array( $states ) ? $states : array( null === $states ? 'review' : '' );
+	$in = ' AND state ' . ( is_array( $states ) ? '' : 'NOT ' ) . 'IN (' . implode( ',', array_map( function ( $state ) use ( $wpdb ) { return $wpdb->prepare( '%s', $state ); }, $in ) ) . ')';
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- The plugin's own table. The states are prepared above.
+	$ids = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT object_id FROM {$wpdb->prefix}qtrad_originals WHERE object_type = 'post' AND object_id > %d", $after ) . ( false === $states ? '' : $in ) . $wpdb->prepare( ' ORDER BY object_id LIMIT %d', $limit ) );
 	return '' === $wpdb->last_error ? array_map( 'intval', $ids ) : false;
-}
-
-function qtrad_originals_set_state( $type, $id, $state ) {
-	global $wpdb;
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The plugin's own table.
-	return false !== $wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->prefix}qtrad_originals SET state = %s WHERE object_type = %s AND object_id = %d", $state, $type, $id ) );
 }
 
 /**
@@ -223,9 +379,15 @@ function qtrad_readable_batch( $states, $callback, $after, $limit, $label = '' )
 		return false;
 	}
 	$report = array( 'next' => 0, 'written' => 0, 'skipped' => array() );
+	$errors = 0;
 	foreach ( $ids as $id ) {
-		$reason = call_user_func( $callback, $id, $label );
-		if ( false === $reason ) {
+		try {
+			$reason = call_user_func( $callback, $id, $label );
+		} catch ( Qtrad_Readable_Stop $stop ) {
+			$reason = $stop->getMessage();
+		}
+		$errors = 'database' === $reason ? $errors : 0;
+		if ( 'database' === $reason && ! qtrad_readable_goes_on( $errors ) ) {
 			return false;
 		}
 		if ( '' === $reason ) {
@@ -238,16 +400,25 @@ function qtrad_readable_batch( $states, $callback, $after, $limit, $label = '' )
 	return $report;
 }
 
-/** @return string|false Empty when written, the reason when not, false on a database error. */
+/**
+ * Write the readable version of a post.
+ *
+ * @return string Empty when written, the reason when not.
+ * @throws Qtrad_Readable_Stop When another run takes over, or on a database error.
+ */
 function qtrad_readable_write_post( $id, $label = '' ) {
-	// A second round for a post saved by somebody in between.
+	// Another round for a post saved by somebody in between.
 	for ( $try = 0; $try < 3; $try++ ) {
-		$rows = qtrad_originals_rows( 'post', $id );
+		$rows = qtrad_originals_claim( 'post', $id );
 		if ( ! $rows ) {
-			return false === $rows ? false : 'unmarked';
+			return 'unmarked';
 		}
 		if ( count( array_filter( $rows, 'qtrad_original_is_intact' ) ) !== count( $rows ) ) {
 			return 'damaged';
+		}
+		$states = array_column( $rows, 'state' );
+		if ( array_diff( $states, array( 'saved', 'writing', 'written' ) ) ) {
+			return 'pending';
 		}
 		$old  = array_column( $rows, 'original', 'field' );
 		$new  = array_column( $rows, 'written', 'field' );
@@ -257,77 +428,78 @@ function qtrad_readable_write_post( $id, $label = '' ) {
 		}
 		$current = array_intersect_key( $post, $old );
 		if ( qtrad_same_texts( $current, $new ) ) {
-			// Interrupted after writing.
-			return qtrad_originals_set_state( 'post', $id, 'written' ) ? '' : false;
+			// Written by a run that was stopped, perhaps before it could clear the cache.
+			clean_post_cache( $id );
+			qtrad_originals_set_state( $rows, 'written' );
+			return '';
 		}
-		$writing = in_array( 'writing', array_column( $rows, 'state' ), true );
+		if ( in_array( 'written', $states, true ) ) {
+			return 'pending';
+		}
+		$writing = in_array( 'writing', $states, true );
 		if ( qtrad_same_texts( $current, $old ) ) {
-			if ( ! qtrad_originals_set_state( 'post', $id, 'writing' ) ) {
-				return false;
+			$rows = qtrad_originals_set_state( $rows, 'writing' );
+			if ( qtrad_readable_replace( $id, $old, $new, reset( $rows )['token'] ) ) {
+				qtrad_originals_set_state( $rows, 'written' );
+				return '';
 			}
-			$written = qtrad_readable_replace( $id, $old, $new );
-			if ( false === $written ) {
-				return false;
-			}
-			if ( $written ) {
-				return qtrad_originals_set_state( 'post', $id, 'written' ) ? '' : false;
-			}
-			// Somebody was faster. Only if that was an edit, and no other run may have written before it, can the row be replaced.
+			// Somebody was faster. Only if that was an edit of the post with its languages, and nothing may have been written before it, can the rows be replaced.
 			$post = qtrad_readable_stored_post( $id );
-			if ( ! $writing && $post && ! qtrad_same_texts( array_intersect_key( $post, $new ), $new ) && ! qtrad_originals_set_state( 'post', $id, 'saved' ) ) {
-				return false;
+			$kept = (bool) $post;
+			foreach ( $old as $field => $text ) {
+				$kept = $kept && ( ! qtrad_has_lang_tags( $text ) || qtrad_has_lang_tags( $post[ $field ] ) );
+			}
+			if ( ! $writing && $kept ) {
+				qtrad_originals_set_state( $rows, 'saved' );
 			}
 			continue;
 		}
-		if ( $writing ) {
+		if ( $writing || qtrad_originals_were_written( $rows, $current ) ) {
 			// It may have been written before the interruption and edited after it.
 			return 'edited';
 		}
 		$result = qtrad_readable_post( $post, $label );
-		$reason = qtrad_originals_save( 'post', $id, $post, $result['fields'], array( 'post_content' => $result['map'] ) );
+		$reason = qtrad_originals_try_save( 'post', $id, $post, $result['fields'], array( 'post_content' => $result['map'] ) );
 		if ( '' !== $reason ) {
-			return $reason;
+			return false === $reason ? 'database' : $reason;
 		}
 	}
 	return 'edited';
 }
 
-/** @return string|false As qtrad_readable_write_post(). */
+/** Put the originals of a post back. Returns and throws as qtrad_readable_write_post(). */
 function qtrad_readable_undo_post( $id ) {
-	$rows = qtrad_originals_rows( 'post', $id );
+	$rows = qtrad_originals_claim( 'post', $id );
 	if ( ! $rows ) {
-		return false === $rows ? false : 'unmarked';
+		return 'unmarked';
 	}
 	if ( count( array_filter( $rows, 'qtrad_original_is_intact' ) ) !== count( $rows ) ) {
 		return 'damaged';
 	}
-	$old     = array_column( $rows, 'original', 'field' );
-	$new     = array_column( $rows, 'written', 'field' );
-	$post    = qtrad_readable_stored_post( $id );
-	$current = $post ? array_intersect_key( $post, $old ) : array();
+	if ( array_diff( array_column( $rows, 'state' ), array( 'saved', 'writing', 'written' ) ) ) {
+		return 'pending';
+	}
+	$old  = array_column( $rows, 'original', 'field' );
+	$new  = array_column( $rows, 'written', 'field' );
+	$post = qtrad_readable_stored_post( $id );
 	if ( ! $post ) {
 		return 'deleted';
 	}
+	$current = array_intersect_key( $post, $old );
 	if ( qtrad_same_texts( $current, $new ) ) {
-		$written = qtrad_readable_replace( $id, $new, $old );
-		if ( ! $written ) {
-			return false === $written ? false : 'edited';
-		}
+		qtrad_readable_replace( $id, $new, $old, reset( $rows )['token'] );
 		$post    = qtrad_readable_stored_post( $id );
 		$current = $post ? array_intersect_key( $post, $old ) : array();
-		if ( ! qtrad_same_texts( $current, $old ) ) {
-			return 'edited';
-		}
-	} elseif ( ! qtrad_same_texts( $current, $old ) && in_array( 'saved', array_column( $rows, 'state' ), true ) ) {
+	} elseif ( in_array( 'saved', array_column( $rows, 'state' ), true ) && ! qtrad_originals_were_written( $rows, $current ) ) {
 		// Never written, only edited since. The post has its languages.
 		$old = $current;
 	}
 	if ( ! qtrad_same_texts( $current, $old ) ) {
 		return 'edited';
 	}
-	global $wpdb;
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The plugin's own table. The originals are back in the post.
-	return false !== $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->prefix}qtrad_originals WHERE object_type = 'post' AND object_id = %d", $id ) ) ? '' : false;
+	clean_post_cache( $id );
+	qtrad_originals_delete_rows( $rows );
+	return '';
 }
 
 function qtrad_same_texts( $one, $two ) {
@@ -338,27 +510,29 @@ function qtrad_same_texts( $one, $two ) {
 
 /**
  * Replace texts of a post in one statement, only if all of them are still what they
- * were. No save hooks, no new modified date.
+ * were and the rows with the originals still belong to this run. No save hooks, no
+ * new modified date.
  *
- * @return int|false Number of posts changed, 0 or 1.
+ * @return int Number of posts changed, 0 or 1. After a lost connection it can be 0 although the post was written.
  */
-function qtrad_readable_replace( $id, $old, $new ) {
+function qtrad_readable_replace( $id, $old, $new, $token ) {
 	global $wpdb;
-	$set   = array();
-	$where = array();
+	$set     = array();
+	$where   = array();
+	$charset = preg_match( '/^[a-z0-9]+$/D', (string) $wpdb->charset ) ? $wpdb->charset : 'utf8mb4';
 	foreach ( array( 'post_title', 'post_content', 'post_excerpt' ) as $column ) {
 		if ( isset( $old[ $column ], $new[ $column ] ) ) {
-			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- One of the three names above.
+			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- One of the three names above, and the name of a character set.
 			$set[]   = $wpdb->prepare( "$column = %s", $new[ $column ] );
-			$where[] = $wpdb->prepare( "CAST($column AS BINARY) = %s", $old[ $column ] );
+			$where[] = $wpdb->prepare( "CAST(CONVERT($column USING $charset) AS BINARY) = CAST(%s AS BINARY)", $old[ $column ] );
 			// phpcs:enable
 		}
 	}
 	if ( ! $set ) {
 		return 0;
 	}
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Prepared above, caches cleared below.
-	$changed = $wpdb->query( "UPDATE {$wpdb->posts} SET " . implode( ', ', $set ) . $wpdb->prepare( ' WHERE ID = %d AND ', $id ) . implode( ' AND ', $where ) );
+	// The lock makes a run that takes over wait for this statement.
+	$changed = qtrad_originals_query( "UPDATE {$wpdb->posts} SET " . implode( ', ', $set ) . $wpdb->prepare( ' WHERE ID = %d AND ', $id ) . implode( ' AND ', $where ) . $wpdb->prepare( " AND EXISTS (SELECT 1 FROM {$wpdb->prefix}qtrad_originals copies WHERE copies.object_type = 'post' AND copies.object_id = %d AND copies.token = %s LOCK IN SHARE MODE)", $id, $token ) );
 	if ( $changed ) {
 		clean_post_cache( $id );
 	}

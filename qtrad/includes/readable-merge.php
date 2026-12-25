@@ -133,10 +133,8 @@ function qtrad_readable_change( $lang, $from, $to, $text, $more = array() ) {
 	return $more + array( 'lang' => $lang, 'from' => $from, 'to' => $to, 'text' => $text, 'all' => false, 'region' => null );
 }
 
-/**
- * After a move to another address, the current text has the new one and the copies still have the old one.
- */
-function qtrad_readable_moved_site( $row, $now ) {
+/** Old addresses of the site and the new ones, if it has moved since the text was saved. */
+function qtrad_readable_new_address( $row ) {
 	$pairs = array();
 	foreach ( array( 'home', 'siteurl' ) as $option ) {
 		$old = isset( $row['map'][ $option ] ) ? untrailingslashit( $row['map'][ $option ] ) : '';
@@ -146,6 +144,24 @@ function qtrad_readable_moved_site( $row, $now ) {
 			$pairs[ str_replace( '/', '\/', $old ) ] = str_replace( '/', '\/', $new );
 		}
 	}
+	return $pairs;
+}
+
+/** Function that gives a saved text the new address, if the current one has it. */
+function qtrad_readable_move( $row, $now ) {
+	$map   = is_array( $row['map'] ) ? $row['map'] : json_decode( $row['map'], true );
+	$pairs = qtrad_readable_new_address( array( 'map' => is_array( $map ) ? $map : array() ) );
+	foreach ( array_keys( $pairs ) as $old ) {
+		$pairs = false === strpos( $now, (string) $old ) ? $pairs : array();
+	}
+	return function ( $text ) use ( $pairs ) { return $pairs ? strtr( $text, $pairs ) : $text; };
+}
+
+/**
+ * After a move to another address, the current text has the new one and the copies still have the old one.
+ */
+function qtrad_readable_moved_site( $row, $now ) {
+	$pairs = qtrad_readable_new_address( $row );
 	if ( ! $pairs || $now === $row['written'] ) {
 		return $row;
 	}

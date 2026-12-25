@@ -7,6 +7,7 @@
  * are saved with the originals (restoring), the post is written in one statement if it
  * is still what was read, and is read back. Then the copies go, or wait for the
  * answers (review). An answer is saved first (answering) and written afterwards.
+ * Before all that the run takes over the rows, see readable-store.php.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -17,19 +18,26 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Restore a batch of posts, or go on after an interruption.
  *
  * @return array|false next; written: posts done; review: IDs of posts with open questions; skipped:
- *                     list of array( ID, field, reason ): 'damaged' copies, which stay as they are,
- *                     and 'edited' posts that somebody keeps saving. False on a database error.
+ *                     list of array( ID, field, reason ): 'damaged' copies, which stay as they are, 'edited'
+ *                     posts that somebody keeps saving, 'deleted' ones, whose copies stay too, and 'large',
+ *                     'busy' and 'database' as in qtrad_readable_save(). False when the database is not working.
  */
 function qtrad_readable_restore( $after = 0, $limit = 50 ) {
-	$ids = qtrad_originals_posts( array( 'saved', 'writing', 'written', 'restoring', 'answering' ), $after, $limit );
-	if ( false === $ids ) {
-		return false;
-	}
+	$ids = qtrad_originals_posts( null, $after, $limit );
+	return false === $ids ? false : qtrad_readable_restore_batch( $ids, $limit, 'qtrad_readable_restore_post' );
+}
+
+function qtrad_readable_restore_batch( $ids, $limit, $callback ) {
 	$report = array( 'next' => 0, 'written' => 0, 'review' => array(), 'skipped' => array() );
+	$errors = 0;
 	foreach ( $ids as $id ) {
-		$result = qtrad_readable_restore_post( $id );
+		$result = call_user_func( $callback, $id );
+		$errors = false === $result ? $errors : 0;
 		if ( false === $result ) {
-			return false;
+			if ( ! qtrad_readable_goes_on( $errors ) ) {
+				return false;
+			}
+			$result = array( 'state' => 'database', 'damaged' => array() );
 		}
 		$report['written'] += in_array( $result['state'], array( 'done', 'review' ), true ) ? 1 : 0;
 		if ( 'review' === $result['state'] ) {
@@ -48,44 +56,50 @@ function qtrad_readable_restore( $after = 0, $limit = 50 ) {
 /**
  * Restore one post.
  *
- * @return array|false state: 'done', 'review', 'edited', 'unmarked' or, with nothing but damaged copies,
- *                     'damaged'; damaged: fields whose copies are. False on a database error.
+ * @return array|false state: 'done', 'review', 'edited', 'deleted', 'large', 'busy', 'unmarked' or, with nothing but
+ *                     damaged copies, 'damaged'; damaged: fields whose copies are. False on a database error.
  */
 function qtrad_readable_restore_post( $id ) {
+	try {
+		return qtrad_readable_try_restore( $id );
+	} catch ( Qtrad_Readable_Stop $stop ) {
+		return 'database' === $stop->getMessage() ? false : array( 'state' => $stop->getMessage(), 'damaged' => array() );
+	}
+}
+
+function qtrad_readable_try_restore( $id ) {
 	for ( $try = 0; $try < 3; $try++ ) {
-		$all = qtrad_originals_rows( 'post', $id );
-		if ( false === $all ) {
-			return false;
-		}
+		$all     = qtrad_originals_claim( 'post', $id );
 		$rows    = array_filter( $all, 'qtrad_original_is_intact' );
 		$damaged = array_keys( array_diff_key( $all, $rows ) );
 		if ( ! $rows ) {
 			return array( 'state' => $all ? 'damaged' : 'unmarked', 'damaged' => $damaged );
 		}
-		$states = array_unique( array_column( $rows, 'state' ) );
+		$states = array_values( array_unique( array_column( $rows, 'state' ) ) );
 		$post   = qtrad_readable_stored_post( $id );
-		if ( null === $post && '' !== $GLOBALS['wpdb']->last_error ) {
-			return false;
-		}
-		if ( ! $post || array( 'saved' ) === $states ) {
-			// The post is gone, or was never changed.
-			return qtrad_originals_delete_rows( $rows ) ? array( 'state' => 'done', 'damaged' => $damaged ) : false;
-		}
-		if ( in_array( 'answering', $states, true ) ) {
-			$state = qtrad_readable_write_answers( $id, $rows );
-			return false === $state ? false : array( 'state' => $state, 'damaged' => $damaged );
-		}
-		if ( array( 'review' ) === array_values( $states ) ) {
-			return array( 'state' => 'review', 'damaged' => $damaged );
+		if ( ! $post ) {
+			// Perhaps the posts are only being imported. The copies go with "Delete originals".
+			return array( 'state' => 'deleted', 'damaged' => $damaged );
 		}
 		$current = array_intersect_key( $post, $rows );
+		if ( array( 'saved' ) === $states && ! qtrad_originals_were_written( $rows, $current ) ) {
+			// The post was never changed.
+			qtrad_originals_delete_rows( $rows );
+			return array( 'state' => 'done', 'damaged' => $damaged );
+		}
+		if ( in_array( 'answering', $states, true ) ) {
+			return array( 'state' => qtrad_readable_write_answers( $id, $rows ), 'damaged' => $damaged );
+		}
+		if ( array( 'review' ) === $states ) {
+			return array( 'state' => 'review', 'damaged' => $damaged );
+		}
 		if ( in_array( 'review', $states, true ) ) {
 			// Stopped while the questions were being opened, which only happens after the post was written.
 			$same = qtrad_same_texts( $current, array_column( $rows, 'restored', 'field' ) );
 			return qtrad_readable_restored( $id, $rows, $damaged, $same ? null : $current );
 		}
-		if ( empty( $lost ) && array( 'restoring' ) === array_values( $states ) ) {
-			// Stopped before or after the post was written.
+		if ( array( 'restoring' ) === $states ) {
+			// Stopped before or after the post was written, or the answer to that got lost.
 			$restored = array_column( $rows, 'restored', 'field' );
 			if ( qtrad_same_texts( $current, $restored ) ) {
 				return qtrad_readable_restored( $id, $rows, $damaged );
@@ -97,30 +111,26 @@ function qtrad_readable_restore_post( $id ) {
 				}
 			}
 		}
+		if ( ! qtrad_readable_fits( array_merge( array_column( $rows, 'original' ), array_column( $rows, 'written' ), array_values( $current ) ) ) ) {
+			return array( 'state' => 'large', 'damaged' => $damaged );
+		}
 		$merged = qtrad_readable_merge( qtrad_originals_read_maps( $rows ), $current );
 		foreach ( $rows as $field => $row ) {
 			$rows[ $field ] = array( 'edited' => $current[ $field ], 'restored' => $merged['fields'][ $field ], 'questions' => qtrad_originals_questions( $merged['questions'], $field, $rows ), 'state' => 'restoring' ) + $row;
-			if ( ! qtrad_originals_save_review( $rows[ $field ] ) ) {
-				return false;
-			}
+			qtrad_originals_save_review( $rows[ $field ] );
 		}
 		if ( qtrad_same_texts( $current, $merged['fields'] ) ) {
 			return qtrad_readable_restored( $id, $rows, $damaged );
 		}
-		$written = qtrad_readable_replace( $id, $current, $merged['fields'] );
-		if ( false === $written ) {
-			return false;
-		}
-		// Somebody saved the post at this moment. That text is merged instead.
-		$lost = ! $written;
-		if ( $written ) {
+		if ( qtrad_readable_replace( $id, $current, $merged['fields'], reset( $rows )['token'] ) ) {
 			$post = qtrad_readable_stored_post( $id );
 			if ( ! $post ) {
-				return '' === $GLOBALS['wpdb']->last_error ? array( 'state' => 'edited', 'damaged' => $damaged ) : false;
+				return array( 'state' => 'deleted', 'damaged' => $damaged );
 			}
 			$stored = array_intersect_key( $post, $rows );
 			return qtrad_readable_restored( $id, $rows, $damaged, qtrad_same_texts( $stored, $merged['fields'] ) ? null : $stored );
 		}
+		// Somebody saved the post at this moment, and that text is merged instead. Or it was written before the connection was lost.
 	}
 	return array( 'state' => 'edited', 'damaged' => $damaged );
 }
@@ -131,6 +141,8 @@ function qtrad_readable_restore_post( $id ) {
  * @param array|null $other The stored texts if they are not the result.
  */
 function qtrad_readable_restored( $id, $rows, $damaged, $other = null ) {
+	// Also after a run that was stopped between writing the post and this.
+	clean_post_cache( $id );
 	$open = false;
 	foreach ( $rows as $field => $row ) {
 		$questions = json_decode( $row['questions'], true );
@@ -138,19 +150,15 @@ function qtrad_readable_restored( $id, $rows, $damaged, $other = null ) {
 		if ( $other && $other[ $field ] !== $row['restored'] && ! in_array( 'changed', array_column( $questions, 'reason' ), true ) ) {
 			// Edited right after it was written, or not stored as sent. The original stays until somebody has looked.
 			$questions[] = array( 'key' => 'changed-' . $field, 'field' => $field, 'reason' => 'changed', 'language' => '', 'old' => $row['restored'], 'new' => $other[ $field ], 'answers' => array( 'discard' ), 'answer' => '' );
-			$rows[ $field ]['questions'] = (string) wp_json_encode( $questions, JSON_INVALID_UTF8_SUBSTITUTE );
+			$rows[ $field ]['questions'] = qtrad_readable_json( $questions );
 		}
 		$open = $open || $questions;
 	}
 	if ( ! $open ) {
-		if ( ! qtrad_originals_delete_rows( $rows ) ) {
-			return false;
-		}
+		qtrad_originals_delete_rows( $rows );
 	} else {
 		foreach ( $rows as $row ) {
-			if ( ! qtrad_originals_save_review( array( 'state' => 'review' ) + $row ) ) {
-				return false;
-			}
+			qtrad_originals_save_review( array( 'state' => 'review' ) + $row );
 		}
 	}
 	$post = get_post( $id );
@@ -175,30 +183,34 @@ function qtrad_originals_questions( $questions, $field, $rows ) {
 	$mine  = array_values( array_filter( $questions, function ( $question ) use ( $field, $rows, $first ) {
 		return ( isset( $rows[ $question['field'] ] ) ? $question['field'] : $first ) === $field;
 	} ) );
-	return $mine ? (string) wp_json_encode( $mine, JSON_INVALID_UTF8_SUBSTITUTE ) : '';
+	return qtrad_readable_json( $mine );
 }
 
+/** Save the review data of a row, as long as it belongs to this run. */
 function qtrad_originals_save_review( $row ) {
 	global $wpdb;
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The plugin's own table.
-	return false !== $wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->prefix}qtrad_originals SET edited = UNHEX(%s), restored = UNHEX(%s), questions = UNHEX(%s), review_hash = %s, state = %s WHERE id = %d", bin2hex( $row['edited'] ), bin2hex( $row['restored'] ), bin2hex( $row['questions'] ), qtrad_originals_review_hash( $row['edited'], $row['restored'], $row['questions'] ), $row['state'], $row['id'] ) );
+	if ( ! qtrad_originals_query( $wpdb->prepare( "UPDATE {$wpdb->prefix}qtrad_originals SET edited = UNHEX(%s), restored = UNHEX(%s), questions = UNHEX(%s), review_hash = %s, state = %s WHERE id = %d AND token = %s", bin2hex( $row['edited'] ), bin2hex( $row['restored'] ), bin2hex( $row['questions'] ), qtrad_originals_review_hash( $row ), $row['state'], $row['id'], $row['token'] ) ) && ! qtrad_originals_check( array( $row ) ) ) {
+		throw new Qtrad_Readable_Stop( 'busy' );
+	}
 }
 
-/** Remove these copies, all in one statement. */
+/** Remove these copies of one object, all in one statement, as long as they belong to this run. */
 function qtrad_originals_delete_rows( $rows ) {
 	global $wpdb;
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- The plugin's own table; the list holds integers.
-	return ! $rows || false !== $wpdb->query( "DELETE FROM {$wpdb->prefix}qtrad_originals WHERE id IN (" . implode( ',', array_map( 'intval', array_column( $rows, 'id' ) ) ) . ')' );
+	if ( $rows && ! qtrad_originals_query( "DELETE FROM {$wpdb->prefix}qtrad_originals WHERE id IN (" . implode( ',', array_map( 'intval', array_column( $rows, 'id' ) ) ) . ')' . $wpdb->prepare( ' AND token = %s', reset( $rows )['token'] ) ) ) {
+		qtrad_originals_check( $rows );
+	}
 }
 
 /** @return array[]|false Questions of a post, answered ones included. */
 function qtrad_readable_questions( $id ) {
-	$rows = qtrad_originals_rows( 'post', $id );
-	if ( false === $rows ) {
+	try {
+		$rows = qtrad_originals_rows( 'post', $id );
+	} catch ( Qtrad_Readable_Stop $stop ) {
 		return false;
 	}
 	$list = array();
-	foreach ( $rows as $row ) {
+	foreach ( array_filter( $rows, 'qtrad_original_is_intact' ) as $row ) {
 		$questions = 'saved' === $row['state'] ? null : json_decode( $row['questions'], true );
 		$list      = array_merge( $list, is_array( $questions ) ? $questions : array() );
 	}
@@ -211,17 +223,25 @@ function qtrad_readable_questions( $id ) {
  * @param int    $id     Post ID.
  * @param string $key    Key of the question.
  * @param string $answer One of its answers.
- * @return string|false 'review' while others are open, 'done' after the last one; 'invalid', 'damaged', or 'edited'
+ * @return string|false 'review' while others are open, 'done' after the last one; 'invalid', 'damaged', 'busy', or 'edited'
  *                      when the text in question has been changed since, which leaves the question open. False on a database error.
  */
 function qtrad_readable_answer( $id, $key, $answer ) {
-	$rows = qtrad_originals_rows( 'post', $id );
-	if ( false === $rows ) {
-		return false;
+	try {
+		return qtrad_readable_try_answer( $id, $key, $answer );
+	} catch ( Qtrad_Readable_Stop $stop ) {
+		return 'database' === $stop->getMessage() ? false : $stop->getMessage();
 	}
-	if ( count( array_filter( $rows, 'qtrad_original_is_intact' ) ) !== count( $rows ) ) {
-		return 'damaged';
+}
+
+function qtrad_readable_try_answer( $id, $key, $answer ) {
+	$all = qtrad_originals_claim( 'post', $id );
+	if ( array_diff( array_column( array_filter( $all, 'qtrad_original_is_intact' ), 'state' ), array( 'review' ) ) ) {
+		// A run was stopped while it opened the questions, or wrote another answer.
+		qtrad_readable_try_restore( $id );
+		$all = qtrad_originals_claim( 'post', $id );
 	}
+	$rows = array_filter( $all, 'qtrad_original_is_intact' );
 	foreach ( $rows as $field => $row ) {
 		$questions = 'review' === $row['state'] ? json_decode( $row['questions'], true ) : null;
 		foreach ( is_array( $questions ) ? $questions : array() as $i => $question ) {
@@ -229,14 +249,24 @@ function qtrad_readable_answer( $id, $key, $answer ) {
 				continue;
 			}
 			$questions[ $i ]['answer'] = $answer;
-			$rows[ $field ]            = array( 'questions' => (string) wp_json_encode( $questions, JSON_INVALID_UTF8_SUBSTITUTE ), 'state' => 'answering' ) + $row;
-			return qtrad_originals_save_review( $rows[ $field ] ) ? qtrad_readable_write_answers( $id, $rows, $key ) : false;
+			$rows[ $field ]            = array( 'questions' => qtrad_readable_json( $questions ), 'state' => 'answering' ) + $row;
+			qtrad_originals_save_review( $rows[ $field ] );
+			return qtrad_readable_write_answers( $id, $rows, $key );
 		}
 	}
-	return 'invalid';
+	return count( $rows ) < count( $all ) ? 'damaged' : 'invalid';
 }
 
-/** Write what the saved answers give, also after an interruption. */
+/** Questions as text, never empty by mistake. */
+function qtrad_readable_json( $questions ) {
+	return $questions ? (string) wp_json_encode( $questions, JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) : '';
+}
+
+/**
+ * Write what the saved answers give, also after an interruption.
+ *
+ * @return string 'review', 'done' or 'edited'.
+ */
 function qtrad_readable_write_answers( $id, $rows, $last = '' ) {
 	$answers = array();
 	$notes   = array();
@@ -256,12 +286,13 @@ function qtrad_readable_write_answers( $id, $rows, $last = '' ) {
 	for ( $try = 0; $try < 3 && ! $ready; $try++ ) {
 		$post = qtrad_readable_stored_post( $id );
 		if ( ! $post ) {
-			return '' === $GLOBALS['wpdb']->last_error && qtrad_originals_delete_rows( $rows ) ? 'done' : false;
+			return 'deleted';
 		}
 		$current = array_intersect_key( $post, $rows );
 		$new     = array();
 		foreach ( $rows as $field => $row ) {
-			$new[ $field ] = qtrad_readable_later( $field, $current[ $field ], $restored[ $field ], $merged['fields'][ $field ] );
+			$move          = qtrad_readable_move( $row, $current[ $field ] );
+			$new[ $field ] = qtrad_readable_later( $current[ $field ], $move( $restored[ $field ] ), $move( $merged['fields'][ $field ] ) );
 		}
 		if ( in_array( null, $new, true ) ) {
 			// Changed since in the same language. The question stays open.
@@ -270,23 +301,19 @@ function qtrad_readable_write_answers( $id, $rows, $last = '' ) {
 				foreach ( is_array( $questions ) ? $questions : array() as $i => $question ) {
 					$questions[ $i ]['answer'] = '' === $last || $question['key'] === $last ? '' : $question['answer'];
 				}
-				if ( ! qtrad_originals_save_review( array( 'questions' => $questions ? (string) wp_json_encode( $questions, JSON_INVALID_UTF8_SUBSTITUTE ) : '', 'state' => 'review' ) + $row ) ) {
-					return false;
-				}
+				qtrad_originals_save_review( array( 'questions' => qtrad_readable_json( $questions ), 'state' => 'review' ) + $row );
 			}
 			return 'edited';
 		}
 		$ready = qtrad_same_texts( $current, $new );
 		if ( ! $ready ) {
-			$written = qtrad_readable_replace( $id, $current, $new );
-			if ( false === $written ) {
-				return false;
-			}
+			qtrad_readable_replace( $id, $current, $new, reset( $rows )['token'] );
 		}
 	}
 	if ( ! $ready ) {
 		return 'edited';
 	}
+	clean_post_cache( $id );
 	$post = get_post( $id );
 	if ( $post ) {
 		qtrad_index_languages( $id, $post );
@@ -294,12 +321,11 @@ function qtrad_readable_write_answers( $id, $rows, $last = '' ) {
 	$questions = array_merge( $merged['questions'], $notes );
 	$open      = array_filter( $questions, function ( $question ) use ( $answers ) { return '' === ( isset( $answers[ $question['key'] ] ) ? $answers[ $question['key'] ] : '' ); } );
 	if ( ! $open ) {
-		return qtrad_originals_delete_rows( $rows ) ? 'done' : false;
+		qtrad_originals_delete_rows( $rows );
+		return 'done';
 	}
 	foreach ( $rows as $field => $row ) {
-		if ( ! qtrad_originals_save_review( array( 'restored' => $merged['fields'][ $field ], 'questions' => qtrad_originals_questions( $questions, $field, $rows ), 'state' => 'review' ) + $row ) ) {
-			return false;
-		}
+		qtrad_originals_save_review( array( 'restored' => $merged['fields'][ $field ], 'questions' => qtrad_originals_questions( $questions, $field, $rows ), 'state' => 'review' ) + $row );
 	}
 	return 'review';
 }
@@ -310,7 +336,7 @@ function qtrad_readable_write_answers( $id, $rows, $last = '' ) {
  *
  * @return string|null Null when they are not.
  */
-function qtrad_readable_later( $field, $current, $restored, $new ) {
+function qtrad_readable_later( $current, $restored, $new ) {
 	if ( $new === $restored || $current === $new ) {
 		return $current;
 	}
@@ -357,60 +383,60 @@ function qtrad_readable_unrecorded( $after = 0, $limit = 50 ) {
 /** Restore a batch of them. Report as qtrad_readable_restore(). */
 function qtrad_readable_rebuild_posts( $after = 0, $limit = 50 ) {
 	$ids = qtrad_readable_unrecorded( $after, $limit );
-	if ( false === $ids ) {
-		return false;
-	}
-	$report = array( 'next' => 0, 'written' => 0, 'review' => array(), 'skipped' => array() );
-	foreach ( $ids as $id ) {
+	return false === $ids ? false : qtrad_readable_restore_batch( $ids, $limit, function ( $id ) {
 		$state = qtrad_readable_rebuild_post( $id );
-		if ( false === $state ) {
-			return false;
-		}
-		$report['written'] += in_array( $state, array( 'done', 'review' ), true ) ? 1 : 0;
-		if ( 'review' === $state ) {
-			$report['review'][] = $id;
-		} elseif ( 'done' !== $state ) {
-			$report['skipped'][] = array( $id, 'post_content', $state );
-		}
-	}
-	$report['next'] = count( $ids ) === $limit ? $id : 0;
-	return $report;
+		return false === $state ? false : array( 'state' => 'damaged' === $state ? 'pending' : $state, 'damaged' => array() );
+	} );
 }
 
 /**
  * Make a post from its accordions.
  *
- * @param bool $replace Somebody chose this for a post with a damaged original, which is given up.
- * @return string|false State as in qtrad_readable_restore_post(); 'unmarked' without accordions; 'pending' with an original.
+ * @param bool $replace Somebody chose this for a post with damaged originals, which are given up.
+ * @return string|false State as in qtrad_readable_restore_post(); 'unmarked' without accordions; 'pending' with an original
+ *                      of the content, or while there are questions about the title or the excerpt.
  */
 function qtrad_readable_rebuild_post( $id, $replace = false ) {
-	$post = qtrad_readable_stored_post( $id );
-	$rows = qtrad_originals_rows( 'post', $id );
-	if ( false === $rows || ( ! $post && '' !== $GLOBALS['wpdb']->last_error ) ) {
-		return false;
+	try {
+		return qtrad_readable_try_rebuild( $id, $replace );
+	} catch ( Qtrad_Readable_Stop $stop ) {
+		return 'database' === $stop->getMessage() ? false : $stop->getMessage();
 	}
-	$parsed = $post && ! qtrad_has_lang_tags( $post['post_content'] ) && 1 === preg_match( '//u', $post['post_content'] . $post['post_title'] ) ? qtrad_readable_parse( $post['post_content'] ) : null;
-	if ( ! $parsed || ! $parsed['sections'] ) {
-		return 'unmarked';
+}
+
+function qtrad_readable_try_rebuild( $id, $replace ) {
+	$rows    = qtrad_originals_claim( 'post', $id );
+	$intact  = array_filter( $rows, 'qtrad_original_is_intact' );
+	$damaged = array_diff_key( $rows, $intact );
+	if ( isset( $intact['post_content'] ) || ( isset( $rows['post_content'] ) && ! $replace ) ) {
+		return 'pending';
 	}
-	if ( isset( $rows['post_content'] ) ) {
-		if ( ! $replace || qtrad_original_is_intact( $rows['post_content'] ) ) {
+	if ( $intact ) {
+		// Title and excerpt have originals, and come from them.
+		qtrad_readable_try_restore( $id );
+		$rows = qtrad_originals_claim( 'post', $id );
+		if ( array_filter( $rows, 'qtrad_original_is_intact' ) ) {
 			return 'pending';
 		}
-		if ( ! qtrad_originals_delete_rows( array( $rows['post_content'] ) ) ) {
-			return false;
-		}
-		unset( $rows['post_content'] );
+	}
+	if ( $replace && $damaged ) {
+		qtrad_originals_delete_rows( array_intersect_key( $rows, $damaged ) );
+		$rows = array();
+	}
+	$post   = qtrad_readable_stored_post( $id );
+	$parsed = $post && ! qtrad_has_lang_tags( $post['post_content'] ) && 1 === preg_match( '//u', $post['post_content'] . $post['post_title'] ) ? qtrad_readable_parse( $post['post_content'] ) : null;
+	if ( ! $parsed || ! $parsed['sections'] ) {
+		return $replace && $damaged ? 'done' : 'unmarked';
 	}
 	// The post as it is counts as the original, so that an interruption or an open question loses nothing.
 	// The content last: only with it is the post taken for one of these.
+	$token = bin2hex( random_bytes( 16 ) );
 	foreach ( array( 'post_title', 'post_content' ) as $field ) {
-		if ( ! isset( $rows[ $field ] ) && false === qtrad_originals_insert( 'post', $id, $field, $post[ $field ], array( 'value' => $post[ $field ], 'language' => '' ), array( 'rebuild' => true ), 'written' ) ) {
-			return false;
+		if ( ! isset( $rows[ $field ] ) ) {
+			qtrad_originals_insert( 'post', $id, $field, $post[ $field ], array( 'value' => $post[ $field ], 'language' => '' ), array( 'rebuild' => true ), 'written', $token );
 		}
 	}
-	$result = qtrad_readable_restore_post( $id );
-	return $result ? $result['state'] : false;
+	return qtrad_readable_try_restore( $id )['state'];
 }
 
 /* Removing the copies. */
@@ -443,33 +469,36 @@ function qtrad_originals_sweep( $delete ) {
 	global $wpdb;
 	$count = array( 'waiting' => 0, 'questions' => 0, 'damaged' => 0, 'other' => 0 );
 	$after = 0;
-	do {
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The plugin's own table.
-		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}qtrad_originals WHERE id > %d ORDER BY id LIMIT 20", $after ), ARRAY_A );
-		if ( '' !== $wpdb->last_error ) {
-			return false;
-		}
-		$other = array();
-		foreach ( $rows as $row ) {
-			$after = (int) $row['id'];
-			if ( ! qtrad_original_is_intact( $row ) ) {
-				++$count['damaged'];
-				continue;
+	try {
+		do {
+			$ids = qtrad_originals_posts( false, $after, 50 );
+			if ( false === $ids ) {
+				return false;
 			}
-			$questions = json_decode( $row['questions'], true );
-			$open      = is_array( $questions ) ? count( array_filter( $questions, function ( $question ) { return '' === $question['answer']; } ) ) : 0;
-			if ( 'saved' === $row['state'] ) {
-				++$count['other'];
-				$other[] = $row;
-			} elseif ( in_array( $row['state'], array( 'review', 'answering' ), true ) ) {
-				$count['questions'] += $open;
-			} else {
-				++$count['waiting'];
+			foreach ( $ids as $after ) {
+				$rows   = $delete ? qtrad_originals_claim( 'post', $after ) : qtrad_originals_rows( 'post', $after );
+				$intact = array_filter( $rows, 'qtrad_original_is_intact' );
+				$post   = qtrad_readable_stored_post( $after );
+				$saved  = array_filter( $intact, function ( $row ) { return 'saved' === $row['state']; } );
+				// Nobody needs the copies of a post that is gone or was never written.
+				$other             = ! $post ? $intact : ( qtrad_originals_were_written( $saved, $post ) ? array() : $saved );
+				$count['damaged'] += count( $rows ) - count( $intact );
+				$count['other']   += count( $other );
+				foreach ( array_diff_key( $intact, $other ) as $row ) {
+					$questions = json_decode( $row['questions'], true );
+					if ( in_array( $row['state'], array( 'review', 'answering' ), true ) ) {
+						$count['questions'] += is_array( $questions ) ? count( array_filter( $questions, function ( $question ) { return '' === $question['answer']; } ) ) : 0;
+					} else {
+						++$count['waiting'];
+					}
+				}
+				if ( $delete ) {
+					qtrad_originals_delete_rows( $other );
+				}
 			}
-		}
-		if ( $delete && ! qtrad_originals_delete_rows( $other ) ) {
-			return false;
-		}
-	} while ( $rows );
+		} while ( $ids );
+	} catch ( Qtrad_Readable_Stop $stop ) {
+		return false;
+	}
 	return $count;
 }

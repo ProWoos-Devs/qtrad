@@ -962,6 +962,23 @@ function qtrad_readable_unrelated( $old, $new ) {
 	return count( $letters ) > 1 && 2 * count( array_intersect_key( array_flip( $letters ), $new ) ) < min( count( $letters ), count( $new ) );
 }
 
+/** The innermost list or table a place in a text is in: array( start, end ), null for none. */
+function qtrad_readable_list_around( $text, $at ) {
+	$open = array();
+	preg_match_all( '~<(/?)(ul|ol|dl|table)\b[^>]*>~i', $text, $tags, PREG_SET_ORDER | PREG_OFFSET_CAPTURE );
+	foreach ( $tags as $tag ) {
+		if ( '' === $tag[1][0] ) {
+			$open[] = $tag[0][1];
+			continue;
+		}
+		$start = array_pop( $open );
+		if ( null !== $start && $start < $at && $tag[0][1] >= $at ) {
+			return array( $start, $tag[0][1] );
+		}
+	}
+	return null;
+}
+
 /** The block a place in a text is in: array( start, end, name ), null for none. */
 function qtrad_readable_block_around( $text, $at ) {
 	$open = array();
@@ -1169,6 +1186,15 @@ function qtrad_readable_main_changes( $original, $items, $own, $text, $lang, $pl
 			if ( null === $places ) {
 				return null;
 			}
+			if ( qtrad_readable_words( $put ) && preg_match( '~<(?:li|tr|dt|dd)\b~i', $put ) && ! preg_match( '~<(?:ul|ol|table|dl)\b~i', $put ) ) {
+				$list = qtrad_readable_list_around( $text, $from );
+				foreach ( $list ? array_keys( $edges ) : array() as $edge ) {
+					if ( $edge > $list[0] && $edge < $list[1] ) {
+						// A row or item in a table or list that is translated in part: who gets it, and are its words translated?
+						return null;
+					}
+				}
+			}
 			if ( preg_match( '~<!--\s+wp:~', $put ) ) {
 				foreach ( $places as $slide ) {
 					if ( preg_match( '~^\s*<!--\s+wp:.*-->\s*$~sD', qtrad_readable_slide( $text, $from, $put, $slide ) ) ) {
@@ -1176,8 +1202,8 @@ function qtrad_readable_main_changes( $original, $items, $own, $text, $lang, $pl
 						$block  = qtrad_readable_slide( $text, $from, $put, $slide );
 						$around = 'shared' === qtrad_readable_owner( $own, max( 0, $slide - 1 ), $slide + 1 ) && ! isset( $edges[ $slide ] ) ? qtrad_readable_block_around( $text, $slide ) : null;
 						$inside = $around && array_filter( array_keys( $edges ), function ( $edge ) use ( $around ) { return $edge > $around[0] && $edge < $around[1]; } );
-						if ( $inside && 'list' === $around[2] ) {
-							// An item in a list that is translated item by item.
+						if ( $inside && ( 'list' === $around[2] || ( in_array( $around[2], array( 'gallery', 'buttons', 'social-links' ), true ) && qtrad_readable_words( preg_replace( '~<[^>]*>~', ' ', $block ) ) ) ) ) {
+							// An item in a list that is translated item by item, or a picture with a caption among such.
 							return null;
 						}
 						// In a gallery or list that all languages have, it is for all of them, and so is a picture in a column.
@@ -1220,6 +1246,16 @@ function qtrad_readable_main_changes( $original, $items, $own, $text, $lang, $pl
 				if ( null === $place && qtrad_readable_words( $put ) ) {
 					// The end of a shared paragraph and the beginning of a new one.
 					return null;
+				}
+			}
+			if ( null === $place && qtrad_readable_words( $put ) && preg_match( '~\n|<br\b~i', $put ) && ! preg_match( '~\n[ \t\r]*\n~', $put ) ) {
+				// A line in a paragraph with translated words.
+				$start = preg_match( '~.*\n[ \t\r]*\n~s', substr( $text, 0, $from ), $match ) ? strlen( $match[0] ) : 0;
+				$end   = $from + ( preg_match( '~^.*?(?=\n[ \t\r]*\n)~s', substr( $text, $from ), $match ) ? strlen( $match[0] ) : strlen( $text ) - $from );
+				foreach ( array_keys( $edges ) as $edge ) {
+					if ( $edge > $start && $edge < $end ) {
+						return null;
+					}
 				}
 			}
 			if ( null === $place && qtrad_readable_words( $put ) && $near( $from ) ) {
@@ -1471,15 +1507,18 @@ function qtrad_readable_parse( $text ) {
 	}
 	usort( $cuts, function ( $one, $two ) { return $one['start'] - $two['start']; } );
 	usort( $sections, function ( $one, $two ) { return $one['start'] - $two['start']; } );
-	$result = array( 'main' => $text, 'sections' => array(), 'loose' => array(), 'label' => '', 'language' => '', 'title' => '', 'excerpt' => '' );
+	$result = array( 'main' => $text, 'sections' => array(), 'loose' => array(), 'label' => '', 'language' => '', 'title' => '', 'excerpt' => '', 'around' => array() );
 	if ( $cuts ) {
-		$result['main'] = substr( $text, 0, $cuts[0]['start'] );
-		$at             = $cuts[0]['end'];
+		$pieces = array( substr( $text, 0, $cuts[0]['start'] ) );
+		$at     = $cuts[0]['end'];
 		foreach ( array_slice( $cuts, 1 ) as $cut ) {
-			$result['loose'][] = substr( $text, $at, $cut['start'] - $at );
-			$at                = $cut['end'];
+			$pieces[] = substr( $text, $at, $cut['start'] - $at );
+			$at       = $cut['end'];
 		}
-		$result['loose'][] = substr( $text, $at );
+		$pieces[] = substr( $text, $at );
+		list( $pieces, $result['around'] ) = qtrad_readable_without_boxes( $pieces );
+		$result['main']  = $pieces[0];
+		$result['loose'] = array_slice( $pieces, 1 );
 	}
 	foreach ( $groups as $group ) {
 		foreach ( array( 'language' => 'main', 'title' => 'title', 'excerpt' => 'excerpt' ) as $key => $name ) {
@@ -1495,6 +1534,7 @@ function qtrad_readable_parse( $text ) {
 			}
 		}
 		$rest[] = substr( $text, $at, $group['to'] - $at );
+		$rest   = qtrad_readable_without_boxes( $rest )[0];
 		if ( preg_match( '~^\s*(?:<!--\s+wp:heading\b(?:(?!-->).)*-->\s*)?<(h[1-6])\b[^>]*>(.*?)</\1>(?:\s*<!--\s+/wp:heading\s+-->)?~is', $rest[0], $match ) ) {
 			$result['label'] = $match[2];
 			$rest[0]         = substr( $rest[0], strlen( $match[0] ) );
@@ -1506,6 +1546,75 @@ function qtrad_readable_parse( $text ) {
 		$result['sections'][] = qtrad_readable_parse_section( $text, $section );
 	}
 	return $result;
+}
+
+/**
+ * The text before, between and after the accordions without elements and blocks that begin in one piece and end in
+ * another: somebody has put a box around the accordions. The columns of such a box go too.
+ *
+ * @return array pieces; list of array( the beginning of a box, what the first piece has after it ).
+ */
+function qtrad_readable_without_boxes( $pieces ) {
+	static $void = array( 'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr', 'p', 'li', 'dt', 'dd', 'tr', 'td', 'th', 'thead', 'tbody', 'tfoot', 'colgroup', 'option', 'optgroup', 'rt', 'rp' );
+	$list = array();
+	$open = array();
+	foreach ( $pieces as $n => $piece ) {
+		preg_match_all( '~<!--\s+(/?)wp:([a-z0-9/_-]+)\b(?:(?!-->).)*?(/?)-->|<!--.*?-->|<(script|style|textarea)\b[^>]*>.*?</\4\s*>|<(/?)([a-z][a-z0-9:-]*)(?:[^>"\']|"[^"]*"|\'[^\']*\')*+>~is', $piece, $tags, PREG_SET_ORDER | PREG_OFFSET_CAPTURE );
+		foreach ( $tags as $tag ) {
+			$block = isset( $tag[2] ) && '' !== $tag[2][0];
+			if ( ! $block && empty( $tag[6][0] ) ) {
+				continue;
+			}
+			$name   = $block ? 'wp:' . $tag[2][0] : strtolower( $tag[6][0] );
+			$closes = '' !== $tag[ $block ? 1 : 5 ][0];
+			if ( in_array( $name, $void, true ) || ( $block ? '' !== $tag[3][0] : '/>' === substr( $tag[0][0], -2 ) ) ) {
+				continue;
+			}
+			$place = array( $n, $tag[0][1], strlen( $tag[0][0] ) );
+			if ( ! $closes ) {
+				$list[] = array( 'name' => $name, 'parent' => $open ? end( $open ) : null, 'from' => $place, 'to' => null );
+				$open[] = count( $list ) - 1;
+			} elseif ( $open && $list[ end( $open ) ]['name'] === $name ) {
+				$list[ array_pop( $open ) ]['to'] = $place;
+			} else {
+				return array( $pieces, array() );
+			}
+		}
+	}
+	$gone = array();
+	foreach ( $open ? array() : $list as $i => $element ) {
+		$within = null !== $element['parent'] && isset( $gone[ $element['parent'] ] ) ? $list[ $element['parent'] ]['name'] : '';
+		if ( $element['from'][0] !== $element['to'][0] || ( '' !== $within && 'wp:column' === $element['name'] ) || ( 'wp:column' === $within && 'div' === $element['name'] ) ) {
+			$gone[ $i ] = $element;
+		}
+	}
+	$first = $pieces[0];
+	$cuts  = array_merge( array_column( $gone, 'from' ), array_column( $gone, 'to' ) );
+	usort( $cuts, function ( $one, $two ) { return $two[1] - $one[1]; } );
+	foreach ( $cuts as $cut ) {
+		$pieces[ $cut[0] ] = substr_replace( $pieces[ $cut[0] ], '', $cut[1], $cut[2] );
+	}
+	$around = array();
+	foreach ( $gone as $element ) {
+		if ( 0 === $element['from'][0] && 0 !== $element['to'][0] ) {
+			$around[] = array( substr( $first, $element['from'][1], $element['from'][2] ), trim( preg_replace( '~<!--.*?-->|</?div\b[^>]*>~s', '', substr( $first, $element['from'][1] + $element['from'][2] ) ) ) );
+		}
+	}
+	$pieces[0] = $gone ? ltrim( $pieces[0] ) : $pieces[0];
+	return array( $pieces, $around );
+}
+
+/** Ask about boxes that had more in them than the accordions and their heading. They cannot be kept. */
+function qtrad_readable_ask_around( &$merge, $parsed, $label ) {
+	$boxes = array();
+	foreach ( $parsed['around'] as $box ) {
+		if ( ! in_array( trim( wp_strip_all_tags( $box[1] ) ), array( '', trim( wp_strip_all_tags( $label ) ) ), true ) || preg_match( '~<(?:img|iframe|video|audio|form|input|hr)\b~i', $box[1] ) ) {
+			$boxes[] = $box[0];
+		}
+	}
+	if ( $boxes ) {
+		qtrad_readable_ask( $merge, 'post_content', 'around', '', '', implode( "\n", $boxes ), array( 'discard' ) );
+	}
 }
 
 /** An element including the block around it. */
@@ -1563,8 +1672,8 @@ function qtrad_readable_parse_section( $text, $element ) {
 		// Text that somebody has typed into them.
 		$inner = ( '' === trim( $match[3] ) ? '' : $match[1] . trim( $match[3] ) . "<!-- /wp:html -->\n\n" ) . $inner . ( '' === trim( $after[2] ) ? '' : "\n\n" . $after[1] . trim( $after[2] ) . '<!-- /wp:html -->' );
 	}
-	$heading = '~(?:<!--\s+wp:heading\b(?:(?!-->).)*-->\s*)?<(h[1-6])\b[^>]*' . ( empty( $element['bare'] ) ? '\bqtrad-title\b[^>]*' : '' ) . '>(.*?)</\1>(?:\s*<!--\s+/wp:heading\s+-->)?\s*~is';
-	$result['titles'] = empty( $element['bare'] ) ? preg_match_all( $heading, $inner, $matches ) : preg_match( '~^\s*' . substr( $heading, 1 ), $inner );
+	$heading = '~(?:<!--\s+wp:heading\b(?:(?!-->).)*-->\s*)?<(h[1-6])\b[^>]*\bqtrad-title\b[^>]*>(.*?)</\1>(?:\s*<!--\s+/wp:heading\s+-->)?\s*~is';
+	$result['titles'] = preg_match_all( $heading, $inner, $matches );
 	if ( preg_match( '~^\s*' . substr( $heading, 1 ), $inner, $match ) ) {
 		$result['title'] = trim( $match[2] );
 		$skip( strlen( $match[0] ) );
@@ -1575,7 +1684,29 @@ function qtrad_readable_parse_section( $text, $element ) {
 		$inner           = preg_replace( $heading, '', $inner );
 	}
 	$skip( strlen( $inner ) - strlen( ltrim( $inner ) ) );
-	return $result + array( 'body' => rtrim( $inner ), 'start' => $start );
+	return $result + array( 'body' => rtrim( $inner ), 'start' => $start, 'bare' => ! empty( $element['bare'] ), 'raw' => substr( $text, $element['start'], $element['end'] - $element['start'] ) );
+}
+
+/** An accordion without class names: the heading it begins with is the title if there was one, and the text did not begin with it. */
+function qtrad_readable_bare_title( $section, $old ) {
+	$heading = '~^\s*(?:<!--\s+wp:heading\b(?:(?!-->).)*-->\s*)?<(h3)\b[^>]*>(.*?)</\1>(?:\s*<!--\s+/wp:heading\s+-->)?\s*~is';
+	if ( ! $section['bare'] || null === $old['title'] || ! preg_match( $heading, $section['body'], $match ) ) {
+		return $section;
+	}
+	$title = trim( $match[2] );
+	if ( $title !== $old['title'] && preg_match( $heading, $old['body'], $first ) && trim( $first[2] ) === $title ) {
+		return $section;
+	}
+	return array( 'title' => $title, 'titles' => 1, 'body' => substr( $section['body'], strlen( $match[0] ) ), 'start' => $section['start'] + strlen( $match[0] ) ) + $section;
+}
+
+/** Somebody's own accordion among the translations: all of it is text, also what one clicks on. */
+function qtrad_readable_own_details( $section, $labels ) {
+	$label = function ( $text ) { return trim( html_entity_decode( wp_strip_all_tags( $text ), ENT_QUOTES, 'UTF-8' ) ); };
+	if ( $section['class'] || $section['attribute'] || null !== $section['title'] || in_array( $label( $section['label'] ), array_map( $label, $labels ), true ) ) {
+		return $section;
+	}
+	return array( 'body' => trim( $section['raw'] ) ) + $section;
 }
 
 /** Merge a content with accordions. */
@@ -1609,6 +1740,8 @@ function qtrad_readable_merge_content( &$merge, $row, $now ) {
 		$after['main']  = substr( $after['main'], 0, -strlen( $match[0] ) );
 		$after['label'] = $before['label'];
 	}
+
+	qtrad_readable_ask_around( $merge, $after, $before['label'] );
 
 	$old = array();
 	foreach ( $before['sections'] as $section ) {
@@ -1649,9 +1782,9 @@ function qtrad_readable_merge_content( &$merge, $row, $now ) {
 	foreach ( $after['sections'] as $section ) {
 		$lang = qtrad_readable_section_language( $section, $old );
 		if ( '' === $lang ) {
-			$unclear[] = array( 'unknown', '', $section );
+			$unclear[] = array( 'unknown', '', qtrad_readable_own_details( $section, array_column( $old, 'label' ) ) );
 		} else {
-			$found[ $lang ][] = $section;
+			$found[ $lang ][] = isset( $old[ $lang ] ) ? qtrad_readable_bare_title( $section, $old[ $lang ] ) : $section;
 		}
 	}
 	foreach ( $found as $lang => $list ) {
@@ -1743,7 +1876,8 @@ function qtrad_readable_end( $written, $now ) {
 }
 
 function qtrad_readable_same_label( $one, $two ) {
-	return html_entity_decode( trim( $one ), ENT_QUOTES, 'UTF-8' ) === html_entity_decode( trim( $two ), ENT_QUOTES, 'UTF-8' );
+	$plain = function ( $text ) { return trim( str_replace( "\xC2\xA0", ' ', html_entity_decode( $text, ENT_QUOTES, 'UTF-8' ) ) ); };
+	return $plain( $one ) === $plain( $two );
 }
 
 /** The one language an accordion names by its class, else by its lang attribute, else by its unchanged text. */
@@ -2202,9 +2336,11 @@ function qtrad_readable_rebuild( $merge, $rows, $current ) {
 		qtrad_readable_ask( $merge, $column, 'markup', '', '', $current[ $column ], array( 'discard' ) );
 		return $stay();
 	}
+	qtrad_readable_ask_around( $merge, $parsed, $parsed['label'] );
 	$found = array();
 	foreach ( $parsed['sections'] as $section ) {
-		$found[ qtrad_readable_section_language( $section, array() ) ][] = $section;
+		$lang              = qtrad_readable_section_language( $section, array() );
+		$found[ $lang ][] = '' === $lang ? qtrad_readable_own_details( $section, qtrad_config( 'language_name' ) ) : $section;
 	}
 	// An accordion removed since the copy was made.
 	$row  = $rows[ $column ];
@@ -2830,10 +2966,10 @@ function qtrad_readable_follow( $items, $changes, $own, $shared ) {
 }
 
 /** The same for a block comment where a setting was added or removed. Null when it is something else, or both changed one setting. */
-function qtrad_readable_merge_attributes( $old, $shared, $own ) {
+function qtrad_readable_merge_attributes( $old, $shared, $own, $always = false ) {
 	$parts = array();
 	foreach ( array( $old, $shared, $own ) as $text ) {
-		if ( ! preg_match( '~^<!--\s+wp:([a-z0-9/_-]+)\s+(?:(\{.*\})\s+)?(/?)-->$~isD', $text, $match ) || preg_match( '~\d{16}|\d[eE][+-]?\d~', $text ) ) {
+		if ( ! preg_match( '~^<!--\s+wp:([a-z0-9/_-]+)\s+(?:(\{.*\})\s+)?(/?)-->$~isD', $text, $match ) || preg_match( '~\d{16}|\d[eE][+-]?\d~', preg_replace( '~"(?:[^"\\\\]|\\\\.)*"~', '""', $text ) ) ) {
 			return null;
 		}
 		$parts[] = array( $match[1] . $match[3], '' === $match[2] ? new stdClass() : json_decode( $match[2] ), $match );
@@ -2841,15 +2977,15 @@ function qtrad_readable_merge_attributes( $old, $shared, $own ) {
 	if ( $parts[0][0] !== $parts[1][0] || $parts[0][0] !== $parts[2][0] || in_array( null, array_column( $parts, 1 ), true ) ) {
 		return null;
 	}
-	$keys = array_map( function ( $part ) { return array_keys( get_object_vars( $part[1] ) ); }, $parts );
-	$size = array_map( function ( $part ) { return count( $part[1], COUNT_RECURSIVE ); }, array_map( function ( $part ) { return array( 1 => json_decode( json_encode( $part[1] ), true ) ); }, $parts ) );
-	if ( $keys[0] === $keys[1] && $keys[0] === $keys[2] && $size[0] === $size[1] && $size[0] === $size[2] ) {
+	$shape = function ( $value ) use ( &$shape ) { return is_scalar( $value ) || null === $value ? 0 : array( is_object( $value ), array_map( $shape, (array) $value ) ); };
+	$same  = function ( $one, $two ) { return wp_json_encode( $one ) === wp_json_encode( $two ); };
+	$sizes = array_map( function ( $part ) use ( $shape ) { return $shape( $part[1] ); }, $parts );
+	if ( ! $always && $sizes[0] === $sizes[1] && $sizes[0] === $sizes[2] ) {
 		// Value by value, without writing the rest anew.
 		return null;
 	}
 	$failed = false;
-	$merge  = function ( $old, $shared, $own ) use ( &$merge, &$failed ) {
-		$same = function ( $one, $two ) { return wp_json_encode( $one ) === wp_json_encode( $two ); };
+	$merge  = function ( $old, $shared, $own ) use ( &$merge, &$failed, $same ) {
 		if ( $same( $own, $old ) ) {
 			return $shared;
 		}
@@ -2862,13 +2998,26 @@ function qtrad_readable_merge_attributes( $old, $shared, $own ) {
 			return $own;
 		}
 		if ( $lists ) {
-			// Items can be gone or new in this language: those that are as they were get the new version.
-			foreach ( $own as $i => $item ) {
-				foreach ( $old as $j => $before ) {
-					if ( $same( $item, $before ) || ( $i === $j && count( $own ) === count( $old ) ) ) {
-						$own[ $i ] = $merge( $before, $shared[ $j ], $item );
-						break;
-					}
+			$texts = array_map( function ( $list ) { return array_map( 'wp_json_encode', $list ); }, array( $old, $own ) );
+			$order = $texts;
+			sort( $order[0] );
+			sort( $order[1] );
+			if ( count( $own ) === count( $old ) && $order[0] !== $order[1] ) {
+				// The same items, some of them edited.
+				foreach ( $own as $i => $item ) {
+					$own[ $i ] = $merge( $old[ $i ], $shared[ $i ], $item );
+				}
+				return $own;
+			}
+			// Items can be gone, new or in another order in this language: those that are as they were get the new version.
+			foreach ( $texts[1] as $i => $item ) {
+				$found = array_keys( $texts[0], $item, true );
+				$new   = array_unique( array_map( function ( $j ) use ( $shared ) { return wp_json_encode( $shared[ $j ] ); }, $found ) );
+				if ( count( $new ) > 1 ) {
+					// Which of several equal ones it is, nobody can tell.
+					$failed = true;
+				} elseif ( $found ) {
+					$own[ $i ] = $shared[ $found[0] ];
 				}
 			}
 			return $own;
@@ -2911,9 +3060,12 @@ function qtrad_readable_merge_attributes( $old, $shared, $own ) {
  */
 function qtrad_readable_merge_tags( $old, $shared, $own ) {
 	$merged = qtrad_readable_merge_attributes( $old, $shared, $own );
-	if ( null !== $merged ) {
-		return $merged;
-	}
+	$merged = null === $merged ? qtrad_readable_merge_values( $old, $shared, $own ) : $merged;
+	return null === $merged ? qtrad_readable_merge_attributes( $old, $shared, $own, true ) : $merged;
+}
+
+/** Value by value, without writing the rest anew. */
+function qtrad_readable_merge_values( $old, $shared, $own ) {
 	$cut = function ( $text ) {
 		if ( ! preg_match( '~^(?:<[a-z][^<>]*>|<!--\s+wp:[^<>]*-->)$~iD', $text ) ) {
 			return null;

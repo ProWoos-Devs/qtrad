@@ -1604,6 +1604,11 @@ function qtrad_readable_merge_content( &$merge, $row, $now ) {
 		qtrad_readable_ask( $merge, $column, 'markup', '', $row['written'], $now, array( 'discard' ) );
 		return;
 	}
+	if ( '' === $after['label'] && '' !== $before['label'] && $after['sections'] && preg_match( '~(?:<!--\s+wp:heading\b(?:(?!-->).)*-->\s*)?<(h[1-6])\b[^>]*>((?:(?!</?h[1-6]\b).)*)</\1>(?:\s*<!--\s+/wp:heading\s+-->)?\s*$~isD', $after['main'], $match ) && trim( wp_strip_all_tags( $match[2] ) ) === trim( wp_strip_all_tags( $before['label'] ) ) ) {
+		// Taken out of their group. The heading above the accordions is still no text of a language.
+		$after['main']  = substr( $after['main'], 0, -strlen( $match[0] ) );
+		$after['label'] = $before['label'];
+	}
 
 	$old = array();
 	foreach ( $before['sections'] as $section ) {

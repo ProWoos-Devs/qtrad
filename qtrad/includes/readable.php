@@ -89,7 +89,7 @@ function qtrad_readable_field( $value ) {
 		$field['texts'][ $default ] = array( 'text' => $value, 'own' => array() );
 		return $field;
 	}
-	if ( ! mb_check_encoding( $value, 'UTF-8' ) ) {
+	if ( 1 !== preg_match( '//u', $value ) ) {
 		$field['error'] = 'encoding';
 		return $field;
 	}

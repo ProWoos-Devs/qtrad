@@ -1183,30 +1183,47 @@ function qtrad_readable_later( $current, $restored, $new, $again = false ) {
 		$text = qtrad_readable_text( $blocks, $lang );
 		return array_map( function ( $piece ) use ( $text ) { return str_replace( "\r\n", "\n", substr( $text['text'], $piece[0], $piece[1] - $piece[0] ) ); }, $text['own'] );
 	};
-	foreach ( $again ? array() : array_diff_key( array_intersect_key( $langs, $has ), $keep ) as $lang => $yes ) {
+	foreach ( array_diff_key( array_intersect_key( $langs, $has ), $keep ) as $lang => $yes ) {
 		$less = qtrad_readable_without_language( $restored, (string) $lang );
 		$mine = $own( $now, (string) $lang ) === $own( $old, (string) $lang ) || qtrad_readable_text_hash( qtrad_readable_text( $now, $lang )['text'] ) === qtrad_readable_text_hash( qtrad_readable_text( $old, $lang )['text'] );
+		if ( ! $mine && $again ) {
+			// Perhaps it was removed, and the editor has written it again.
+			continue;
+		}
 		if ( ! $mine ) {
 			// To be removed, but somebody has worked on it since.
 			return null;
 		}
 		if ( $less !== $restored && ! isset( array_filter( qtrad_readable_languages( $less ) )[ $lang ] ) ) {
 			// Only the others or what all have in common has been edited, and that stays.
-			return qtrad_readable_later( qtrad_readable_without_language( $current, (string) $lang ), $less, $new );
+			return qtrad_readable_later( qtrad_readable_without_language( $current, (string) $lang ), $less, $new, $again );
 		}
 	}
 	$paras = function ( $blocks, $lang ) { return array_filter( array_map( function ( $part ) { return trim( str_replace( "\r\n", "\n", $part ) ); }, qtrad_readable_paragraphs( qtrad_readable_text( $blocks, $lang )['text'] ) ), 'strlen' ); };
-	$both  = qtrad_readable_both( $current, $restored, $new, ! $again );
-	if ( null !== $both && $again && $both !== $current ) {
-		// Not a second time, when it is there already and the text was only saved in another form.
-		$there = true;
+	if ( $again && ( $has || ! $plain ) ) {
+		// Not a second time, when it is there already. One statement writes all languages, and what it wrote can have been edited since in some of them.
+		$found = 0;
+		$left  = 0;
+		$total = 0;
 		foreach ( $langs + $has ? $langs + $has : array( '' => true ) as $lang => $yes ) {
-			$from  = qtrad_readable_text( $old, $lang )['text'];
-			$to    = qtrad_readable_text( $later, $lang )['text'];
-			$there = $there && ( $from === $to || qtrad_readable_was_written( $from, $to, qtrad_readable_text( $now, $lang )['text'] ) );
+			$from = qtrad_readable_text( $old, $lang )['text'];
+			$to   = qtrad_readable_text( $later, $lang )['text'];
+			$is   = qtrad_readable_text( $now, $lang )['text'];
+			if ( $from !== $to ) {
+				++$total;
+				$found += qtrad_readable_was_written( $from, $to, $is ) ? 1 : 0;
+				$left  += qtrad_readable_text_hash( $is ) === qtrad_readable_text_hash( $from ) ? 1 : 0;
+			}
 		}
-		$both = $there ? $current : $both;
+		if ( $found && $found < $total && $found < 2 && $left ) {
+			// Written and taken out again, or typed by somebody: nobody knows.
+			return null;
+		}
+		if ( $found ) {
+			return $current;
+		}
 	}
+	$both = qtrad_readable_both( $current, $restored, $new, ! $again );
 	foreach ( null === $both ? array() : array_diff_key( $has, $langs ) as $lang => $yes ) {
 		// A language that was not there takes nothing from an answer that was for another one only.
 		foreach ( array_diff( $paras( $now, $lang ), $paras( qtrad_language_blocks( $both ), $lang ) ) as $gone ) {

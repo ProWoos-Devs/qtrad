@@ -861,6 +861,12 @@ function qtrad_readable_merge_main( &$merge, $column, $row, $text, $written, $no
 		$reason = count( $group ) > 1 ? 'moved' : ( $part['twins'] && null !== $part['changes'] ? 'repeated' : 'shared' );
 		// A part of what this language has in one place, and nothing that is for all: there is nothing to do in the others.
 		$choose = 'shared' === $reason && ! $formatted && ! $doubt && $list && ! $shared && ! qtrad_readable_slots( $places, $lang, $list ) ? array( $lang, 'discard' ) : $whole;
+		// What is common changes in all languages, and each keeps its own words.
+		$common = 'shared' === $reason && ! $formatted && ! $plain && in_array( 'all', $choose, true ) ? qtrad_readable_common_changes( $row['original'], $items, $own, $text, $lang, $written, $now, $part['gap'], $doubt ) : null;
+		if ( 'shared' === $reason && ! $plain && null === $common && ( $doubt || $formatted || count( $part['gap'][4] ) > 1 ) && qtrad_readable_slots( $places, $lang, $list ) ) {
+			// Else whole translations would be replaced by the text on top.
+			$choose = array_values( array_diff( $choose, array( 'all' ) ) );
+		}
 		$copies = array();
 		foreach ( 'repeated' === $reason ? $part['twins'] : array() as $twin => $place ) {
 			$copies[ $twin ] = $formatted ? '' : qtrad_readable_twin( $text, (string) $twin, $place[0], $part['changes'] );
@@ -868,6 +874,10 @@ function qtrad_readable_merge_main( &$merge, $column, $row, $text, $written, $no
 		}
 		$answer = qtrad_readable_ask( $merge, $column, $reason, $lang, implode( "\n\n", $old ), implode( "\n\n", $new ), $choose );
 		if ( '' === $answer || 'discard' === $answer ) {
+			continue;
+		}
+		if ( 'all' === $answer && null !== $common ) {
+			$merge['changes'][ $column ] = array_merge( $merge['changes'][ $column ], $common );
 			continue;
 		}
 		// What was only moved is moved in every language, each with its own text.
@@ -1560,7 +1570,8 @@ function qtrad_readable_main_changes( $original, $items, $own, $text, $lang, $pl
 		}
 		if ( ! $address && ! $inside && preg_match( '~\p{L}~u', qtrad_readable_plain( $put ) ) && ! preg_match( '~\p{L}~u', qtrad_readable_plain( substr( $text, $from, $to - $from ) ) ) ) {
 			// A word instead of a sign, in a line that has translated words.
-			$line = array( (int) strrpos( substr( $text, 0, $from ), "\n" ), strpos( $text, "\n", $to ) );
+			$line = preg_match_all( '~\n|<br\b|</?li\b|</?tr\b~i', substr( $text, 0, $from ), $ends, PREG_OFFSET_CAPTURE ) ? array( end( $ends[0] )[1] ) : array( 0 );
+			$line[] = preg_match( '~\n|<br\b|</?li\b|</?tr\b~i', $text, $ends, PREG_OFFSET_CAPTURE, $to ) ? $ends[0][1] : false;
 			if ( qtrad_readable_edge_between( qtrad_readable_sorted( array_keys( $edges ) ), $line[0], false === $line[1] ? strlen( $text ) + 1 : $line[1] + 1 ) ) {
 				return null;
 			}
@@ -1577,7 +1588,7 @@ function qtrad_readable_main_changes( $original, $items, $own, $text, $lang, $pl
 		$changes[] = qtrad_readable_change( '', $from, $to, $put, array( 'all' => true, 'by' => $lang ) );
 	}
 	$changes = qtrad_readable_signs_together( $changes, $text, array_keys( $edges ), $lang );
-	return null === $changes || qtrad_readable_breaks_pairs( $changes, $original, $lang ) ? null : $changes;
+	return null === $changes || qtrad_readable_breaks_pairs( $changes, $text ) ? null : $changes;
 }
 
 /**
@@ -1672,45 +1683,154 @@ function qtrad_readable_edge_between( $edges, $from, $to ) {
 	return isset( $edges[ $first ] ) && $edges[ $first ] < $to;
 }
 
-/** The brackets and quotation marks of a text that have no partner. */
-function qtrad_readable_pairs( $text ) {
-	$text = qtrad_readable_plain( $text );
-	$open = array();
-	foreach ( array( '()', '[]', '«»' ) as $pair ) {
-		$pair = preg_split( '~~u', $pair, -1, PREG_SPLIT_NO_EMPTY );
-		if ( substr_count( $text, $pair[0] ) !== substr_count( $text, $pair[1] ) ) {
-			$open[] = $pair[0];
+/**
+ * A new text for all languages in which the words of the language on top are still there: only what
+ * stands around them changes, and the others keep their own words in the same places.
+ *
+ * @param array $gap    The place in the text before and now.
+ * @param bool  $doubt  The place is the whole text, so each change in it is looked at.
+ * @return array[]|null Null when that is not possible.
+ */
+function qtrad_readable_common_changes( $original, $items, $own, $text, $lang, $written, $now, $gap, $doubt ) {
+	$changes = array();
+	foreach ( $doubt ? qtrad_readable_gaps( $written, $now ) : array( $gap ) as $one ) {
+		$more = $doubt ? qtrad_readable_main_changes( $original, $items, $own, $text, $lang, false, $written, $now, $one ) : null;
+		$more = null === $more ? qtrad_readable_around_words( $items, $own, $text, $lang, $one, substr( $now, $one[2], $one[3] - $one[2] ) ) : $more;
+		if ( null === $more ) {
+			return null;
 		}
+		$changes = array_merge( $changes, $more );
 	}
-	// “ opens in English and closes in German.
-	if ( preg_match_all( '~[„“”]~u', $text ) % 2 ) {
-		$open[] = '“';
+	if ( ! $changes || ! qtrad_readable_keeps_markup( $original, $changes, $lang ) ) {
+		return null;
 	}
-	return $open;
+	$value = qtrad_readable_apply( $original, $changes, $lang );
+	if ( null === $value ) {
+		return null;
+	}
+	$new = qtrad_language_blocks( $value );
+	if ( ! $doubt && qtrad_readable_text_hash( qtrad_readable_text( $new, $lang )['text'] ) !== qtrad_readable_text_hash( substr_replace( $text, substr( $now, $gap[2], $gap[3] - $gap[2] ), $gap[0], $gap[1] - $gap[0] ) ) ) {
+		return null;
+	}
+	return $changes;
 }
 
-/** Whether another language would get only one of two brackets or quotation marks. */
-function qtrad_readable_breaks_pairs( $changes, $original, $lang ) {
-	$signs = false;
-	foreach ( $changes as $change ) {
-		$signs = $signs || preg_match( '~[()\[\]«»„“”]~u', $change['text'] );
-	}
-	$blocks = qtrad_language_blocks( $original );
-	if ( ! $signs ) {
-		$text = qtrad_readable_text( $blocks, $lang )['text'];
-		foreach ( $changes as $change ) {
-			$signs = $signs || preg_match( '~[()\[\]«»„“”]~u', substr( $text, $change['from'], $change['to'] - $change['from'] ) );
+/** The changes around the words of one language, when all of these are still there in their order. */
+function qtrad_readable_around_words( $items, $own, $text, $lang, $gap, $new ) {
+	$old   = substr( $text, $gap[0], $gap[1] - $gap[0] );
+	$words = array();
+	foreach ( $own as $range ) {
+		$from = max( $range[0], $gap[0] );
+		$to   = min( $range[1], $gap[1] );
+		$is   = $from < $to ? substr( $text, $from, $to - $from ) : '';
+		if ( '' !== trim( $is ) ) {
+			$from   += strlen( $is ) - strlen( ltrim( $is ) );
+			$words[] = array( $from, $from + strlen( trim( $is ) ), trim( $is ) );
 		}
 	}
-	$new = $signs ? qtrad_readable_apply( $original, $changes, $lang ) : null;
-	if ( null === $new ) {
+	$parts = array();
+	$at    = array( $gap[0], 0 );
+	foreach ( $words as $word ) {
+		$found = strpos( $new, $word[2], $at[1] );
+		if ( false === $found || substr_count( $new, $word[2] ) !== substr_count( $old, $word[2] ) ) {
+			return null;
+		}
+		$parts[] = array( $at[0], $word[0], substr( $new, $at[1], $found - $at[1] ) );
+		$at      = array( $word[1], $found + strlen( $word[2] ) );
+	}
+	$parts[] = array( $at[0], $gap[1], substr( $new, $at[1] ) );
+	foreach ( $items as $i => $item ) {
+		$items[ $i ]['at'] = $i ? $items[ $i - 1 ]['at'] + strlen( $items[ $i - 1 ]['text'] ) : 0;
+	}
+	$edges = array();
+	$place = 0;
+	foreach ( $items as $item ) {
+		if ( '' === $item['lang'] || $item['lang'] === $lang ) {
+			$place += strlen( $item['text'] );
+		} elseif ( '' !== trim( $item['text'] ) ) {
+			$edges[] = $place;
+		}
+	}
+	$changes = array();
+	foreach ( $parts as $part ) {
+		$cut = array_map( function ( $piece ) { return preg_match_all( '~\s+|<[^<>]*>|[^\s<]+|<~', $piece, $match ) ? $match[0] : array(); }, array( substr( $text, $part[0], $part[1] - $part[0] ), $part[2] ) );
+		while ( $cut[0] && $cut[1] && $cut[0][0] === $cut[1][0] ) {
+			$part[0] += strlen( array_shift( $cut[0] ) );
+			array_shift( $cut[1] );
+		}
+		while ( $cut[0] && $cut[1] && end( $cut[0] ) === end( $cut[1] ) ) {
+			$part[1] -= strlen( array_pop( $cut[0] ) );
+			array_pop( $cut[1] );
+		}
+		if ( ! $cut[0] && ! $cut[1] ) {
+			continue;
+		}
+		if ( qtrad_readable_edge_between( $edges, $part[0], $part[1] ) ) {
+			// Only other languages have words here.
+			return null;
+		}
+		$changes[] = qtrad_readable_change( '', $part[0], $part[1], implode( '', $cut[1] ), array( 'all' => true, 'by' => $lang ) );
+	}
+	return $changes;
+}
+
+/** @return int[] Kind of bracket or quotation mark => how many have no partner, only those that have one missing. */
+function qtrad_readable_pairs( $text ) {
+	$text = html_entity_decode( qtrad_readable_plain( $text ), ENT_QUOTES, 'UTF-8' );
+	$open = array();
+	foreach ( array( array( '(', ')' ), array( '[', ']' ), array( '¡', '!' ), array( '¿', '?' ) ) as $pair ) {
+		$open[ $pair[0] ] = substr_count( $text, $pair[0] ) - substr_count( $text, $pair[1] );
+	}
+	// “ opens in English and closes in German, and so on.
+	foreach ( array( '"', '„“”', '«»', '‹›', "'", '‚‘’' ) as $marks ) {
+		$open[ $marks ] = preg_match_all( '~[' . $marks . ']~u', $text ) % 2;
+	}
+	return array_filter( $open );
+}
+
+/**
+ * Whether another language would get only one of two brackets or quotation marks. Compared is what
+ * the changes put in and take out for all languages and for the one on top, in each line.
+ */
+function qtrad_readable_breaks_pairs( $changes, $text ) {
+	$list = array();
+	foreach ( $changes as $change ) {
+		$old = substr( $text, $change['from'], $change['to'] - $change['from'] );
+		if ( ! preg_match( '~[()\[\]¡!¿?"„“”«»‹›\'‚‘’]|&~u', $old . $change['text'] ) ) {
+			continue;
+		}
+		$list[] = array( $change['from'], (bool) $change['all'], qtrad_readable_pairs( $change['text'] ), qtrad_readable_pairs( $old ) );
+	}
+	if ( ! array_filter( array_column( $list, 1 ) ) ) {
 		return false;
 	}
-	$later = qtrad_language_blocks( $new );
-	$top   = qtrad_readable_pairs( qtrad_readable_text( $later, $lang )['text'] );
-	foreach ( array_diff( array_map( 'strval', array_keys( array_filter( qtrad_readable_languages( $original ) ) ) ), array( (string) $lang ) ) as $one ) {
-		if ( array_diff( qtrad_readable_pairs( qtrad_readable_text( $later, $one )['text'] ), qtrad_readable_pairs( qtrad_readable_text( $blocks, $one )['text'] ), $top ) ) {
-			return true;
+	preg_match_all( '~\n[ \t\r]*\n|<!--|</(?:p|li|h[1-6]|t[dh]|figcaption|summary)>~i', $text, $ends, PREG_OFFSET_CAPTURE );
+	$ends  = array_column( $ends[0], 1 );
+	$total = count( $ends );
+	$at    = 0;
+	$lines = array();
+	usort( $list, function ( $one, $two ) { return $one[0] - $two[0]; } );
+	foreach ( $list as $one ) {
+		while ( $at < $total && $ends[ $at ] < $one[0] ) {
+			++$at;
+		}
+		foreach ( $one[2] + $one[3] as $kind => $yes ) {
+			$more = ( isset( $one[2][ $kind ] ) ? $one[2][ $kind ] : 0 ) - ( isset( $one[3][ $kind ] ) ? $one[3][ $kind ] : 0 );
+			$lines[ $at ][ $kind ][0] = $more + ( isset( $lines[ $at ][ $kind ][0] ) ? $lines[ $at ][ $kind ][0] : 0 );
+			$lines[ $at ][ $kind ][1] = ( $one[1] ? $more : 0 ) + ( isset( $lines[ $at ][ $kind ][1] ) ? $lines[ $at ][ $kind ][1] : 0 );
+		}
+	}
+	foreach ( $lines as $kinds ) {
+		foreach ( $kinds as $kind => $more ) {
+			if ( ! in_array( (string) $kind, array( '(', '[', '¡', '¿' ), true ) ) {
+				$more = array( $more[0] % 2 ? 1 : 0, $more[1] % 2 ? 1 : 0 );
+			} elseif ( $more[1] < 0 && in_array( (string) $kind, array( '¡', '¿' ), true ) ) {
+				// Only Spanish has two of them, and the one at the end is right in every language.
+				continue;
+			}
+			if ( $more[1] && $more[1] !== $more[0] ) {
+				return true;
+			}
 		}
 	}
 	return false;

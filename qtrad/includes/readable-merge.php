@@ -3710,7 +3710,8 @@ function qtrad_readable_around( $places, $items, $lang, $text, $now, $borders ) 
 			$line = array( -1, strlen( $text ) + 1 );
 		}
 		// Not over a tag, a sign that divides, or a word with a number: those are values of their own.
-		$stop = '(?:[<>(),;/|\n]|[.!?](?=\s)|[\p{L}\p{M}\p{N}_]*\p{N}[\p{L}\p{M}\p{N}_]*)';
+		// Only a sign, such as that of a currency, is told by the number beside it.
+		$stop = '(?:[<>(),;/|\n]|[.!?](?=\s)' . ( preg_match( '~[\p{L}\p{N}]~u', $old ) ? '|[\p{L}\p{M}\p{N}_]*\p{N}[\p{L}\p{M}\p{N}_]*' : '' ) . ')';
 		$core = array( $from, $to );
 		if ( preg_match( '~^\p{N}+$~uD', $old ) ) {
 			// The parts of a telephone number are one.

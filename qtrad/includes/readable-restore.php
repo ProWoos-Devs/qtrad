@@ -564,6 +564,14 @@ function qtrad_readable_bring_back( $current, $goal, $langs, $must ) {
 	$shared = array_filter( qtrad_readable_items( $goal ), function ( $item ) { return '' === $item['lang'] && '' !== trim( $item['text'] ); } );
 	foreach ( $langs as $lang ) {
 		if ( null === $current || empty( $there[ $lang ] ) || ! empty( $has[ $lang ] ) ) {
+			$is = null === $current || empty( $there[ $lang ] ) ? array() : qtrad_readable_text( qtrad_language_blocks( $goal ), $lang );
+			if ( $is && $must ) {
+				$words = array_filter( array_map( function ( $piece ) use ( $is ) { return trim( wp_strip_all_tags( substr( $is['text'], $piece[0], $piece[1] - $piece[0] ) ) ); }, $is['own'] ), 'strlen' );
+				$now   = wp_strip_all_tags( qtrad_readable_text( qtrad_language_blocks( $current ), $lang )['text'] );
+				$found = array_filter( $words, function ( $word ) use ( $now ) { return false !== strpos( $now, $word ); } );
+				// The language is there, but with nothing of what is to be brought back.
+				$current = $words && ! $found ? null : $current;
+			}
 			continue;
 		}
 		$text    = qtrad_readable_text( qtrad_language_blocks( $goal ), $lang )['text'];
@@ -1221,6 +1229,24 @@ function qtrad_readable_later( $current, $restored, $new, $again = false ) {
 		}
 		if ( $found ) {
 			return $current;
+		}
+	}
+	$twice = $has || ! $plain;
+	foreach ( $twice ? $langs : array() as $lang => $yes ) {
+		$parts = array( $paras( $old, $lang ), $paras( $later, $lang ), $paras( $now, $lang ) );
+		foreach ( array_diff( $parts[1], $parts[0] ) as $add ) {
+			foreach ( $parts[0] as $part ) {
+				if ( qtrad_readable_alike( $part, $add ) ) {
+					// A changed paragraph, and not a new one.
+					continue 2;
+				}
+			}
+			foreach ( array_diff( $parts[2], $parts[0] ) as $part ) {
+				if ( $part !== $add && qtrad_readable_alike( $part, $add ) ) {
+					// Written, and edited since. Else it would stand there twice.
+					return null;
+				}
+			}
 		}
 	}
 	$both = qtrad_readable_both( $current, $restored, $new, ! $again );

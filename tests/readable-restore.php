@@ -1874,6 +1874,44 @@ check('A paragraph deleted for all and the number below changed, the deleted one
 $t22_menu = p(whole('Fresh', 'Frisch', 'Fresco')) . "\n\n" . str_replace(array('<tr><td>Alhambra</td><td>30 €</td></tr>'), array('<tr><td>Paella</td><td>14 €</td></tr><tr><td>' . whole('Coffee', 'Kaffee', 'Café') . '</td><td>2 €</td></tr>'), $t21_table) . "\n\n" . p('Tel. 5');
 check('Rows change places, two prices and the number below change: no row gets lost', array(true, true), array_map(function($word) use ($t22, $t22_menu) { return strpos($t22($t22_menu, array('~(<tr><td>)Castle(</td><td>)12 €(</td></tr>)(<tr><td>Harbor.*?</tr>)~', '~14 €~', '~Tel\. 5~'), array('$4$1Castle$2 13 €$3', '15 €', 'Tel. 6'))[0], $word) !== false; }, array('Burg', 'Hafen')));
 
+// The twenty-third review: white space beside a changed value, elements that stay whole, and the visual tab without an edit.
+$t23 = function($text, $top, $german, $choose = array('shared' => 'all')) use ($t18_trip) { return $t18_trip(row($text), function($readable) use ($top, $german) { $at = strpos($readable, 'qtrad-lang-de'); $main = substr($readable, 0, $at); $rest = substr($readable, $at); foreach ($top as $from => $to) { $main = preg_replace('~' . preg_quote($from, '~') . '~', str_replace('$', '\\$', $to), $main, 1); } foreach ($german as $from => $to) { $rest = preg_replace('~' . preg_quote($from, '~') . '~', str_replace('$', '\\$', $to), $rest, 1); } return $main . $rest; }, $choose); };
+$t23_card = whole('Intro', 'Einleitung', 'Prólogo') . "\n\n" . whole('Soup', 'Suppe', 'Sopa') . " 5,50\n" . whole('Salad', 'Salat', 'Ensalada') . " 7,50\n" . whole('Coffee', 'Kaffee', 'Café') . " 2,00\n\n" . whole('Bye', 'Bis bald', 'Adiós');
+$merged = $t23($t23_card, array('7,50' => '8,50'), array("7,50\nKaffee" => "7,50\n\nKaffee"));
+check('A price changed for all beside a blank line that German has put in: both are there', array(array(), true, true), array($merged['questions'], strpos(texts($merged)['de'], "Salat 8,50\n\nKaffee 2,00") !== false, strpos(texts($merged)['es'], "Ensalada 8,50\nCafé 2,00") !== false));
+$merged = $t23(whole('Call us today', 'Rufen Sie heute an', 'Llámenos hoy') . "\n952123456\n\n" . whole('Bye', 'Bis bald', 'Adiós'), array('952123456' => '952999888'), array("an\n952" => "an\n\n952"));
+check('The same above a phone number', true, strpos(texts($merged)['de'], "an\n\n952999888") !== false);
+$t23_lines = p(whole('Intro', 'Einleitung', 'Prólogo')) . "\n\n" . p(whole('Meeting point', 'Treffpunkt', 'Punto de encuentro') . ': 20:00<br>' . whole('Garden', 'Garten', 'Jardín') . ' Tel. 952 123<br>' . whole('Closed on Mondays', 'Montag Ruhetag', 'Lunes cerrado')) . "\n\n" . p(whole('Bye', 'Bis bald', 'Adiós'));
+foreach (array('edited' => array('Montag Ruhetag' => 'Montags geschlossen'), 'a new line above it' => array('952 123<br>' => '952 123<br>Auch am Abend<br>'), 'the line above it deleted' => array('Garten Tel. 952 123<br>' => '')) as $t23_name => $t23_german) {
+	$merged = $t23($t23_lines, array('<br>Closed on Mondays' => ''), $t23_german); $t23_is = texts($merged);
+	check("The last line of a paragraph deleted for all, in German $t23_name: whole paragraphs, and it is said once", array(true, true, 1, false, true), array(qtrad_readable_is_sound($t23_is['de']), strpos($t23_is['de'], key($t23_german) === 'Montag Ruhetag' ? 'Montags geschlossen</p>' : 'Montag Ruhetag</p>') !== false, count(array_filter($merged['questions'], function($question) { return 'missed' === $question['reason']; })), strpos($t23_is['es'], 'Lunes cerrado'), qtrad_readable_is_sound($t23_is['es'])));
+}
+$merged = $t23(str_replace(' 2,00', ' 2,00', $t23_card), array("\nCoffee 2,00" => ''), array("Salat 7,50\n" => ''));
+check('The last line of a classic paragraph deleted for all, the one above it in German: the next paragraph stays one', true, strpos(texts($merged)['de'], "\n\nBis bald") !== false);
+$t23_h2 = "<!-- wp:heading -->\n<h2 class=\"wp-block-heading\">Duration: 2 h</h2>\n<!-- /wp:heading -->";
+$t23_page = p(whole('Intro', 'Einleitung', 'Prólogo')) . "\n\n" . p(whole('Duration', 'Dauer', 'Duración') . ': 2 h') . "\n\n" . p(whole('Bye', 'Bis bald', 'Adiós'));
+foreach (array('edited' => array('Dauer' => 'Zeit'), 'deleted' => array(p('Dauer: 2 h') . "\n\n" => '')) as $t23_name => $t23_german) foreach (array('discard', 'de') as $t23_answer) {
+	$merged = $t23($t23_page, array(p('Duration: 2 h') => $t23_h2), $t23_german, array('shared' => 'all', 'beside' => $t23_answer, 'missed' => 'discard')); $t23_is = texts($merged);
+	check("A paragraph becomes a heading for all, in German $t23_name, further question $t23_answer: whole blocks", array(true, true, 'edited' === $t23_name, true), array(qtrad_readable_is_sound($t23_is['de']), qtrad_readable_is_sound($t23_is['es']), strpos($t23_is['de'], 'Zeit: 2 h</') !== false, strpos($t23_is['es'], '>Duración: 2 h</h2>') !== false));
+}
+foreach (array('B neu' => 'all', 'B' => 'all') as $t23_new => $t23_answer) {
+	$merged = $t23("<p>" . whole('Intro', 'Einleitung', 'Prólogo') . "</p>\n<p>5 €: " . whole('A</p><p>B', 'C', 'D</p><p>E') . "</p>\n<p>" . whole('Bye', 'Bis bald', 'Adiós') . '</p>', array('<p>B</p>' => $t23_new), array()); $t23_is = texts($merged);
+	check("A paragraph that only English and Spanish have loses its element ($t23_new): German stays whole", array(true, true, true), array(qtrad_readable_is_sound($t23_is['de']), qtrad_readable_is_sound($t23_is['es']), strpos($t23_is['de'], '5 €: C') !== false));
+}
+$merged = $t23('<p>' . whole('Intro', 'Einleitung', 'Prólogo') . "</p>\n<p>" . whole('in <em>summer</em>', 'im Sommer', 'en verano') . "</p>\n<p>" . whole('A</p><p>B', 'C', 'D</p><p>E') . "</p>\n<p>" . whole('Bye', 'Bis bald', 'Adiós') . '</p>', array("<p>B</p>\n" => "<em><p>B</p>\n</em>"), array());
+check('The same with an element around it: German stays whole', array(true, true), array(qtrad_readable_is_sound(texts($merged)['de']), qtrad_readable_is_sound(texts($merged)['es'])));
+check('Elements and blocks that are closed or not', array(true, true, false, false, false, true), array_map('qtrad_readable_is_sound', array(p('A<br>B') . '<img src="a.jpg"><hr/>', '<a title="1 > 0" href="#">A</a> 2 < 3', '<p>A<br><!-- /wp:paragraph -->', '<td><td>A</td>', '<p>A</p>B</p>', '<!-- wp:more /--><!--more-->')));
+$t23_text = whole('We cook.', 'Wir kochen.', 'Cocinamos.') . "\n\nCalle Mayor 8\n\n" . whole('<h2>Menu</h2>', '<h2>Speisekarte</h2>', '<h2>Carta</h2>') . "\n\n" . whole('Closed.', 'Zu.', 'Cerrado.') . "\n\nTel. 5\n\n" . whole("<ul>\n<li>Soup</li>\n</ul>", "<ul>\n<li>Suppe</li>\n</ul>", "<ul>\n<li>Sopa</li>\n</ul>");
+foreach (array('all', 'en', 'discard') as $t23_answer) {
+	$merged = $t18_trip(row($t23_text, 'Name'), function($text) use ($t22_visual) { return preg_replace('~(</h2>)(?=[^\s])~', "$1\n", $t22_visual($text)); }, array('shared' => $t23_answer)); $t23_is = texts($merged);
+	check("Saved in the visual tab without an edit, answer $t23_answer: what is for all stays a paragraph of its own", array(1, 1, 1, 1), array(preg_match('~kochen\.\s*\n\s*\n\s*Calle~', $t23_is['de']), preg_match('~Cocinamos\.\s*\n\s*\n\s*Calle~', $t23_is['es']), preg_match('~Zu\.\s*\n\s*\n\s*Tel\. 5~', $t23_is['de']), preg_match('~Cerrado\.\s*\n\s*\n\s*Tel\. 5~', $t23_is['es'])));
+}
+$t23_old = "[:en]One\n\n<h2>A</h2>\n\nTwo[:de]Eins\n\n<h2>B</h2>\n\nZwei[:]"; $t23_new = "[:en]One\n\n<h2>A</h2>\n\nTwo[:de]Eins\n\n<h2>B</h2>\n\nNeu\n\nZwei[:]"; $t23_now = str_replace(array("\n\n<h2>B</h2>\n\n"), array("\r\n<h2>B</h2>\r\n"), $t23_old);
+check('An answer after a save in the visual tab without an edit is not refused', true, strpos((string) qtrad_readable_later($t23_now, $t23_old, $t23_new), 'Neu') !== false);
+$t23_old = '[:en]<h2>Menu</h2>[:de]<h2>Speisekarte</h2>[:]'; $t23_put = "[:en]<h2>Menu</h2>[:de]<h2>Speisekarte</h2>\r\nBitte zweimal am Tor klingeln.[:]"; $t23_now = str_replace('zweimal am', 'dreimal am', $t23_put);
+check('A stopped answer below a heading, the paragraph edited since: not a second time', 1, substr_count(qtrad_readable_later($t23_now, $t23_old, $t23_put, true) ?: $t23_now, 'am Tor klingeln'));
+check('White space that changes the page is an edit', array(true, false, false, false), array(qtrad_readable_looks_same("A\n\n<h2>B</h2>\n\nC", "A\r\n<h2>B</h2>\r\nC"), qtrad_readable_looks_same("A\nB", "A\n\nB"), qtrad_readable_looks_same("<pre>A\n\nB</pre>", "<pre>A\nB</pre>"), qtrad_readable_looks_same(p('A'), p('A') . "\n")));
+
 // I2, I3, I5.
 $reset(); $fail = function($query) use ($wpdb) { return strpos($query, "UPDATE {$wpdb->posts} SET") === 0 ? 'UPDATE no_such_table SET a = 1' : $query; };
 add_filter('query', $fail); $wpdb->suppress_errors(true); $report = $back(); remove_filter('query', $fail); $wpdb->suppress_errors(false); $stopped = dump(); $back();

@@ -1367,7 +1367,8 @@ function qtrad_readable_later( $current, $restored, $new, $again = false ) {
 			$more = '' === rtrim( $from ) || 0 === strpos( $to, rtrim( $from ) ) ? substr( $to, strlen( rtrim( $from ) ) ) : '';
 			$more = $plain || preg_match( '~^[ \t\r]*\n[ \t\r]*\n|^\s*<!-- wp:~', $more ) ? $more : '';
 			$put  = '' === $more ? qtrad_readable_paragraphs_apart( $from, $is, $to ) : rtrim( $is ) . qtrad_readable_not_there( $more, $is, $from );
-			$to   = null === $put ? qtrad_readable_put_in( $from, $to, $is, $plain ) : $put;
+			$put  = null === $put ? qtrad_readable_put_in( $from, $to, $is, $plain ) : $put;
+			$to   = null === $put && qtrad_readable_looks_same( $from, $is ) ? $to : $put;
 			$same = $same && null !== $to;
 		}
 		$changes[ $lang ] = $to;
@@ -1380,6 +1381,21 @@ function qtrad_readable_later( $current, $restored, $new, $again = false ) {
 		return $current;
 	}
 	return $same ? qtrad_readable_give( $current, $changes ) : null;
+}
+
+/**
+ * Is the page the same with both texts? The visual tab of the classic editor writes other line ends and blank
+ * lines around headings and lists on every save, and WordPress makes the same paragraphs of them.
+ */
+function qtrad_readable_looks_same( $one, $two ) {
+	if ( has_blocks( $one . $two ) ) {
+		return false;
+	}
+	$page = function ( $text ) {
+		$text = preg_replace( '~\s+~', ' ', wpautop( str_replace( "\r\n", "\n", $text ) ) );
+		return trim( preg_replace( '~ ?(</?(?:p|br|h[1-6]|ul|ol|li|table|thead|tbody|tr|td|th|blockquote|div)\b[^>]*>) ?~i', '$1', $text ) );
+	};
+	return false === stripos( $one, '<pre' ) && $page( $one ) === $page( $two );
 }
 
 /**

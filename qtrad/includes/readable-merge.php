@@ -74,6 +74,7 @@ function qtrad_readable_merge( $rows, $current, $answers = array(), $asked = arr
 		}
 		$merge['changes'][ $column ] = qtrad_readable_blank_ends( $merge['changes'][ $column ], $original, $rows[ $column ]['language'] );
 		qtrad_readable_deleted_for_all( $merge, $column, $original );
+		qtrad_readable_check_markup( $merge, $column, $original, $rows[ $column ]['language'] );
 		$value = qtrad_readable_check_places( $merge, $column, $original, $rows[ $column ]['language'] );
 		$value = null !== $value ? $value : qtrad_readable_apply( $original, $merge['changes'][ $column ], $rows[ $column ]['language'] );
 		if ( null === $value ) {
@@ -144,6 +145,22 @@ function qtrad_readable_blank_ends( $changes, $original, $main ) {
  */
 function qtrad_readable_deleted_for_all( &$merge, $column, $original ) {
 	$changes = array_values( $merge['changes'][ $column ] );
+	$merge['changes'][ $column ] = $changes;
+	foreach ( $changes as $n => $change ) {
+		$next = isset( $changes[ $n + 1 ] ) ? $changes[ $n + 1 ] : null;
+		if ( ! $next || ! $change['all'] || ! $next['all'] || $change['by'] !== $next['by'] || $change['to'] !== $next['from'] || '' !== $next['text'] || empty( $next['everything'] ) || '' === $change['text'] || '' !== trim( $change['text'] ) ) {
+			continue;
+		}
+		$text = qtrad_readable_text( qtrad_language_blocks( $original ), $change['by'] )['text'];
+		$gone = substr( $text, $next['from'], $next['to'] - $next['from'] );
+		if ( '' === trim( substr( $text, $change['from'], $change['to'] - $change['from'] ) ) && strlen( $gone ) > strlen( $change['text'] ) && substr( $gone, -strlen( $change['text'] ) ) === $change['text'] ) {
+			// The last line of a paragraph: it goes with the line break above it, and the blank line below it stays.
+			$changes[ $n + 1 ] = array( 'from' => $change['from'], 'to' => $next['to'] - strlen( $change['text'] ) ) + $next;
+			unset( $changes[ $n ] );
+		}
+	}
+	$changes = array_values( $changes );
+	$merge['changes'][ $column ] = $changes;
 	$deleted = array_filter( $changes, function ( $change ) { return $change['all'] && ! empty( $change['everything'] ) && '' === trim( $change['text'] ) && $change['from'] < $change['to']; } );
 	if ( ! $deleted || count( $deleted ) === count( $changes ) ) {
 		return;
@@ -157,7 +174,7 @@ function qtrad_readable_deleted_for_all( &$merge, $column, $original ) {
 	$blocks = qtrad_language_blocks( $original );
 	$texts  = array();
 	$kept   = array();
-	foreach ( $deleted as $change ) {
+	foreach ( $deleted as $at => $change ) {
 		$was = trim( substr( qtrad_readable_text( $blocks, $change['by'] )['text'], $change['from'], $change['to'] - $change['from'] ) );
 		if ( '' === $was || array_filter( $changes, function ( $other ) use ( $was ) { return $other['all'] && false !== strpos( $other['text'], $was ); } ) ) {
 			// Moved, and an edited version stays where it is.
@@ -200,11 +217,152 @@ function qtrad_readable_deleted_for_all( &$merge, $column, $original ) {
 			if ( ! isset( $merge['without'][ $lang ] ) && '' !== trim( $old ) ) {
 				$kept[ $lang ][] = trim( $old );
 			}
+			// As a whole, or half of a paragraph would be left.
+			$merge['changes'][ $column ][ $at ]['not'][ $lang ] = true;
 		}
 	}
 	foreach ( $kept as $lang => $old ) {
 		qtrad_readable_ask( $merge, $column, 'missed', (string) $lang, implode( "\n", array_unique( $old ) ), '', array( 'discard' ) );
 	}
+}
+
+/**
+ * A change of elements for all languages, such as a paragraph that is a heading now, can meet an edit that one
+ * language has made in the same place, or a text that has its paragraphs in other places. If the page of a language
+ * would have elements without an end then, the change is not made in that language, and that is said.
+ */
+function qtrad_readable_check_markup( &$merge, $column, $original, $main ) {
+	$changes = array_values( $merge['changes'][ $column ] );
+	$own     = array_filter( $changes, function ( $change ) { return ! $change['all']; } );
+	if ( count( $own ) === count( $changes ) || ! qtrad_has_lang_tags( $original ) ) {
+		return;
+	}
+	$apply = function ( $changes ) use ( $original, $main ) {
+		$value = qtrad_readable_apply( $original, array_values( $changes ), $main );
+		return null === $value ? null : qtrad_language_blocks( $value );
+	};
+	$merged = $apply( $changes );
+	$alone  = null;
+	$blocks = qtrad_language_blocks( $original );
+	$langs  = array_keys( array_filter( qtrad_readable_languages( $original ) ) + array_flip( array_column( $own, 'lang' ) ) );
+	foreach ( null === $merged ? array() : array_map( 'strval', $langs ) as $lang ) {
+		if ( $lang === (string) $main || isset( $merge['without'][ $lang ] ) || qtrad_readable_is_sound( qtrad_readable_text( $merged, $lang )['text'] ) ) {
+			continue;
+		}
+		$alone = null === $alone ? $apply( $own ) : $alone;
+		if ( null === $alone || ! qtrad_readable_is_sound( qtrad_readable_text( $alone, $lang )['text'] ) ) {
+			// It is like that without the change for all.
+			continue;
+		}
+		$held    = qtrad_readable_hold_markup( $changes, $lang, $apply, $blocks );
+		$changes = $held ? qtrad_readable_without_change( $changes, $held, $lang ) : $changes;
+		$merged  = $held ? $apply( $changes ) : $merged;
+		if ( ! $held ) {
+			continue;
+		}
+		$then = $apply( array_map( function ( $change ) { return array_diff_key( $change, array( 'not' => true ) ); }, array_filter( $changes, function ( $change ) use ( $lang ) { return ! empty( $change['not'][ $lang ] ); } ) ) );
+		$was  = qtrad_readable_text( $blocks, $lang )['text'];
+		$is   = null === $then ? $was : qtrad_readable_text( $then, $lang )['text'];
+		$from = 0;
+		$end  = 0;
+		$less = min( strlen( $was ), strlen( $is ) );
+		while ( $from < $less && $was[ $from ] === $is[ $from ] ) {
+			$from++;
+		}
+		while ( $end < $less - $from && $was[ strlen( $was ) - 1 - $end ] === $is[ strlen( $is ) - 1 - $end ] ) {
+			$end++;
+		}
+		// Whole lines, without the comments around the blocks.
+		$start = strrpos( substr( $was, 0, $from ), "\n" );
+		$start = false === $start ? 0 : $start + 1;
+		$stop  = strpos( $was, "\n", strlen( $was ) - $end );
+		$end   = false === $stop ? 0 : strlen( $was ) - $stop;
+		$show  = function ( $text ) { return trim( preg_replace( '~<!--.*?-->~s', '', $text ) ); };
+		$old   = $show( substr( $was, $start, strlen( $was ) - $end - $start ) );
+		$new   = $show( substr( $is, $start, max( 0, strlen( $is ) - $end - $start ) ) );
+		$count = function ( $text ) { return array_count_values( preg_split( '~[^\p{L}\p{M}\p{N}]+~u', qtrad_readable_plain( $text ), -1, PREG_SPLIT_NO_EMPTY ) ); };
+		$left  = $count( qtrad_readable_text( $alone, $lang )['text'] );
+		$there = $count( $was );
+		$said  = false;
+		foreach ( $count( $old ) as $word => $times ) {
+			// Is any of it still there? If the language has deleted it, there is nothing to tell.
+			$said = $said || ( isset( $left[ $word ] ) ? $left[ $word ] : 0 ) > $there[ $word ] - $times;
+		}
+		if ( $said && $old !== $new && ! qtrad_readable_is_told( $merge['questions'], $column, $lang, $old, $new ) ) {
+			qtrad_readable_ask( $merge, $column, 'missed', $lang, $old, $new, array( 'discard' ) );
+		}
+	}
+	$merge['changes'][ $column ] = $changes;
+}
+
+/** Is there a question already that names the lines a language keeps? */
+function qtrad_readable_is_told( $questions, $column, $lang, $was, $is ) {
+	$lines = function ( $text ) { return array_filter( array_map( 'trim', explode( "\n", qtrad_readable_plain( str_replace( '<', "\n<", $text ) ) ) ), 'strlen' ); };
+	$was   = $lines( $was );
+	$is    = $lines( $is );
+	foreach ( array_diff( $is, $was ) ? array() : $questions as $question ) {
+		if ( 'missed' === $question['reason'] && $column === $question['field'] && (string) $question['language'] === (string) $lang && ! array_diff( array_diff( $was, $is ) ? array_diff( $was, $is ) : $was, $lines( $question['old'] ) ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/** Changes that are not made in one language. */
+function qtrad_readable_without_change( $changes, $held, $lang ) {
+	foreach ( $held as $n => $yes ) {
+		$changes[ $n ]['not'][ $lang ] = true;
+	}
+	return $changes;
+}
+
+/** Which changes for all have to be left out in a language, so that all its elements are closed again? */
+function qtrad_readable_hold_markup( $changes, $lang, $apply, $blocks ) {
+	$list = array();
+	$more = array();
+	foreach ( $changes as $n => $change ) {
+		if ( $change['all'] && $change['by'] !== $lang && empty( $change['not'][ $lang ] ) ) {
+			$more[ $n ] = true;
+			if ( false !== strpos( $change['text'] . substr( qtrad_readable_text( $blocks, $change['by'] )['text'], $change['from'], $change['to'] - $change['from'] ), '<' ) ) {
+				$list[ $n ] = true;
+			}
+		}
+	}
+	$try  = array();
+	foreach ( count( $list ) > 1 && count( $list ) < 40 ? $list : array() as $n => $yes ) {
+		// One of them, or it and the next one, such as the start and the end of an element.
+		$next  = array_filter( array_keys( $list ), function ( $other ) use ( $n ) { return $other > $n; } );
+		$try[] = array( $n => true );
+		$try[] = $next ? array( $n => true, min( $next ) => true ) : array( $n => true );
+	}
+	foreach ( array_merge( $try, array( $list, $more ) ) as $some ) {
+		$result = $some ? $apply( qtrad_readable_without_change( $changes, $some, $lang ) ) : null;
+		if ( null !== $result && qtrad_readable_is_sound( qtrad_readable_text( $result, $lang )['text'] ) ) {
+			return $some;
+		}
+	}
+	return array();
+}
+
+/** Is every element and every block closed once, in the right order? */
+function qtrad_readable_is_sound( $text ) {
+	$open = array();
+	preg_match_all( '~<!--\s+(/?)wp:([a-z0-9/_-]+)(?:\s(?:(?!-->).)*?)?(/?)-->|<!--(?:(?!-->).)*-->|<(/?)([a-z][a-z0-9-]*)\b(?:[^<>"\']|"[^"]*"|\'[^\']*\')*>~is', $text, $tags, PREG_SET_ORDER );
+	foreach ( $tags as $tag ) {
+		if ( ! isset( $tag[2] ) || ( ! isset( $tag[5] ) && '' !== $tag[3] ) ) {
+			continue;
+		}
+		$name = isset( $tag[5] ) ? strtolower( $tag[5] ) : 'wp:' . $tag[2];
+		if ( isset( $tag[5] ) && ( '/>' === substr( $tag[0], -2 ) || in_array( $name, array( 'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr' ), true ) ) ) {
+			continue;
+		}
+		if ( '' === $tag[ isset( $tag[5] ) ? 4 : 1 ] ) {
+			$open[] = $name;
+		} elseif ( array_pop( $open ) !== $name ) {
+			return false;
+		}
+	}
+	return ! $open;
 }
 
 /**
@@ -2378,7 +2536,12 @@ function qtrad_readable_keeps_markup( $original, $changes, $lang ) {
 	$old = qtrad_language_blocks( $original );
 	$new = qtrad_language_blocks( $value );
 	foreach ( qtrad_readable_languages( $original ) as $code => $found ) {
-		if ( $code !== $lang && $found && null === qtrad_readable_chunks( qtrad_readable_text( $new, $code )['text'] ) && null !== qtrad_readable_chunks( qtrad_readable_text( $old, $code )['text'] ) ) {
+		if ( $code === $lang || ! $found ) {
+			continue;
+		}
+		$is  = qtrad_readable_text( $new, $code )['text'];
+		$was = qtrad_readable_text( $old, $code )['text'];
+		if ( ( null === qtrad_readable_chunks( $is ) && null !== qtrad_readable_chunks( $was ) ) || ( ! qtrad_readable_is_sound( $is ) && qtrad_readable_is_sound( $was ) ) ) {
 			return false;
 		}
 	}
@@ -3365,6 +3528,34 @@ function qtrad_readable_section_changes( &$merge, $row, $lang, $text, $blocks, $
 			$words = array( array( $whole[0], $whole[1], $is, $was, $is, $whole[0], $whole[1] ) );
 		}
 	}
+	$list = array();
+	foreach ( $words as $change ) {
+		$was = substr( $body, $gap[0] + $change[0], $change[1] - $change[0] );
+		if ( '' === trim( $was ) || trim( $was ) !== trim( $change[2] ) ) {
+			$list[] = $change;
+			continue;
+		}
+		// The same words with other white space around them: only that.
+		$ends = function ( $text ) { return array( strlen( $text ) - strlen( ltrim( $text ) ), strlen( rtrim( $text ) ) ); };
+		$old  = $ends( $was );
+		$new  = $ends( $change[2] );
+		foreach ( array( array( 0, $old[0], substr( $change[2], 0, $new[0] ) ), array( $old[1], strlen( $was ), (string) substr( $change[2], $new[1] ) ) ) as $end ) {
+			if ( substr( $was, $end[0], $end[1] - $end[0] ) !== $end[2] ) {
+				$list[] = array( $change[0] + $end[0], $change[0] + $end[1], $end[2], substr( $was, $end[0], $end[1] - $end[0] ), $end[2], $change[0] + $end[0], $change[0] + $end[1] );
+			}
+		}
+	}
+	$words = $list;
+	foreach ( $words as $n => $change ) {
+		foreach ( '' === trim( $change[2] ) && '' === trim( substr( $body, $gap[0] + $change[0], $change[1] - $change[0] ) ) ? $parts : array() as $i => $part ) {
+			$next = isset( $parts[ $i + 1 ] ) ? $parts[ $i + 1 ] : null;
+			if ( $next && '' !== trim( substr( $text, $part[3], max( 0, $next[2] - $part[3] ) ) ) && '' === trim( substr( $body, min( $part[1], $gap[0] + $change[0] ), max( $next[0], $gap[0] + $change[1] ) - min( $part[1], $gap[0] + $change[0] ) ) ) && $gap[0] + $change[0] <= $next[0] + strspn( $body, " \t\r\n", $next[0] ) && $gap[0] + $change[1] >= $part[0] + strlen( rtrim( substr( $body, $part[0], $part[1] - $part[0] ) ) ) ) {
+				// Only a blank line between two parts, and in the original something for all languages stands there: it is not that blank line.
+				unset( $words[ $n ] );
+				break;
+			}
+		}
+	}
 	foreach ( $words as $change ) {
 		// One change over two parts would join what does not stand together in the original.
 		$over   = array_filter( $touched, function ( $part ) use ( $gap, $change ) { return $part[0] < $gap[0] + $change[1] && $part[1] > $gap[0] + $change[0]; } );
@@ -4003,7 +4194,14 @@ function qtrad_readable_conflicts( $items, $changes, $total ) {
 				$short = trim( $short );
 				return '' !== $short && 1 === preg_match( '~(?:^|\s)' . preg_quote( $short, '~' ) . '$|^' . preg_quote( $short, '~' ) . '(?:\s|$)~D', trim( $long ) );
 			};
-			if ( $one <= $to && $two >= $from && '' === trim( $own['text'] ) && '' === trim( $between( $own['lang'], $from, $to ) ) && ( '' !== trim( $shared['text'] ) || '' !== trim( $between( $own['lang'], $one, $two ) ) ) ) {
+			$meets = $one < $to && $two > $from;
+			if ( ! $meets && $one <= $to && $two >= $from ) {
+				// Side by side both can be done, unless there are more or fewer lines now.
+				$gone  = $between( $own['lang'], $one, $two );
+				$lines = function ( $text ) { return preg_match_all( '~\n|<!--\s~', $text ); };
+				$meets = $lines( $shared['text'] ) !== $lines( $gone ) || ( '' === trim( $shared['text'] ) && ! empty( $shared['everything'] ) );
+			}
+			if ( $meets && '' === trim( $own['text'] ) && '' === trim( $between( $own['lang'], $from, $to ) ) && ( '' !== trim( $shared['text'] ) || '' !== trim( $between( $own['lang'], $one, $two ) ) ) ) {
 				// Words change for all, where this language has only other white space: that is no reason to keep the old ones.
 				unset( $changes[ $o ] );
 				continue 2;
@@ -4141,12 +4339,7 @@ function qtrad_readable_check_places( &$merge, $column, $original, $main ) {
 		}
 		$lines = function ( $places, $key ) { return implode( "\n", array_unique( array_column( $places, $key ) ) ); };
 		if ( $wrong ) {
-			$without = function ( $held ) use ( $changes, $lang ) {
-				foreach ( $held as $n => $yes ) {
-					$changes[ $n ]['not'][ $lang ] = true;
-				}
-				return $changes;
-			};
+			$without = function ( $held ) use ( $changes, $lang ) { return qtrad_readable_without_change( $changes, $held, $lang ); };
 			// Only those that are beside another name. The others are for this language as well.
 			$from = qtrad_readable_changes_of( $here, $right, $original, $lang );
 			foreach ( array( true, false ) as $only ) {
@@ -4221,8 +4414,18 @@ function qtrad_readable_check_places( &$merge, $column, $original, $main ) {
 				}
 			}
 		}
+		$missed = array_filter( $missed, function ( $place ) use ( $merge, $column, $lang ) { return ! qtrad_readable_is_told( $merge['questions'], $column, $lang, $place['was'], $place['is'] ); } );
 		if ( $missed ) {
 			qtrad_readable_ask( $merge, $column, 'missed', $lang, $lines( $missed, 'was' ), $lines( $missed, 'is' ), array( 'discard' ) );
+		}
+	}
+	if ( null === $value ) {
+		// What is left out must be whole elements.
+		$merged = $apply( $changes );
+		foreach ( null === $merged ? array() : $langs as $lang ) {
+			if ( ! qtrad_readable_is_sound( qtrad_readable_text( $merged, $lang )['text'] ) && qtrad_readable_is_sound( qtrad_readable_text( $alone, $lang )['text'] ) ) {
+				$changes = qtrad_readable_without_change( $changes, qtrad_readable_hold_markup( $changes, $lang, $apply, $blocks ), $lang );
+			}
 		}
 	}
 	$merge['changes'][ $column ] = array_replace( $every, $changes );

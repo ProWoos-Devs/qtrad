@@ -356,7 +356,6 @@ function qtrad_readable_lost_languages( $rows, $field, $text ) {
 		}
 		return true;
 	};
-	$own   = json_decode( $rows[ $field ]['questions'], true );
 	// Without a text of its own a language that the site no longer has, or that was removed, has nothing that could be missing.
 	$gone  = array();
 	foreach ( $rows as $row ) {
@@ -364,11 +363,7 @@ function qtrad_readable_lost_languages( $rows, $field, $text ) {
 			$gone += empty( $question['was'][ $field ] ) ? array() : array_diff_key( $question['was'][ $field ], array_flip( qtrad_readable_site_now()['languages'] ), $langs[0], array( '' => true ) );
 		}
 	}
-	foreach ( is_array( $own ) ? $own : array() as $question ) {
-		if ( isset( $question['reason'], $question['answer'], $question['language'] ) && 'removed' === $question['reason'] && 'remove' === $question['answer'] ) {
-			$gone += array_diff_key( array_flip( explode( ' ', $question['language'] ) ), $langs[0] );
-		}
-	}
+	$gone += array_diff_key( array_flip( qtrad_readable_removed( $rows[ $field ] ) ), $langs[0] );
 	foreach ( $rows as $row ) {
 		$questions = json_decode( $row['questions'], true );
 		foreach ( is_array( $questions ) ? $questions : array() as $question ) {
@@ -382,6 +377,18 @@ function qtrad_readable_lost_languages( $rows, $field, $text ) {
 		}
 	}
 	return $lost;
+}
+
+/** @return string[] The languages of a field that somebody has decided to remove. */
+function qtrad_readable_removed( $row ) {
+	$langs     = array();
+	$questions = json_decode( $row['questions'], true );
+	foreach ( is_array( $questions ) ? $questions : array() as $question ) {
+		if ( isset( $question['reason'], $question['answer'], $question['language'] ) && 'removed' === $question['reason'] && 'remove' === $question['answer'] ) {
+			$langs = array_merge( $langs, explode( ' ', $question['language'] ) );
+		}
+	}
+	return $langs;
 }
 
 /** Whether somebody has decided to go on without the languages of a field. */
@@ -833,7 +840,7 @@ function qtrad_readable_write_answers( $id, $rows, $again = false ) {
 			foreach ( $open as $question ) {
 				if ( $question['field'] === $field && 'changed' === $question['reason'] && 'restored' === $question['answer'] && $current[ $field ] !== $target ) {
 					if ( $question['new'] === $current[ $field ] ) {
-						$new[ $field ] = qtrad_readable_answers_back( $current[ $field ], $target, qtrad_readable_lost_languages( $rows, $field, $current[ $field ] ), ! empty( $question['lost'] ) );
+						$new[ $field ] = qtrad_readable_answers_back( $current[ $field ], $target, qtrad_readable_lost_languages( $rows, $field, $current[ $field ] ), ! empty( $question['lost'] ), qtrad_readable_removed( $rows[ $field ] ) );
 					} else {
 						// Not the text any more that the question was about.
 						$other[ $question['key'] ] = $current[ $field ];
@@ -945,8 +952,12 @@ function qtrad_readable_write_answers( $id, $rows, $again = false ) {
 	return 'review';
 }
 
-/** The result again in the languages that have lost an answer. The others keep what somebody has written since. */
-function qtrad_readable_answers_back( $current, $target, $langs, $was_lost = false ) {
+/**
+ * The result again in the languages that have lost an answer. The others keep what somebody has written since.
+ *
+ * @param string[] $removed Languages that somebody has decided to remove.
+ */
+function qtrad_readable_answers_back( $current, $target, $langs, $was_lost = false, $removed = array() ) {
 	if ( ! $langs && $was_lost ) {
 		// It has come back by itself, and what was written since stays.
 		return $current;
@@ -955,7 +966,7 @@ function qtrad_readable_answers_back( $current, $target, $langs, $was_lost = fal
 		// It was for all languages.
 		return $target;
 	}
-	foreach ( array_diff_key( array_flip( $langs ), array_filter( qtrad_readable_languages( $target ) ) ) as $lang => $yes ) {
+	foreach ( array_diff_key( array_intersect_key( array_flip( $langs ), array_flip( $removed ) ), array_filter( qtrad_readable_languages( $target ) ) ) as $lang => $yes ) {
 		if ( qtrad_has_lang_tags( $target ) && isset( array_filter( qtrad_readable_languages( $current ) )[ $lang ] ) && array_diff( array_keys( array_filter( qtrad_readable_languages( $current ) ) ), array( $lang ) ) ) {
 			// It was removed, and goes completely.
 			$current = qtrad_readable_without_language( $current, (string) $lang );
@@ -1184,7 +1195,29 @@ function qtrad_readable_later( $current, $restored, $new, $again = false ) {
 			return qtrad_readable_later( qtrad_readable_without_language( $current, (string) $lang ), $less, $new );
 		}
 	}
-	$both = qtrad_readable_both( $current, $restored, $new, ! $again );
+	$paras = function ( $blocks, $lang ) { return array_filter( array_map( function ( $part ) { return trim( str_replace( "\r\n", "\n", $part ) ); }, qtrad_readable_paragraphs( qtrad_readable_text( $blocks, $lang )['text'] ) ), 'strlen' ); };
+	$both  = qtrad_readable_both( $current, $restored, $new, ! $again );
+	if ( null !== $both && $again && $both !== $current ) {
+		// Not a second time, when it is there already and the text was only saved in another form.
+		$there = true;
+		foreach ( $langs + $has ? $langs + $has : array( '' => true ) as $lang => $yes ) {
+			$from  = qtrad_readable_text( $old, $lang )['text'];
+			$to    = qtrad_readable_text( $later, $lang )['text'];
+			$there = $there && ( $from === $to || qtrad_readable_was_written( $from, $to, qtrad_readable_text( $now, $lang )['text'] ) );
+		}
+		$both = $there ? $current : $both;
+	}
+	foreach ( null === $both ? array() : array_diff_key( $has, $langs ) as $lang => $yes ) {
+		// A language that was not there takes nothing from an answer that was for another one only.
+		foreach ( array_diff( $paras( $now, $lang ), $paras( qtrad_language_blocks( $both ), $lang ) ) as $gone ) {
+			foreach ( $keep as $one => $is ) {
+				$both = in_array( $gone, $paras( $later, $one ), true ) ? null : $both;
+			}
+			if ( null === $both ) {
+				break 2;
+			}
+		}
+	}
 	if ( null !== $both ) {
 		return $both;
 	}
@@ -1235,7 +1268,6 @@ function qtrad_readable_later( $current, $restored, $new, $again = false ) {
 	}
 	// One that has a text of its own only since then has the answers for all in it as well.
 	$since = $langs ? array_diff_key( $has, $langs ) : array();
-	$paras = function ( $blocks, $lang ) { return array_filter( array_map( function ( $part ) { return trim( str_replace( "\r\n", "\n", $part ) ); }, qtrad_readable_paragraphs( qtrad_readable_text( $blocks, $lang )['text'] ) ), 'strlen' ); };
 	foreach ( $since as $lang => $yes ) {
 		foreach ( $langs as $one => $is ) {
 			if ( array_diff( $paras( $later, $one ), $paras( $old, $one ), $paras( $later, $lang ) ) ) {

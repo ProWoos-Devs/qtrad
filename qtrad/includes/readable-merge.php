@@ -1558,6 +1558,13 @@ function qtrad_readable_main_changes( $original, $items, $own, $text, $lang, $pl
 			// More words than before next to a translated one: some could belong to it.
 			return null;
 		}
+		if ( ! $address && ! $inside && preg_match( '~\p{L}~u', qtrad_readable_plain( $put ) ) && ! preg_match( '~\p{L}~u', qtrad_readable_plain( substr( $text, $from, $to - $from ) ) ) ) {
+			// A word instead of a sign, in a line that has translated words.
+			$line = array( (int) strrpos( substr( $text, 0, $from ), "\n" ), strpos( $text, "\n", $to ) );
+			if ( qtrad_readable_edge_between( qtrad_readable_sorted( array_keys( $edges ) ), $line[0], false === $line[1] ? strlen( $text ) + 1 : $line[1] + 1 ) ) {
+				return null;
+			}
+		}
 		$digits = '~^\s*\p{N}+(?:[.,:]\p{N}+)*\s*$~uD';
 		// A number for a number is no new word, and neither is another address.
 		$whole  = $address || ( $from === $gap[0] && $to === $gap[1] ) || ( preg_match( $digits, $put ) && preg_match( $digits, substr( $text, $from, $to - $from ) ) );
@@ -1569,7 +1576,8 @@ function qtrad_readable_main_changes( $original, $items, $own, $text, $lang, $pl
 		}
 		$changes[] = qtrad_readable_change( '', $from, $to, $put, array( 'all' => true, 'by' => $lang ) );
 	}
-	return qtrad_readable_signs_together( $changes, $text, array_keys( $edges ), $lang );
+	$changes = qtrad_readable_signs_together( $changes, $text, array_keys( $edges ), $lang );
+	return null === $changes || qtrad_readable_breaks_pairs( $changes, $original, $lang ) ? null : $changes;
 }
 
 /**
@@ -1579,49 +1587,133 @@ function qtrad_readable_main_changes( $original, $items, $own, $text, $lang, $pl
  * @return array[]|null Null when words were put in and others taken out.
  */
 function qtrad_readable_signs_together( $changes, $text, $edges, $lang ) {
-	foreach ( $changes as $i => $put ) {
-		$new = trim( qtrad_readable_plain( $put['text'] ) );
-		if ( $put['all'] || $put['from'] !== $put['to'] || '' === $new || ! in_array( $put['from'], $edges, true ) || preg_match( '~^[.,;:!?…]+$~u', $new ) ) {
+	sort( $edges );
+	usort( $changes, function ( $one, $two ) { return $one['from'] - $two['from'] ? $one['from'] - $two['from'] : $one['to'] - $two['to']; } );
+	$is_edge = array_flip( $edges );
+	$only    = function ( $text ) {
+		$list = preg_split( '~~u', preg_replace( '~\s+~u', '', $text ), -1, PREG_SPLIT_NO_EMPTY );
+		sort( $list );
+		return $list;
+	};
+	$count   = count( $changes );
+	for ( $i = 0; $i < $count; $i++ ) {
+		$put = isset( $changes[ $i ] ) ? $changes[ $i ] : null;
+		if ( ! $put || $put['all'] || $put['from'] !== $put['to'] || ! isset( $is_edge[ $put['from'] ] ) ) {
 			continue;
 		}
-		$beside = array();
-		$less   = false;
-		foreach ( $changes as $j => $change ) {
-			$from  = min( $put['from'], $change['from'] );
-			$to    = max( $put['from'], $change['to'] );
-			$apart = array_filter( $edges, function ( $edge ) use ( $from, $to ) { return $edge > $from && $edge < $to; } );
-			if ( ! $change['all'] || $apart || '' === trim( $change['text'] . substr( $text, $change['from'], $change['to'] - $change['from'] ) ) || preg_match( '~\n|<!--|</?(?:p|h[1-6]|li|t[dhr]|div|figure|br)\b~i', substr( $text, $from, $to - $from ) . $change['text'] ) ) {
+		$at  = $put['from'];
+		$new = trim( qtrad_readable_plain( $put['text'] ) );
+		if ( '' === $new ) {
+			continue;
+		}
+		foreach ( array( 1, -1 ) as $step ) {
+			// What all languages share up to the next translated word.
+			$beside = array();
+			$less   = false;
+			for ( $j = $i + $step; isset( $changes[ $j ] ); $j += $step ) {
+				$change = $changes[ $j ];
+				$from   = min( $at, $change['from'] );
+				$to     = max( $at, $change['to'] );
+				if ( ( $step > 0 ? $change['from'] < $at : $change['to'] > $at ) || ! $change['all'] || preg_match( '~\n|<!--|</?(?:p|h[1-6]|li|t[dhr]|div|figure|br)\b~i', substr( $text, $from, $to - $from ) . $change['text'] ) ) {
+					break;
+				}
+				if ( qtrad_readable_edge_between( $edges, $from, $to ) ) {
+					break;
+				}
+				$beside[ $j ] = $change;
+				$less         = $less || ( '' === trim( $change['text'] ) && '' !== trim( qtrad_readable_plain( substr( $text, $change['from'], $change['to'] - $change['from'] ) ) ) );
+			}
+			if ( ! $beside ) {
 				continue;
 			}
-			$beside[ $j ] = $change;
-			$less         = $less || ( '' === trim( $change['text'] ) && qtrad_readable_plain( substr( $text, $change['from'], $change['to'] - $change['from'] ) ) !== '' );
+			$from = min( $at, min( array_column( $beside, 'from' ) ) );
+			$to   = max( $at, max( array_column( $beside, 'to' ) ) );
+			$is   = substr( $text, $from, $to - $from );
+			$all  = $beside + array( $i => $put );
+			krsort( $all );
+			foreach ( $all as $change ) {
+				$is = substr_replace( $is, $change['text'], $change['from'] - $from, $change['to'] - $change['from'] );
+			}
+			$sign = ! preg_match( '~[\p{L}\p{N}]~u', $new );
+			$pair = $sign && qtrad_readable_pairs( $new ) && ! qtrad_readable_pairs( $is ) && ! qtrad_readable_pairs( substr( $text, $from, $to - $from ) );
+			if ( ! $less && ! $pair ) {
+				// Only put in: for the language on top, whatever was changed beside it.
+				continue;
+			}
+			if ( ! $sign && $only( $is ) !== $only( substr( $text, $from, $to - $from ) ) ) {
+				return null;
+			}
+			$changes       = array_diff_key( $changes, $all );
+			$changes[ $i ] = qtrad_readable_change( '', $from, $to, $is, array( 'all' => true, 'by' => $lang ) );
+			break;
 		}
-		$sign = ! preg_match( '~[\p{L}\p{N}]~u', $new );
-		if ( ! $beside || ( ! $less && ! $sign ) ) {
-			continue;
-		}
-		$from = min( $put['from'], min( array_column( $beside, 'from' ) ) );
-		$to   = max( $put['from'], max( array_column( $beside, 'to' ) ) );
-		$is   = substr( $text, $from, $to - $from );
-		$all  = $beside + array( $i => $put );
-		uksort( $all, function ( $one, $two ) use ( $all ) { return $all[ $two ]['from'] - $all[ $one ]['from'] ? $all[ $two ]['from'] - $all[ $one ]['from'] : $two - $one; } );
-		foreach ( $all as $change ) {
-			$is = substr_replace( $is, $change['text'], $change['from'] - $from, $change['to'] - $change['from'] );
-		}
-		$only = function ( $text ) {
-			$list = preg_split( '~~u', preg_replace( '~\s+~u', '', $text ), -1, PREG_SPLIT_NO_EMPTY );
-			sort( $list );
-			return $list;
-		};
-		if ( ! $sign && $only( $is ) !== $only( substr( $text, $from, $to - $from ) ) ) {
-			return null;
-		}
-		$changes       = array_diff_key( $changes, $all );
-		$changes[ $i ] = qtrad_readable_change( '', $from, $to, $is, array( 'all' => true, 'by' => $lang ) );
-		ksort( $changes );
-		return qtrad_readable_signs_together( array_values( $changes ), $text, $edges, $lang );
 	}
-	return $changes;
+	ksort( $changes );
+	return array_values( $changes );
+}
+
+function qtrad_readable_sorted( $list ) {
+	sort( $list );
+	return $list;
+}
+
+/** Whether text of another language, or its own, begins or ends between two places. $edges are sorted. */
+function qtrad_readable_edge_between( $edges, $from, $to ) {
+	$first = 0;
+	$last  = count( $edges );
+	while ( $first < $last ) {
+		$middle = ( $first + $last ) >> 1;
+		if ( $edges[ $middle ] <= $from ) {
+			$first = $middle + 1;
+		} else {
+			$last = $middle;
+		}
+	}
+	return isset( $edges[ $first ] ) && $edges[ $first ] < $to;
+}
+
+/** The brackets and quotation marks of a text that have no partner. */
+function qtrad_readable_pairs( $text ) {
+	$text = qtrad_readable_plain( $text );
+	$open = array();
+	foreach ( array( '()', '[]', '«»' ) as $pair ) {
+		$pair = preg_split( '~~u', $pair, -1, PREG_SPLIT_NO_EMPTY );
+		if ( substr_count( $text, $pair[0] ) !== substr_count( $text, $pair[1] ) ) {
+			$open[] = $pair[0];
+		}
+	}
+	// “ opens in English and closes in German.
+	if ( preg_match_all( '~[„“”]~u', $text ) % 2 ) {
+		$open[] = '“';
+	}
+	return $open;
+}
+
+/** Whether another language would get only one of two brackets or quotation marks. */
+function qtrad_readable_breaks_pairs( $changes, $original, $lang ) {
+	$signs = false;
+	foreach ( $changes as $change ) {
+		$signs = $signs || preg_match( '~[()\[\]«»„“”]~u', $change['text'] );
+	}
+	$blocks = qtrad_language_blocks( $original );
+	if ( ! $signs ) {
+		$text = qtrad_readable_text( $blocks, $lang )['text'];
+		foreach ( $changes as $change ) {
+			$signs = $signs || preg_match( '~[()\[\]«»„“”]~u', substr( $text, $change['from'], $change['to'] - $change['from'] ) );
+		}
+	}
+	$new = $signs ? qtrad_readable_apply( $original, $changes, $lang ) : null;
+	if ( null === $new ) {
+		return false;
+	}
+	$later = qtrad_language_blocks( $new );
+	$top   = qtrad_readable_pairs( qtrad_readable_text( $later, $lang )['text'] );
+	foreach ( array_diff( array_map( 'strval', array_keys( array_filter( qtrad_readable_languages( $original ) ) ) ), array( (string) $lang ) ) as $one ) {
+		if ( array_diff( qtrad_readable_pairs( qtrad_readable_text( $later, $one )['text'] ), qtrad_readable_pairs( qtrad_readable_text( $blocks, $one )['text'] ), $top ) ) {
+			return true;
+		}
+	}
+	return false;
 }
 
 /** Whether a change is in an e-mail or web address and leaves it one. */
@@ -3414,10 +3506,12 @@ function qtrad_readable_conflicts( $items, $changes, $total ) {
  * @return string|null The merged text, unless it has to be made again.
  */
 function qtrad_readable_check_places( &$merge, $column, $original, $main ) {
-	$changes = array_values( $merge['changes'][ $column ] );
+	$every   = array_values( $merge['changes'][ $column ] );
+	// What goes to the end for all languages has no wrong place.
+	$changes = array_filter( $every, function ( $change ) { return ! $change['all'] || PHP_INT_MAX !== $change['from']; } );
 	$own     = array_values( array_filter( $changes, function ( $change ) { return ! $change['all']; } ) );
 	$shared  = array_filter( $changes, function ( $change ) { return $change['all']; } );
-	$langs   = array_unique( array_map( 'strval', array_column( $own, 'lang' ) ) );
+	$langs   = array_diff( array_unique( array_map( 'strval', array_column( $own, 'lang' ) ) ), array_map( 'strval', array_keys( empty( $merge['without'] ) ? array() : $merge['without'] ) ) );
 	if ( ! $langs || ! $shared || ! qtrad_has_lang_tags( $original ) ) {
 		return null;
 	}
@@ -3425,8 +3519,8 @@ function qtrad_readable_check_places( &$merge, $column, $original, $main ) {
 		$value = qtrad_readable_apply( $original, $changes, $main );
 		return null === $value ? null : qtrad_language_blocks( $value );
 	};
-	$value  = qtrad_readable_apply( $original, $changes, $main );
-	$merged = null === $value ? null : qtrad_language_blocks( $value );
+	$value  = qtrad_readable_apply( $original, $every, $main );
+	$merged = null === $value ? null : $apply( $changes );
 	$alone  = $apply( $own );
 	$all    = $apply( array_values( $shared ) );
 	if ( null === $merged || null === $alone || null === $all ) {
@@ -3550,7 +3644,7 @@ function qtrad_readable_check_places( &$merge, $column, $original, $main ) {
 			qtrad_readable_ask( $merge, $column, 'missed', $lang, $lines( $missed, 'was' ), $lines( $missed, 'is' ), array( 'discard' ) );
 		}
 	}
-	$merge['changes'][ $column ] = $changes;
+	$merge['changes'][ $column ] = array_replace( $every, $changes );
 	return $value;
 }
 

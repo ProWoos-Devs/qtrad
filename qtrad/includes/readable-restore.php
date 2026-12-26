@@ -281,6 +281,8 @@ function qtrad_readable_was( $before, $after ) {
 	$old = qtrad_language_blocks( $before );
 	$new = qtrad_language_blocks( $after );
 	$langs = array_filter( qtrad_readable_languages( $before ) ) + array_filter( qtrad_readable_languages( $after ) );
+	// The others have what is common to all, and an answer can be about that.
+	$langs += $langs ? array_fill_keys( qtrad_readable_site_now()['languages'], true ) : array();
 	// A text without any language is the same for all.
 	foreach ( $langs ? $langs : array( '' => true ) as $lang => $yes ) {
 		$one = qtrad_readable_text( $old, $lang )['text'];
@@ -936,13 +938,58 @@ function qtrad_readable_answers_back( $current, $target, $langs ) {
 		$is = qtrad_readable_text( $now, $lang )['text'];
 		$to = qtrad_readable_text( $goal, $lang )['text'];
 		if ( in_array( (string) $lang, $langs, true ) ) {
-			$changes[] = qtrad_readable_change( (string) $lang, 0, strlen( $is ), $to, array( 'region' => array( 0, strlen( $is ) ) ) );
+			$changes[ $lang ] = $to;
 		} elseif ( qtrad_readable_text_hash( $is ) !== qtrad_readable_text_hash( $to ) ) {
 			$edited = true;
 		}
 	}
-	$back = $langs && $edited ? qtrad_readable_apply( $current, $changes ) : null;
+	$back = $langs && $edited ? qtrad_readable_give( $current, $changes ) : null;
 	return null === $back ? $target : $back;
+}
+
+/**
+ * Give languages another text, while every other language keeps what it has.
+ *
+ * @param string   $current The stored text.
+ * @param string[] $texts   Language => its whole text.
+ * @return string|null Null when that is not possible.
+ */
+function qtrad_readable_give( $current, $texts ) {
+	$now   = qtrad_language_blocks( $current );
+	$whole = array();
+	$parts = array();
+	foreach ( $texts as $lang => $to ) {
+		$is      = qtrad_readable_text( $now, $lang )['text'];
+		$whole[] = qtrad_readable_change( (string) $lang, 0, strlen( $is ), $to, array( 'region' => array( 0, strlen( $is ) ) ) );
+		// Only the paragraphs that differ, so what is common to all languages beside them stays common.
+		$one   = qtrad_readable_paragraphs( $is );
+		$two   = qtrad_readable_paragraphs( $to );
+		$size  = min( count( $one ), count( $two ) );
+		$first = 0;
+		while ( $first < $size && $one[ $first ] === $two[ $first ] ) {
+			++$first;
+		}
+		$last = 0;
+		while ( $last < $size - $first && $one[ count( $one ) - 1 - $last ] === $two[ count( $two ) - 1 - $last ] ) {
+			++$last;
+		}
+		$from    = strlen( implode( '', array_slice( $one, 0, $first ) ) );
+		$end     = strlen( $is ) - strlen( implode( '', array_slice( $one, count( $one ) - $last ) ) );
+		$parts[] = qtrad_readable_change( (string) $lang, $from, $end, implode( '', array_slice( $two, $first, count( $two ) - $first - $last ) ), array( 'region' => array( $from, $end ) ) );
+	}
+	$langs = array_unique( array_merge( qtrad_readable_site_now()['languages'], array_map( 'strval', array_keys( array_filter( qtrad_readable_languages( $current ) ) + $texts ) ) ) );
+	foreach ( array( $whole, $parts ) as $changes ) {
+		$new   = qtrad_readable_apply( $current, $changes );
+		$later = null === $new ? array() : qtrad_language_blocks( $new );
+		$wrong = null === $new ? $langs : array_filter( $langs, function ( $lang ) use ( $now, $later, $texts ) {
+			$is = isset( $texts[ $lang ] ) ? $texts[ $lang ] : qtrad_readable_text( $now, $lang )['text'];
+			return qtrad_readable_text_hash( $is ) !== qtrad_readable_text_hash( qtrad_readable_text( $later, $lang )['text'] );
+		} );
+		if ( ! $wrong ) {
+			return $new;
+		}
+	}
+	return null;
 }
 
 /** @return string[] The paragraphs and blocks of a text, each with the blank lines before it. */
@@ -1138,7 +1185,15 @@ function qtrad_readable_later( $current, $restored, $new, $again = false ) {
 		$less = qtrad_readable_without_language( $restored, (string) $lang );
 		if ( $own( $now, (string) $lang ) === $own( $old, (string) $lang ) && $less !== $restored && ! isset( array_filter( qtrad_readable_languages( $less ) )[ $lang ] ) ) {
 			// A language to be removed. Only what all have in common has been edited, and that stays.
-			return qtrad_readable_later( qtrad_readable_without_language( $current, (string) $lang ), $less, $new );
+			$result = qtrad_readable_later( qtrad_readable_without_language( $current, (string) $lang ), $less, $new );
+			if ( null === $result ) {
+				return null;
+			}
+			// What it still has with the others must not go with it.
+			$is    = qtrad_readable_text( qtrad_language_blocks( $result ), $lang )['text'];
+			$paras = function ( $blocks ) use ( $lang ) { return array_filter( array_map( 'trim', qtrad_readable_paragraphs( qtrad_readable_text( $blocks, $lang )['text'] ) ), 'strlen' ); };
+			$lost  = array_diff( array_intersect( $paras( $later ), $paras( $now ) ), array_map( 'trim', qtrad_readable_paragraphs( $is ) ) );
+			return $lost ? qtrad_readable_give( $result, array( $lang => implode( "\n\n", array_filter( array_merge( array( rtrim( $is ) ), $lost ), 'strlen' ) ) ) ) : $result;
 		}
 	}
 	$changes = array();
@@ -1183,7 +1238,7 @@ function qtrad_readable_later( $current, $restored, $new, $again = false ) {
 			$to   = null === $put ? qtrad_readable_put_in( $from, $to, $is, $plain ) : $put;
 			$same = $same && null !== $to;
 		}
-		$changes[] = qtrad_readable_change( (string) $lang, 0, strlen( $is ), $to, array( 'region' => array( 0, strlen( $is ) ) ) );
+		$changes[ $lang ] = $to;
 	}
 	if ( $one ) {
 		return count( $one ) === count( $langs ) && 1 === count( array_unique( $one ) ) ? $one[0] : null;
@@ -1192,7 +1247,7 @@ function qtrad_readable_later( $current, $restored, $new, $again = false ) {
 		// One statement writes all languages, so it was all of them or none.
 		return $current;
 	}
-	return $same ? qtrad_readable_apply( $current, $changes ) : null;
+	return $same ? qtrad_readable_give( $current, $changes ) : null;
 }
 
 /**

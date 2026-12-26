@@ -1395,7 +1395,12 @@ function qtrad_readable_looks_same( $one, $two ) {
 		$text = preg_replace( '~\s+~', ' ', wpautop( str_replace( "\r\n", "\n", $text ) ) );
 		return trim( preg_replace( '~ ?(</?(?:p|br|h[1-6]|ul|ol|li|table|thead|tbody|tr|td|th|blockquote|div)\b[^>]*>) ?~i', '$1', $text ) );
 	};
-	return false === stripos( $one, '<pre' ) && $page( $one ) === $page( $two );
+	// In code, in a shortcode and in an element itself white space is not only for the eye.
+	$exact = function ( $text ) {
+		preg_match_all( '~<(pre|textarea|script|style)\b.*?</\1>|\[([\w-]+)[^\]]*\].*?\[/\2\]|\[[^\]]*\]|<(?!/?(?:p|br)\b)[^>]*>~is', str_replace( "\r\n", "\n", $text ), $list );
+		return $list[0];
+	};
+	return $page( $one ) === $page( $two ) && $exact( $one ) === $exact( $two );
 }
 
 /**

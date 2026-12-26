@@ -372,6 +372,35 @@ function qtrad_readable_is_kept( $row ) {
 	return $kept;
 }
 
+/** Whether a text without languages of its own is the readable version again, with the accordions. */
+function qtrad_readable_is_top_again( $row, $text ) {
+	return ! qtrad_has_lang_tags( $row['restored'] ) && ! qtrad_has_lang_tags( $text ) && false !== strpos( $text, 'qtrad-translations' ) && false !== strpos( $row['edited'], 'qtrad-translations' ) && false === strpos( $row['restored'], 'qtrad-translations' );
+}
+
+/**
+ * The same text without the accordions, with what somebody has changed in it and with the answers so far.
+ *
+ * @return string|null Null when something in the accordions was changed too, or it cannot be told apart.
+ */
+function qtrad_readable_without_accordions( $row, $text ) {
+	if ( $text === $row['edited'] ) {
+		return $row['restored'];
+	}
+	$now = 1 === preg_match( '//u', $text ) ? qtrad_readable_parse( qtrad_readable_line_ends( $row['edited'], $text ) ) : null;
+	$old = qtrad_readable_parse( $row['edited'] );
+	if ( ! $now || ! $old || qtrad_readable_accordion_texts( $now ) !== qtrad_readable_accordion_texts( $old ) ) {
+		return null;
+	}
+	$main = qtrad_readable_later( rtrim( $now['main'] ), rtrim( $old['main'] ), rtrim( $row['restored'] ) );
+	$more = qtrad_readable_not_there( "\n\n" . trim( implode( "\n\n", array_map( 'trim', $now['loose'] ) ) ), implode( "\n\n", $old['loose'] ), '' );
+	return null === $main ? null : rtrim( $main ) . $more;
+}
+
+/** The words in the accordions, in their order. */
+function qtrad_readable_accordion_texts( $parsed ) {
+	return array( preg_replace( '~\s+~', ' ', $parsed['label'] ), array_map( function ( $section ) { return preg_replace( '~\s+~', ' ', array( (string) $section['title'], (string) $section['body'] ) ); }, $parsed['sections'] ) );
+}
+
 /**
  * The post is written: remove the copies, or keep them while something is open.
  *
@@ -384,9 +413,11 @@ function qtrad_readable_restored( $id, $rows, $damaged, $other = null, $new = tr
 	// An editor that was open all the time, or a revision, has put a text back that is already in the result, or that somebody has decided about.
 	$back = array();
 	foreach ( $rows as $field => $row ) {
-		if ( ! qtrad_has_lang_tags( $row['restored'] ) && $other[ $field ] === $row['edited'] && false !== strpos( $row['edited'], 'qtrad-translations' ) && false === strpos( $row['restored'], 'qtrad-translations' ) ) {
-			// The readable version again, of a text without languages of its own.
-			$back[ $field ] = $row['restored'];
+		if ( qtrad_readable_is_top_again( $row, $other[ $field ] ) ) {
+			$without = qtrad_readable_without_accordions( $row, $other[ $field ] );
+			if ( null !== $without ) {
+				$back[ $field ] = $without;
+			}
 			continue;
 		}
 		$again = array_filter( (array) json_decode( $row['questions'], true ), function ( $question ) use ( $other, $field ) { return 'changed' === $question['reason'] && 'restored' === $question['answer'] && qtrad_readable_changed_key( $field, $other[ $field ] ) === $question['key']; } );
@@ -421,7 +452,8 @@ function qtrad_readable_restored( $id, $rows, $damaged, $other = null, $new = tr
 			$rows[ $field ]['questions'] = $row['questions'];
 			$change                      = true;
 		}
-		$bare      = qtrad_readable_is_bare( $row, $other[ $field ] );
+		$top       = qtrad_readable_is_top_again( $row, $other[ $field ] );
+		$bare      = $top || qtrad_readable_is_bare( $row, $other[ $field ] );
 		$lost      = qtrad_readable_lost_languages( $rows, $field, $other[ $field ] );
 		$asked     = array_filter( $questions, function ( $question ) use ( $other, $field, $lost ) { return 'changed' === $question['reason'] && ( '' === $question['answer'] || ( ! $lost && 'discard' === $question['answer'] && qtrad_readable_changed_key( $field, $other[ $field ] ) === $question['key'] ) ); } );
 		$kept      = ! $bare && qtrad_has_lang_tags( $row['restored'] ) && ! qtrad_has_lang_tags( $other[ $field ] );
@@ -429,7 +461,7 @@ function qtrad_readable_restored( $id, $rows, $damaged, $other = null, $new = tr
 			// Edited right after it was written, not stored as sent, without its languages, or as it was before an answer. The original stays until somebody has looked.
 			$key         = qtrad_readable_changed_key( $field, $other[ $field ] );
 			$questions   = array_values( array_filter( $questions, function ( $question ) use ( $key ) { return $question['key'] !== $key; } ) );
-			$questions[] = array( 'key' => $key, 'field' => $field, 'reason' => 'changed', 'language' => '', 'old' => $row['restored'], 'new' => $other[ $field ], 'answers' => qtrad_has_lang_tags( $row['restored'] ) || ( $lost && ! qtrad_has_lang_tags( $other[ $field ] ) ) ? array( 'restored', 'discard' ) : array( 'discard' ), 'answer' => '', 'site' => qtrad_readable_site_now(), 'bare' => qtrad_has_lang_tags( $row['restored'] ) && ! qtrad_has_lang_tags( $other[ $field ] ) );
+			$questions[] = array( 'key' => $key, 'field' => $field, 'reason' => 'changed', 'language' => '', 'old' => $row['restored'], 'new' => $other[ $field ], 'answers' => $top || qtrad_has_lang_tags( $row['restored'] ) || ( $lost && ! qtrad_has_lang_tags( $other[ $field ] ) ) ? array( 'restored', 'discard' ) : array( 'discard' ), 'answer' => '', 'site' => qtrad_readable_site_now(), 'bare' => qtrad_has_lang_tags( $row['restored'] ) && ! qtrad_has_lang_tags( $other[ $field ] ) );
 			$rows[ $field ]['questions'] = qtrad_readable_json( $questions );
 			$change = true;
 		}
@@ -634,7 +666,7 @@ function qtrad_readable_try_answer( $id, $key, $answer ) {
 	}
 	foreach ( $post ? $rows : array() as $field => $row ) {
 		$asked = array_filter( (array) json_decode( $row['questions'], true ), function ( $question ) { return 'changed' === $question['reason'] && '' === $question['answer']; } );
-		if ( 'review' === $row['state'] && ! $asked && ( qtrad_readable_is_bare( $row, $post[ $field ] ) || qtrad_readable_lost_languages( $rows, $field, $post[ $field ] ) ) ) {
+		if ( 'review' === $row['state'] && ! $asked && ( qtrad_readable_is_top_again( $row, $post[ $field ] ) || qtrad_readable_is_bare( $row, $post[ $field ] ) || qtrad_readable_lost_languages( $rows, $field, $post[ $field ] ) ) ) {
 			// Somebody has saved the post without its languages, or as it was before an answer. That comes first.
 			qtrad_readable_try_restore( $id );
 			$all  = qtrad_originals_claim( 'post', $id );
@@ -815,7 +847,9 @@ function qtrad_readable_write_answers( $id, $rows, $again = false ) {
 		if ( 'changed' === $question['reason'] && 'discard' === $question['answer'] ) {
 			// Decided for the answers that are missing now, not for later ones.
 			$field = $question['field'];
-			foreach ( array_intersect_key( qtrad_readable_lost_languages( $rows, $field, $question['new'] ), qtrad_readable_lost_languages( $rows, $field, $new[ $field ] ) ) as $name => $lang ) {
+			$gone  = qtrad_readable_lost_languages( $rows, $field, $new[ $field ] );
+			// A text without any language had none of the answers.
+			foreach ( qtrad_has_lang_tags( $question['new'] ) ? array_intersect_key( qtrad_readable_lost_languages( $rows, $field, $question['new'] ), $gone ) : $gone as $name => $lang ) {
 				unset( $kept[ substr( $name, 0, strrpos( $name, ' ' ) ) ][ $field ][ $lang ] );
 			}
 		}
@@ -907,17 +941,119 @@ function qtrad_readable_answers_back( $current, $target, $langs ) {
 	return null === $back ? $target : $back;
 }
 
-/** What is to be added at the end of a text, without the paragraphs that somebody has already put there. */
-function qtrad_readable_not_there( $more, $text ) {
-	$parts = preg_split( '~(?=\n[ \t\r]*\n)~', $more );
-	foreach ( $parts as $part ) {
-		if ( substr_count( $part, '<!-- wp:' ) !== substr_count( $part, '<!-- /wp:' ) + substr_count( $part, '/-->' ) ) {
-			// Blank lines in a block do not divide it.
-			$parts = array( $more );
-			break;
+/** @return string[] The paragraphs and blocks of a text, each with the blank lines before it. */
+function qtrad_readable_paragraphs( $text ) {
+	$list = array();
+	$part = '';
+	foreach ( preg_split( '~(?=\n[ \t\r]*\n)~', $text ) as $piece ) {
+		$part .= $piece;
+		// Blank lines in a block do not divide it.
+		if ( '' !== trim( $part ) && substr_count( $part, '<!-- wp:' ) === substr_count( $part, '<!-- /wp:' ) + substr_count( $part, '/-->' ) ) {
+			$list[] = $part;
+			$part   = '';
 		}
 	}
-	return implode( '', array_filter( $parts, function ( $part ) use ( $text ) { return '' !== trim( $part ) && false === strpos( $text, trim( $part ) ); } ) );
+	return '' === trim( $part ) ? $list : array_merge( $list, array( $part ) );
+}
+
+/**
+ * Put new paragraphs into a text that has been edited at the same place.
+ *
+ * @param string $from The text before the edit.
+ * @param string $to   The same with the new paragraphs.
+ * @param string $is   The text as it is now.
+ * @param bool   $end  Whether they may go to the end if nothing beside them is as it was.
+ * @return string|null Null when it is more than new paragraphs, or their place is not certain.
+ */
+function qtrad_readable_put_in( $from, $to, $is, $end ) {
+	$old   = array_map( 'trim', qtrad_readable_paragraphs( $from ) );
+	$parts = qtrad_readable_paragraphs( $to );
+	$new   = array_map( 'trim', $parts );
+	$size  = count( $old );
+	$added = count( $new ) - $size;
+	$first = 0;
+	while ( $first < $size && isset( $new[ $first ] ) && $old[ $first ] === $new[ $first ] ) {
+		++$first;
+	}
+	if ( $added < 1 || array_slice( $old, $first ) !== array_slice( $new, $first + $added ) ) {
+		return null;
+	}
+	$list = qtrad_readable_paragraphs( $is );
+	$now  = array_map( 'trim', $list );
+	$last = $size - $first;
+	if ( $first && array_slice( $now, 0, $first ) === array_slice( $old, 0, $first ) ) {
+		$at = $first;
+	} elseif ( $last && count( $now ) >= $last && array_slice( $now, -$last ) === array_slice( $old, $first ) ) {
+		$at = count( $now ) - $last;
+	} elseif ( $end || ! $last ) {
+		$at = count( $now );
+	} else {
+		return null;
+	}
+	$more = trim( qtrad_readable_not_there( implode( '', array_slice( $parts, $first, $added ) ), $is, $from ) );
+	if ( '' === $more ) {
+		return $is;
+	}
+	$line = false !== strpos( $is, "\r\n" ) ? "\r\n\r\n" : "\n\n";
+	return implode( $line, array_filter( array( rtrim( implode( '', array_slice( $list, 0, $at ) ) ), $more, ltrim( implode( '', array_slice( $list, $at ) ), "\r\n" ) ), 'strlen' ) );
+}
+
+/** A text without one of its languages. */
+function qtrad_readable_without_language( $text, $lang ) {
+	$result = '';
+	$is     = '';
+	$now    = '';
+	$mark   = '';
+	$close  = '';
+	foreach ( qtrad_language_blocks( $text ) as $block ) {
+		if ( preg_match( '/^(<!--:|\[:|\{:)([a-z]{2,3})?(-->|\]|\})$/iD', $block, $match ) ) {
+			$is    = strtolower( $match[2] );
+			$mark  = $block;
+			$close = $match[1] . $match[3];
+			continue;
+		}
+		if ( $is === $lang ) {
+			continue;
+		}
+		$result .= $is === $now ? '' : $mark;
+		$now     = $is;
+		$result .= $block;
+	}
+	return $result . ( '' === $now ? '' : $close );
+}
+
+/**
+ * What is to be added at the end of a text, without the paragraphs that somebody has already put there.
+ *
+ * @param string $before The text as it was. A paragraph it had already has not been put there.
+ */
+function qtrad_readable_not_there( $more, $text, $before ) {
+	$parts = qtrad_readable_paragraphs( $more );
+	$count = function ( $text, $part ) {
+		// Whole lines only: a few words can be part of any sentence.
+		$text = str_replace( "\r\n", "\n", $text );
+		$part = trim( str_replace( "\r\n", "\n", $part ) );
+		$at   = 0;
+		$all  = 0;
+		while ( false !== ( $at = strpos( $text, $part, $at ) ) ) {
+			$end  = $at + strlen( $part );
+			$all += preg_match( '~(?:^|\n|-->)[ \t]*$~D', substr( $text, 0, $at ) ) && preg_match( '~^[ \t]*(?:$|\n|<!--)~D', substr( $text, $end ) ) ? 1 : 0;
+			$at   = $end;
+		}
+		return $all;
+	};
+	$words = array_filter( $parts, function ( $part ) { return (bool) qtrad_readable_words( $part ); } );
+	$used  = array();
+	$left  = array();
+	foreach ( $words ? $words : $parts as $i => $part ) {
+		$key          = trim( $part );
+		$used[ $key ] = isset( $used[ $key ] ) ? $used[ $key ] + 1 : 1;
+		if ( $count( $text, $part ) - $count( $before, $part ) < $used[ $key ] ) {
+			$left[ $i ] = $part;
+		}
+	}
+	// A separator or the like goes with the paragraphs beside it.
+	return $left ? implode( '', $words ? array_intersect_key( $parts, $left + array_diff_key( $parts, $words ) ) : $left ) : '';
 }
 
 /**
@@ -958,10 +1094,11 @@ function qtrad_readable_later( $current, $restored, $new, $again = false ) {
 		$both = function ( $to ) use ( $from, $current ) {
 			$end = rtrim( $from );
 			if ( '' !== $end && 0 !== strpos( $to, $end ) ) {
-				return qtrad_readable_edits_apart( $from, $current, $to );
+				$apart = qtrad_readable_edits_apart( $from, $current, $to );
+				return null === $apart ? qtrad_readable_put_in( $from, $to, $current, true ) : $apart;
 			}
 			// Behind the text, unless somebody has already put it there.
-			$more = qtrad_readable_not_there( substr( $to, strlen( $end ) ), $current );
+			$more = qtrad_readable_not_there( substr( $to, strlen( $end ) ), $current, $from );
 			return '' === $more ? $current : rtrim( $current ) . $more;
 		};
 		if ( ! $langs ) {
@@ -989,10 +1126,22 @@ function qtrad_readable_later( $current, $restored, $new, $again = false ) {
 		return null;
 	}
 	$keep    = array_filter( qtrad_readable_languages( $new ) );
+	$own     = function ( $blocks, $lang ) {
+		$text = qtrad_readable_text( $blocks, $lang );
+		return array_map( function ( $piece ) use ( $text ) { return str_replace( "\r\n", "\n", substr( $text['text'], $piece[0], $piece[1] - $piece[0] ) ); }, $text['own'] );
+	};
+	foreach ( $again ? array() : array_diff_key( array_intersect_key( $langs, $has ), $keep ) as $lang => $yes ) {
+		$less = qtrad_readable_without_language( $restored, (string) $lang );
+		if ( $own( $now, (string) $lang ) === $own( $old, (string) $lang ) && $less !== $restored && ! isset( array_filter( qtrad_readable_languages( $less ) )[ $lang ] ) ) {
+			// A language to be removed. Only what all have in common has been edited, and that stays.
+			return qtrad_readable_later( qtrad_readable_without_language( $current, (string) $lang ), $less, $new );
+		}
+	}
 	$changes = array();
 	$done    = true;
 	$same    = true;
 	$there   = $again;
+	$one     = array();
 	foreach ( $langs as $lang => $yes ) {
 		$from = qtrad_readable_text( $old, $lang )['text'];
 		$to   = qtrad_readable_text( $later, $lang )['text'];
@@ -1013,7 +1162,9 @@ function qtrad_readable_later( $current, $restored, $new, $again = false ) {
 			continue;
 		}
 		if ( ! $has ) {
-			return null;
+			// One text for all languages now. Only an answer for all of them fits.
+			$one[] = $again ? null : qtrad_readable_put_in( $from, $to, $is, true );
+			continue;
 		}
 		$there = $there && qtrad_readable_was_written( $from, $to, $is );
 		$done = false;
@@ -1021,12 +1172,17 @@ function qtrad_readable_later( $current, $restored, $new, $again = false ) {
 			// Perhaps it was written, and what it wrote has been edited too.
 			$same = false;
 		} elseif ( rtrim( $is ) !== rtrim( $from ) ) {
-			// Something for the end of a text without languages, which has been translated since.
-			$more = $plain && ( '' === rtrim( $from ) || 0 === strpos( $to, rtrim( $from ) ) ) ? substr( $to, strlen( rtrim( $from ) ) ) : '';
-			$to   = '' === $more ? qtrad_readable_edits_apart( $from, $is, $to ) : rtrim( $is ) . qtrad_readable_not_there( $more, $is );
+			// A paragraph for the end goes behind whatever is there now.
+			$more = '' === rtrim( $from ) || 0 === strpos( $to, rtrim( $from ) ) ? substr( $to, strlen( rtrim( $from ) ) ) : '';
+			$more = $plain || preg_match( '~^[ \t\r]*\n[ \t\r]*\n|^\s*<!-- wp:~', $more ) ? $more : '';
+			$put  = '' === $more ? qtrad_readable_edits_apart( $from, $is, $to ) : rtrim( $is ) . qtrad_readable_not_there( $more, $is, $from );
+			$to   = null === $put ? qtrad_readable_put_in( $from, $to, $is, $plain ) : $put;
 			$same = $same && null !== $to;
 		}
 		$changes[] = qtrad_readable_change( (string) $lang, 0, strlen( $is ), $to, array( 'region' => array( 0, strlen( $is ) ) ) );
+	}
+	if ( $one ) {
+		return count( $one ) === count( $langs ) && 1 === count( array_unique( $one ) ) ? $one[0] : null;
 	}
 	if ( $done || $there ) {
 		// One statement writes all languages, so it was all of them or none.

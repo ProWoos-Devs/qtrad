@@ -335,14 +335,23 @@ function qtrad_readable_lost_languages( $rows, $field, $text ) {
 	if ( $text === $restored || ( ! qtrad_has_lang_tags( $text ) && qtrad_has_lang_tags( $restored ) ) ) {
 		return $lost;
 	}
-	$now    = qtrad_language_blocks( $text );
-	$should = qtrad_language_blocks( $restored );
+	$parts = array( qtrad_language_blocks( $text ), qtrad_language_blocks( $restored ) );
+	$langs = array( array_filter( qtrad_readable_languages( $text ) ), array_filter( qtrad_readable_languages( $restored ) ) );
+	$is    = function ( $which, $was, $lang ) use ( $parts, $langs ) {
+		// A text that had no languages can have been translated since. Then it is enough in one of them.
+		foreach ( '' === (string) $lang && $langs[ $which ] ? $langs[ $which ] : array( $lang => true ) as $one => $yes ) {
+			if ( ! qtrad_readable_is_before( $was, qtrad_readable_text( $parts[ $which ], $one )['text'] ) ) {
+				return false;
+			}
+		}
+		return true;
+	};
 	foreach ( $rows as $row ) {
 		$questions = json_decode( $row['questions'], true );
 		foreach ( is_array( $questions ) ? $questions : array() as $question ) {
 			foreach ( empty( $question['written'] ) || empty( $question['was'][ $field ] ) ? array() : $question['was'][ $field ] as $lang => $was ) {
 				// Not when a later answer has taken it away.
-				if ( qtrad_readable_is_before( $was, qtrad_readable_text( $now, $lang )['text'] ) && ! qtrad_readable_is_before( $was, qtrad_readable_text( $should, $lang )['text'] ) ) {
+				if ( $is( 0, $was, $lang ) && ! $is( 1, $was, $lang ) ) {
 					$lost[ $question['key'] . ' ' . $lang ] = (string) $lang;
 				}
 			}
@@ -356,7 +365,7 @@ function qtrad_readable_is_kept( $row ) {
 	$kept      = false;
 	$questions = json_decode( $row['questions'], true );
 	foreach ( is_array( $questions ) ? $questions : array() as $question ) {
-		if ( 'changed' === $question['reason'] && $question['field'] === $row['field'] && '' !== $question['answer'] && in_array( 'restored', $question['answers'], true ) && ! qtrad_has_lang_tags( $question['new'] ) ) {
+		if ( 'changed' === $question['reason'] && $question['field'] === $row['field'] && '' !== $question['answer'] && in_array( 'restored', $question['answers'], true ) && ( isset( $question['bare'] ) ? $question['bare'] : ! qtrad_has_lang_tags( $question['new'] ) ) ) {
 			$kept = 'discard' === $question['answer'];
 		}
 	}
@@ -375,7 +384,7 @@ function qtrad_readable_restored( $id, $rows, $damaged, $other = null, $new = tr
 	// An editor that was open all the time, or a revision, has put a text back that is already in the result, or that somebody has decided about.
 	$back = array();
 	foreach ( $rows as $field => $row ) {
-		$again = array_filter( (array) json_decode( $row['questions'], true ), function ( $question ) use ( $other, $field ) { return 'changed' === $question['reason'] && 'restored' === $question['answer'] && $question['new'] === $other[ $field ]; } );
+		$again = array_filter( (array) json_decode( $row['questions'], true ), function ( $question ) use ( $other, $field ) { return 'changed' === $question['reason'] && 'restored' === $question['answer'] && qtrad_readable_changed_key( $field, $other[ $field ] ) === $question['key']; } );
 		if ( qtrad_readable_is_bare( $row, $other[ $field ] ) && ( $again || $other[ $field ] === $row['edited'] ) ) {
 			// The old text has the old addresses. After a move an answer has already brought the new ones.
 			$then           = array_filter( (array) json_decode( $row['questions'], true ), function ( $question ) { return ! empty( $question['moved'] ) && get_option( 'home' ) === $question['moved']; } );
@@ -402,13 +411,13 @@ function qtrad_readable_restored( $id, $rows, $damaged, $other = null, $new = tr
 		$questions = is_array( $questions ) ? $questions : array();
 		$bare      = qtrad_readable_is_bare( $row, $other[ $field ] );
 		$lost      = qtrad_readable_lost_languages( $rows, $field, $other[ $field ] );
-		$asked     = array_filter( $questions, function ( $question ) use ( $other, $field, $lost ) { return 'changed' === $question['reason'] && ( '' === $question['answer'] || ( ! $lost && 'discard' === $question['answer'] && $question['new'] === $other[ $field ] ) ); } );
+		$asked     = array_filter( $questions, function ( $question ) use ( $other, $field, $lost ) { return 'changed' === $question['reason'] && ( '' === $question['answer'] || ( ! $lost && 'discard' === $question['answer'] && qtrad_readable_changed_key( $field, $other[ $field ] ) === $question['key'] ) ); } );
 		$kept      = ! $bare && qtrad_has_lang_tags( $row['restored'] ) && ! qtrad_has_lang_tags( $other[ $field ] );
 		if ( $other[ $field ] !== ( isset( $back[ $field ] ) ? $back[ $field ] : $row['restored'] ) && ( $new || $bare || $lost ) && ! $kept && ! $asked ) {
 			// Edited right after it was written, not stored as sent, without its languages, or as it was before an answer. The original stays until somebody has looked.
 			$key         = qtrad_readable_changed_key( $field, $other[ $field ] );
 			$questions   = array_values( array_filter( $questions, function ( $question ) use ( $key ) { return $question['key'] !== $key; } ) );
-			$questions[] = array( 'key' => $key, 'field' => $field, 'reason' => 'changed', 'language' => '', 'old' => $row['restored'], 'new' => $other[ $field ], 'answers' => qtrad_has_lang_tags( $row['restored'] ) ? array( 'restored', 'discard' ) : array( 'discard' ), 'answer' => '', 'site' => qtrad_readable_site_now() );
+			$questions[] = array( 'key' => $key, 'field' => $field, 'reason' => 'changed', 'language' => '', 'old' => $row['restored'], 'new' => $other[ $field ], 'answers' => qtrad_has_lang_tags( $row['restored'] ) || ( $lost && ! qtrad_has_lang_tags( $other[ $field ] ) ) ? array( 'restored', 'discard' ) : array( 'discard' ), 'answer' => '', 'site' => qtrad_readable_site_now() );
 			$rows[ $field ]['questions'] = qtrad_readable_json( $questions );
 			$change = true;
 		}
@@ -808,7 +817,8 @@ function qtrad_readable_write_answers( $id, $rows, $again = false ) {
 	foreach ( $questions as $i => $question ) {
 		if ( ! empty( $answers[ $question['key'] ] ) ) {
 			// This one is in the post now, and stays if another answer cannot be written.
-			$questions[ $i ] = array( 'answer' => $answers[ $question['key'] ], 'written' => true, 'moved' => $moved, 'was' => isset( $kept[ $question['key'] ] ) ? $kept[ $question['key'] ] : $was ) + $question;
+			$small           = 'changed' === $question['reason'] ? array( 'old' => '', 'new' => '', 'bare' => isset( $question['bare'] ) ? $question['bare'] : ! qtrad_has_lang_tags( $question['new'] ) ) : array();
+			$questions[ $i ] = $small + array( 'answer' => $answers[ $question['key'] ], 'written' => true, 'moved' => $moved, 'was' => isset( $kept[ $question['key'] ] ) ? $kept[ $question['key'] ] : $was ) + $question;
 		}
 	}
 	foreach ( $rows as $field => $row ) {
@@ -898,10 +908,43 @@ function qtrad_readable_later( $current, $restored, $new, $again = false ) {
 	$old   = qtrad_language_blocks( $restored );
 	$later = qtrad_language_blocks( $new );
 	$langs = array_filter( qtrad_readable_languages( $restored ) ) + array_filter( qtrad_readable_languages( $new ) );
+	$has   = array_filter( qtrad_readable_languages( $current ) );
+	$plain = ! qtrad_has_lang_tags( $restored );
+	if ( $plain && ! $has ) {
+		// One text for all languages, before and now.
+		$ends  = array( substr_count( $current, "\r\n" ), substr_count( $current, "\n" ) );
+		$lines = function ( $text ) use ( $ends ) {
+			$text = $ends[0] && $ends[0] !== $ends[1] ? $text : str_replace( "\r\n", "\n", $text );
+			return $ends[0] && $ends[0] === $ends[1] ? str_replace( "\n", "\r\n", $text ) : $text;
+		};
+		if ( $again ) {
+			return qtrad_readable_was_written( $lines( $restored ), $lines( $new ), $current ) ? $current : null;
+		}
+		$from = $lines( $restored );
+		$both = function ( $to ) use ( $from, $current ) {
+			$end = rtrim( $from );
+			return 0 === strpos( $to, $end ) ? rtrim( $current ) . substr( $to, strlen( $end ) ) : qtrad_readable_edits_apart( $from, $current, $to );
+		};
+		if ( ! $langs ) {
+			return $both( $lines( $new ) );
+		}
+		// The answer is for one language, so each has a text of its own from now on.
+		$later   = qtrad_language_blocks( $new );
+		$changes = array();
+		foreach ( $langs as $lang => $yes ) {
+			$text = qtrad_readable_text( $later, $lang )['text'];
+			$to   = $both( $lines( $text ) );
+			if ( null === $to ) {
+				return null;
+			}
+			$changes[] = qtrad_readable_change( (string) $lang, 0, strlen( $text ), $to, array( 'region' => array( 0, strlen( $text ) ) ) );
+		}
+		return qtrad_readable_apply( $new, $changes );
+	}
+	$langs = $langs ? $langs : $has;
 	if ( ! $langs ) {
 		return null;
 	}
-	$has     = array_filter( qtrad_readable_languages( $current ) );
 	$keep    = array_filter( qtrad_readable_languages( $new ) );
 	$changes = array();
 	$done    = true;
@@ -935,7 +978,9 @@ function qtrad_readable_later( $current, $restored, $new, $again = false ) {
 			// Perhaps it was written, and what it wrote has been edited too.
 			$same = false;
 		} elseif ( rtrim( $is ) !== rtrim( $from ) ) {
-			$to   = qtrad_readable_edits_apart( $from, $is, $to );
+			// Something for the end of a text without languages, which has been translated since.
+			$more = $plain && 0 === strpos( $to, rtrim( $from ) ) ? substr( $to, strlen( rtrim( $from ) ) ) : '';
+			$to   = '' === $more ? qtrad_readable_edits_apart( $from, $is, $to ) : rtrim( $is ) . $more;
 			$same = $same && null !== $to;
 		}
 		$changes[] = qtrad_readable_change( (string) $lang, 0, strlen( $is ), $to, array( 'region' => array( 0, strlen( $is ) ) ) );

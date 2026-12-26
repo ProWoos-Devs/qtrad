@@ -907,6 +907,19 @@ function qtrad_readable_answers_back( $current, $target, $langs ) {
 	return null === $back ? $target : $back;
 }
 
+/** What is to be added at the end of a text, without the paragraphs that somebody has already put there. */
+function qtrad_readable_not_there( $more, $text ) {
+	$parts = preg_split( '~(?=\n[ \t\r]*\n)~', $more );
+	foreach ( $parts as $part ) {
+		if ( substr_count( $part, '<!-- wp:' ) !== substr_count( $part, '<!-- /wp:' ) + substr_count( $part, '/-->' ) ) {
+			// Blank lines in a block do not divide it.
+			$parts = array( $more );
+			break;
+		}
+	}
+	return implode( '', array_filter( $parts, function ( $part ) use ( $text ) { return '' !== trim( $part ) && false === strpos( $text, trim( $part ) ); } ) );
+}
+
 /**
  * A stored text after an answer. The post may have been edited since it was restored; then only the
  * places the answer is about change, or its languages if they are still as restored.
@@ -948,8 +961,8 @@ function qtrad_readable_later( $current, $restored, $new, $again = false ) {
 				return qtrad_readable_edits_apart( $from, $current, $to );
 			}
 			// Behind the text, unless somebody has already put it there.
-			$more = substr( $to, strlen( $end ) );
-			return '' !== trim( $more ) && false !== strpos( $current, trim( $more ) ) ? $current : rtrim( $current ) . $more;
+			$more = qtrad_readable_not_there( substr( $to, strlen( $end ) ), $current );
+			return '' === $more ? $current : rtrim( $current ) . $more;
 		};
 		if ( ! $langs ) {
 			return $both( $lines( $new ) );
@@ -1010,8 +1023,7 @@ function qtrad_readable_later( $current, $restored, $new, $again = false ) {
 		} elseif ( rtrim( $is ) !== rtrim( $from ) ) {
 			// Something for the end of a text without languages, which has been translated since.
 			$more = $plain && ( '' === rtrim( $from ) || 0 === strpos( $to, rtrim( $from ) ) ) ? substr( $to, strlen( rtrim( $from ) ) ) : '';
-			$more = '' !== trim( $more ) && false !== strpos( $is, trim( $more ) ) ? "\n" : $more;
-			$to   = '' === trim( $more ) && '' === $more ? qtrad_readable_edits_apart( $from, $is, $to ) : rtrim( $is ) . $more;
+			$to   = '' === $more ? qtrad_readable_edits_apart( $from, $is, $to ) : rtrim( $is ) . qtrad_readable_not_there( $more, $is );
 			$same = $same && null !== $to;
 		}
 		$changes[] = qtrad_readable_change( (string) $lang, 0, strlen( $is ), $to, array( 'region' => array( 0, strlen( $is ) ) ) );

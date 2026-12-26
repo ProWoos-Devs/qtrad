@@ -3317,12 +3317,15 @@ function qtrad_readable_check_places( &$merge, $column, $original, $main ) {
 				$name = array_diff_key( array_flip( array_merge( $place['words'] ? $place['words'] : $place['near'][0], $place['above'] ) ), $sides[0]['shared'], $sides[1]['shared'] );
 				return $name && ! array_diff_key( $name, $sides[0]['count'] );
 			};
-			if ( $held && ! $more && null !== $then && count( array_filter( $all_wrong, $there ) ) === count( $all_wrong ) && array( array(), array() ) === $check( $then ) ) {
-				// It would have come to a row that was there before, and without it each value is beside its name. A new name can be a new wording.
+			if ( $held && ! $more && null !== $then && count( array_filter( $all_wrong, $there ) ) === count( $all_wrong ) ) {
+				// It would have come to a row that was there before. Without it each value is beside its name, and what is missing is only told. A new name can be a new wording.
 				$changes = $without( $held );
 				$value   = null;
-				continue;
+				$missed  = $check( $then )[1];
+				$wrong   = array();
 			}
+		}
+		if ( $wrong ) {
 			$rows = qtrad_readable_rows_shown( $wrong );
 			if ( $lang !== qtrad_readable_ask( $merge, $column, 'beside', $lang, $lines( $rows, 'was' ), $lines( $rows, 'is' ), array( $lang, 'discard' ) ) ) {
 				$changes = $without( $held );
@@ -3707,8 +3710,7 @@ function qtrad_readable_around( $places, $items, $lang, $text, $now, $borders ) 
 			$line = array( -1, strlen( $text ) + 1 );
 		}
 		// Not over a tag, a sign that divides, or a word with a number: those are values of their own.
-		// Only a sign, such as that of a currency, is told by the number beside it.
-		$stop = '(?:[<>(),;/|\n]|[.!?](?=\s)' . ( preg_match( '~[\p{L}\p{N}]~u', $old ) ? '|[\p{L}\p{M}\p{N}_]*\p{N}[\p{L}\p{M}\p{N}_]*' : '' ) . ')';
+		$stop = '(?:[<>(),;/|\n]|[.!?](?=\s)|[\p{L}\p{M}\p{N}_]*\p{N}[\p{L}\p{M}\p{N}_]*)';
 		$core = array( $from, $to );
 		if ( preg_match( '~^\p{N}+$~uD', $old ) ) {
 			// The parts of a telephone number are one.
@@ -3750,16 +3752,7 @@ function qtrad_readable_stands_old( $text, $was ) {
 		if ( $last && ! preg_match( '~^[ \t\r]*(?:$|<|\n)~D', substr( $text, $place[1], 200 ) ) ) {
 			continue;
 		}
-		$at  = $place[0] + $from;
-		$old = trim( $was['old'] );
-		$new = trim( $was['new'] );
-		for ( $in = '' === $old ? false : strpos( $new, $old ); false !== $in; $in = strpos( $new, $old, $in + 1 ) ) {
-			if ( $at >= $in && substr( $text, $at - $in, strlen( $new ) ) === $new ) {
-				// The new text is there already, and the old one is a part of it.
-				continue 2;
-			}
-		}
-		$found[] = array( $at, $at + $size );
+		$found[] = array( $place[0] + $from, $place[0] + $from + $size );
 	}
 	return $found;
 }
@@ -3917,6 +3910,10 @@ function qtrad_readable_is_replaced( $was, $place, $sides ) {
 function qtrad_readable_belongs_once( $was, $place, $sides, $other ) {
 	$names = array_filter( $was['in'] );
 	$name  = $names ? array_merge( ...array_values( $names ) ) : $was['near'][0];
+	if ( ! array_diff_key( array_flip( array_merge( $place['words'], $place['near'][0], $place['near'][1] ) ), $sides[0]['shared'], $sides[1]['shared'] ) ) {
+		// The language has no words of its own there any more, so no other name either.
+		return true;
+	}
 	if ( ! $name || array_intersect( $name, $place['in'][0], $place['all'] ) || array_intersect( $name, $place['in'][1] ) || array_intersect( $name, $place['near'][0] ) ) {
 		return true;
 	}
@@ -3946,7 +3943,6 @@ function qtrad_readable_belongs_once( $was, $place, $sides, $other ) {
 function qtrad_readable_misplaced( $right, $places, $sides ) {
 	$wrong = array();
 	$same  = qtrad_readable_same_changes( $right );
-	$news  = array_flip( array_map( 'trim', array_column( $right, 'new' ) ) );
 	foreach ( $places as $place ) {
 		$list = $same( $place );
 		foreach ( $list as $was ) {
@@ -3954,8 +3950,7 @@ function qtrad_readable_misplaced( $right, $places, $sides ) {
 				continue 2;
 			}
 		}
-		// Or a new value instead of one that the language has itself.
-		if ( $list || ( '' !== trim( $place['new'] ) && isset( $news[ trim( $place['new'] ) ] ) && preg_match( '~^\s*\p{N}+(?:[.,:]\p{N}+)*\s*$~uD', $place['old'] ) ) ) {
+		if ( $list ) {
 			$wrong[] = $place;
 		}
 	}

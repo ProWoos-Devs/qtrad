@@ -130,7 +130,8 @@ $table_prefix = 'qtrad_'; if (!defined('ABSPATH')) define('ABSPATH', __DIR__ . '
         php = ['docker', 'run', '--rm', '--network', network, '-v', str(ROOT) + ':/workspace:ro', '-v', str(site) + ':/site', image, 'php']
         command(php + ['tests/matrix/install.php', '/site'])
         for suite, args in [('codec', ['tests/codec.php']), ('wordpress', ['tests/wordpress.php', '/site', '--prepare-browser']),
-                            ('seo', ['tests/seo.php', '/site'])]:
+                            ('readable', ['tests/readable.php', '/site']),
+                            ('readable-restore', ['tests/readable-restore.php', '/site']), ('seo', ['tests/seo.php', '/site'])]:
             if not (ROOT / args[0]).exists(): raise RuntimeError('Required suite is missing: ' + args[0])
             print(f"{cell['id']}: {suite}", flush=True)
             result = command(php + args, check=False)

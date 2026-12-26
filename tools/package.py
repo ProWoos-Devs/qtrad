@@ -26,7 +26,7 @@ def verify():
         if tested_runtime != runtime: raise RuntimeError('Stale tested source/inventory: ' + cell['id'])
         if report.get('test_sha256') != test_fingerprint(): raise RuntimeError('Stale test harness: ' + cell['id'])
         suites = report['suites']
-        for name in ('codec', 'wordpress', 'seo', 'seo-http', 'yoast-http', 'rankmath-http'):
+        for name in ('codec', 'wordpress', 'readable', 'readable-restore', 'seo', 'seo-http', 'yoast-http', 'rankmath-http'):
             if name not in suites: raise RuntimeError('Missing suite: ' + cell['id'] + ' ' + name)
             result = suites[name]
             cases = result if isinstance(result, list) else result.get('cases', [])

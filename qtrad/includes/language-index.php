@@ -181,6 +181,7 @@ function qtrad_language_index_drop_tables( $tables, $blog_id ) {
 	global $wpdb;
 	$tables[] = $wpdb->get_blog_prefix( $blog_id ) . 'qtrad_missing_translations';
 	$tables[] = $wpdb->get_blog_prefix( $blog_id ) . 'qtrad_slugs';
+	$tables[] = $wpdb->get_blog_prefix( $blog_id ) . 'qtrad_originals';
 	return $tables;
 }
 

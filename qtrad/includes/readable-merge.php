@@ -1477,7 +1477,7 @@ function qtrad_readable_main_changes( $original, $items, $own, $text, $lang, $pl
 			if ( $new_words( $from, null === $place && qtrad_readable_words( $put ) && qtrad_readable_was_empty( $text, $from, $put ) ) ) {
 				return null;
 			}
-			if ( null === $place && qtrad_readable_words( preg_replace( '~<[^<>]*>~', ' ', $put ) ) && ( $near( $from ) || ( preg_match( '~\p{L}~u', qtrad_readable_plain( $put ) ) && qtrad_readable_ends_line( $text, $from, array_keys( $edges ) ) ) ) ) {
+			if ( null === $place && qtrad_readable_words( preg_replace( '~<[^<>]*>~', ' ', $put ) ) && ! qtrad_readable_in_value( $text, $from, array_keys( $edges ) ) && ( $near( $from ) || ( preg_match( '~\p{L}~u', qtrad_readable_plain( $put ) ) && qtrad_readable_ends_line( $text, $from, array_keys( $edges ) ) ) ) ) {
 				// New words next to a translated one could belong to it, and so could those behind or before a value in its line.
 				return null;
 			}
@@ -1570,11 +1570,36 @@ function qtrad_readable_is_address( $text, $from, $to, $put, $own ) {
 	return 'shared' === qtrad_readable_owner( $own, $start, $end ) && 1 === preg_match( $is, substr( $text, $start, $end - $start ) ) && 1 === preg_match( $is, substr( $text, $start, $from - $start ) . trim( $put ) . substr( $text, $to, $end - $to ) );
 }
 
+/** The value of the attribute or setting that a place is in, as what is before and behind the place. Null when it is in none. */
+function qtrad_readable_value_at( $text, $at ) {
+	if ( ! preg_match( '~<(?:[a-z]|!--\s+wp:)(?:(?!-->)[^<])*(["\'])((?:(?!\1).)*)$~iDs', substr( $text, 0, $at ), $start ) || ! preg_match( '~^((?:(?!' . $start[1] . ').)*)' . $start[1] . '~s', substr( $text, $at ), $end ) || false !== strpbrk( $start[2] . $end[1], '<>' ) ) {
+		return null;
+	}
+	// Not between two values.
+	return preg_match( '~^\s*[,:}\]]|^\s*[a-z-]+\s*=\s*$~i', $start[2] ) ? null : array( $start[2], $end[1] );
+}
+
+/** Whether a place is in an attribute or setting without translated words, such as the address of a picture. */
+function qtrad_readable_in_value( $text, $at, $edges ) {
+	$value = qtrad_readable_value_at( $text, $at );
+	foreach ( $value ? $edges : array() as $edge ) {
+		if ( $edge >= $at - strlen( $value[0] ) && $edge <= $at + strlen( $value[1] ) ) {
+			return false;
+		}
+	}
+	return (bool) $value;
+}
+
 /** Whether a place is at the beginning or end of a line or cell, and there are translated words in the paragraph, item or row. */
 function qtrad_readable_ends_line( $text, $at, $edges ) {
 	$before = substr( $text, 0, $at );
 	$after  = substr( $text, $at );
 	$line   = '\n|<!--|</?(?:p|h[1-6]|ul|ol|li|table|tr|td|th|dl|dt|dd|div|figure|figcaption|blockquote|br)\b';
+	$value  = qtrad_readable_value_at( $text, $at );
+	if ( $value ) {
+		// An attribute with translated words, which its caller has found.
+		return ! qtrad_readable_words( $value[0] ) || ! qtrad_readable_words( $value[1] );
+	}
 	$first  = preg_match( '~^(?:.*(?:' . $line . ')[^<>]*>?)?(.*)$~isD', $before, $match ) ? $match[1] : $before;
 	$last   = preg_split( '~' . $line . '~i', $after, 2 )[0];
 	if ( qtrad_readable_words( preg_replace( '~<[^<>]*>~', ' ', $first ) ) && qtrad_readable_words( preg_replace( '~<[^<>]*>~', ' ', $last ) ) ) {
@@ -3346,6 +3371,8 @@ function qtrad_readable_check_places( &$merge, $column, $original, $main ) {
 				$once[ $word ] = true;
 			}
 		}
+		$sides[0]['kind'] = qtrad_readable_without_numbers( $text );
+		$sides[1]['kind'] = qtrad_readable_without_numbers( $now );
 		$sides[0]['once'] = $once;
 		$sides[0]['lone'] = array_fill_keys( array_keys( $sides[0]['count'], 1, true ), true );
 		$sides[1]['once'] = $once;
@@ -4012,14 +4039,13 @@ function qtrad_readable_belongs_once( $was, $place, $sides, $other ) {
 	}
 	if ( ! array_diff( $name, array_map( 'strval', array_keys( $sides[1]['count'] ) ) ) ) {
 		// The name stands somewhere else. Has it a value of the same kind there?
-		$kind = function ( $text ) { return preg_replace( '~\p{N}+(?:[.,:]\p{N}+)*~u', '0', $text ); };
 		foreach ( $sides[1]['names'] as $i => $one ) {
 			if ( array_diff( $name, $one[2] ) ) {
 				continue;
 			}
 			$next = isset( $sides[1]['names'][ $i + 1 ] ) ? $sides[1]['names'][ $i + 1 ][0] : strlen( $sides[1]['text'] );
 			if ( $place['at'] < $one[0] || $place['at'] > $next ) {
-				return '' === $was['unit'][0] || false === strpos( $kind( wp_strip_all_tags( substr( $sides[1]['text'], $one[0], $next - $one[0] ) ) ), $kind( $was['unit'][0] ) );
+				return '' === $was['unit'][0] || false === strpos( qtrad_readable_without_numbers( wp_strip_all_tags( substr( $sides[1]['text'], $one[0], $next - $one[0] ) ) ), qtrad_readable_without_numbers( $was['unit'][0] ) );
 			}
 			return true;
 		}
@@ -4050,6 +4076,21 @@ function qtrad_readable_misplaced( $right, $places, $sides ) {
 	return $wrong;
 }
 
+/** Whether two rows are the same apart from numbers, and there is only one such row before and after. Its name can stand in a sentence too. */
+function qtrad_readable_is_same_row( $was, $place, $sides ) {
+	if ( ! $was['words'] || $was['words'] !== $place['words'] || ! array_diff_key( array_flip( $was['words'] ), $sides[0]['shared'], $sides[1]['shared'] ) ) {
+		return false;
+	}
+	$row = trim( qtrad_readable_without_numbers( substr( $sides[0]['text'], $was['row'][0], $was['row'][1] - $was['row'][0] ) ) );
+	return '' !== $row && trim( qtrad_readable_without_numbers( substr( $sides[1]['text'], $place['row'][0], $place['row'][1] - $place['row'][0] ) ) ) === $row
+		&& 1 === substr_count( $sides[0]['kind'], $row ) && 1 === substr_count( $sides[1]['kind'], $row );
+}
+
+/** The same text with 0 for every number. */
+function qtrad_readable_without_numbers( $text ) {
+	return preg_replace( '~\p{N}+(?:[.,:]\p{N}+)*~u', '0', $text );
+}
+
 /** Whether a language has written a word once more than before, so that it stands in its old place too. */
 function qtrad_readable_is_again( $word, $sides ) {
 	return isset( $sides[0]['count'][ $word ], $sides[1]['count'][ $word ] ) && $sides[1]['count'][ $word ] > $sides[0]['count'][ $word ];
@@ -4057,6 +4098,9 @@ function qtrad_readable_is_again( $word, $sides ) {
 
 /** Whether a place in the text of a language is beside the same name as one in the original. */
 function qtrad_readable_belongs( $was, $place, $sides ) {
+	if ( qtrad_readable_is_same_row( $was, $place, $sides ) ) {
+		return true;
+	}
 	$some  = function ( $words, $count ) { return count( array_intersect_key( array_flip( $words ), $count ) ); };
 	$only  = $sides[0]['lone'];
 	$name  = array_merge( $was['words'], $was['near'][0] );

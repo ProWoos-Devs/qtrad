@@ -114,20 +114,66 @@ function qtrad_readable_merge( $rows, $current, $answers = array(), $asked = arr
 	return array( 'fields' => $merge['texts'], 'questions' => $merge['questions'] );
 }
 
+/**
+ * An accordion does not show a common line, so nobody can see there that a paragraph ends above it. The visual editor
+ * takes the blank line away when a heading or a list comes next in the accordion.
+ */
+function qtrad_readable_blank_beside_common( $changes, $original, $main ) {
+	$items  = null;
+	$blocks = null;
+	$blank  = '~\n[ \t\r]*\n~';
+	foreach ( $changes as $n => $change ) {
+		if ( $change['all'] || (string) $change['lang'] === (string) $main || $change['from'] >= $change['to'] || PHP_INT_MAX === $change['to'] || preg_match( '~(?:\n[ \t\r]*\n|>)\s*$~D', $change['text'] ) ) {
+			continue;
+		}
+		$items  = null === $items ? qtrad_readable_items( $original ) : $items;
+		$blocks = null === $blocks ? qtrad_language_blocks( $original ) : $blocks;
+		$text   = qtrad_readable_text( $blocks, $change['lang'] )['text'];
+		$gone   = substr( $text, $change['from'], $change['to'] - $change['from'] );
+		$space  = substr( $gone, strlen( rtrim( $gone ) ) );
+		$below  = substr( $text, $change['to'], strspn( $text, " \t\r\n", $change['to'] ) );
+		$from   = $change['to'] + strlen( $below );
+		$next   = substr( $text, $from, strcspn( $text, "\n", $from ) );
+		$line   = '' !== trim( $change['text'] ) ? $change['text'] : substr( $text, 0, $change['from'] );
+		if ( '' === trim( $gone . $change['text'] ) || ! preg_match( '~[^\s>][ \t]*$~D', rtrim( $line, '' === trim( $change['text'] ) ? ' ' : " \t\r\n" ) ) || ! preg_match( $blank, $space . $below ) || preg_match( $blank, substr( $change['text'], strlen( rtrim( $change['text'] ) ) ) . $below ) || '' === $next || preg_match( '~^</?(?:h[1-6]|ul|ol|dl|table|blockquote|div|p|figure|pre)\b~i', $next ) ) {
+			continue;
+		}
+		$at = 0;
+		foreach ( $items as $item ) {
+			if ( '' !== $item['lang'] && $item['lang'] !== (string) $change['lang'] ) {
+				continue;
+			}
+			if ( '' === $item['lang'] && $at <= $from && $at + strlen( $item['text'] ) >= $from + strlen( $next ) ) {
+				$changes[ $n ]['text'] = rtrim( $change['text'] ) . $space;
+			}
+			$at += strlen( $item['text'] );
+		}
+	}
+	return $changes;
+}
+
 /** Edits that say the same as before, with other blank lines around it: only the blank lines are an edit. */
 function qtrad_readable_blank_ends( $changes, $original, $main ) {
 	$blocks = array_filter( $changes, function ( $change ) { return $change['all']; } ) ? qtrad_language_blocks( $original ) : array();
 	$texts  = array();
 	$result = array();
+	$changes = qtrad_readable_blank_beside_common( $changes, $original, $main );
 	foreach ( $changes as $change ) {
 		$lang = (string) ( $change['all'] ? $change['by'] : $change['lang'] );
 		$same = false;
+		$old  = '';
 		if ( $blocks && ( $change['all'] || $lang !== (string) $main ) && $change['from'] < $change['to'] && '' !== trim( $change['text'] ) ) {
 			$texts[ $lang ] = isset( $texts[ $lang ] ) ? $texts[ $lang ] : qtrad_readable_text( $blocks, $lang )['text'];
 			$old            = substr( $texts[ $lang ], $change['from'], $change['to'] - $change['from'] );
 			$same           = trim( $old ) === trim( $change['text'] );
 		}
 		if ( ! $same ) {
+			$lead = array( strspn( $old, " \t\r\n" ), strspn( $change['text'], " \t\r\n" ) );
+			if ( $blocks && $change['all'] && empty( $change['everything'] ) && ! $change['region'] && $change['from'] < $change['to'] && '' !== trim( $change['text'] ) && '' !== trim( $old ) && $lead[0] && '<' !== $old[ $lead[0] ] && '<' !== $change['text'][ $lead[1] ] && substr( $old, 0, $lead[0] ) !== substr( $change['text'], 0, $lead[1] ) ) {
+				// Another blank line and other words: the blank line is looked at alone.
+				$result[] = array( 'to' => $change['from'] + $lead[0], 'text' => substr( $change['text'], 0, $lead[1] ), 'wide' => null ) + $change;
+				$change   = array( 'from' => $change['from'] + $lead[0], 'text' => substr( $change['text'], $lead[1] ) ) + $change;
+			}
 			$result[] = $change;
 			continue;
 		}
@@ -882,6 +928,16 @@ function qtrad_readable_blank_kept( $changes, $original, $blocks ) {
 	$blank = '~^\s*?\n\s*?\n~';
 	$ends  = '~\n\s*?\n\s*$~D';
 	foreach ( $changes as $n => $change ) {
+		if ( $change['all'] && PHP_INT_MAX !== $change['to'] && '' !== trim( $change['text'] ) && ! $change['region'] && preg_match( '~^\S~', $change['text'] ) && 0 === $change['from'] ) {
+			// Something new above the first element of the main language, where others have a paragraph above that.
+			$items = null === $items ? qtrad_readable_items( $original ) : $items;
+			$text  = qtrad_readable_text( $blocks, $change['by'] )['text'];
+			$space = substr( $text, 0, strspn( $text, " \t\r\n" ) );
+			if ( preg_match( $blank, $space ) && $change['to'] <= strlen( $space ) && in_array( 0, qtrad_readable_hidden_places( $items, (string) $change['by'] ), true ) ) {
+				$changes[ $n ] = array( 'from' => strlen( $space ), 'to' => strlen( $space ), 'text' => rtrim( $change['text'] ) . $space ) + $change;
+			}
+			continue;
+		}
 		if ( ! $change['all'] || '' !== trim( $change['text'] ) || PHP_INT_MAX === $change['to'] || $change['from'] === $change['to'] ) {
 			continue;
 		}
@@ -889,6 +945,33 @@ function qtrad_readable_blank_kept( $changes, $original, $blocks ) {
 		$text  = qtrad_readable_text( $blocks, $change['by'] )['text'];
 		$gone  = substr( $text, $change['from'], $change['to'] - $change['from'] );
 		$lead  = strlen( $gone ) - strlen( ltrim( $gone ) );
+		if ( $lead === strlen( $gone ) && substr_count( $gone, "\n" ) > substr_count( $change['text'], "\n" ) ) {
+			// Beside a heading or a list it is not needed. Another language can have two paragraphs there.
+			$needed = function ( $before, $after ) { return ! preg_match( '~(?:^|</?(?:h[1-6]|ul|ol|dl|table|blockquote|div|p|figure|pre)\b[^<>]*>|-->)\s*$~iD', $before ) && ! preg_match( '~^\s*(?:$|</?(?:h[1-6]|ul|ol|dl|table|blockquote|div|p|figure|pre)\b|<!--)~iD', $after ); };
+			$places = $items;
+			$size   = 0;
+			foreach ( $items as $i => $item ) {
+				$places[ $i ]['at'] = $size;
+				$size              += strlen( $item['text'] );
+			}
+			$range = qtrad_readable_ranges( $places, (string) $change['by'], $change['from'], $change['to'] );
+			foreach ( $range && ! $needed( substr( $text, 0, $change['from'] ), substr( $text, $change['to'] ) ) ? array_keys( qtrad_readable_languages( $original ) ) : array() as $lang ) {
+				$sides = array( '', '' );
+				$at    = 0;
+				foreach ( $items as $item ) {
+					if ( '' === $item['lang'] || $item['lang'] === (string) $lang ) {
+						$cut       = min( strlen( $item['text'] ), max( 0, $range[0][0] - $at ) );
+						$sides[0] .= substr( $item['text'], 0, $cut );
+						$sides[1] .= substr( $item['text'], min( strlen( $item['text'] ), max( 0, $range[ count( $range ) - 1 ][1] - $at ) ) );
+					}
+					$at += strlen( $item['text'] );
+				}
+				$space = array( substr( $sides[0], strlen( rtrim( $sides[0] ) ) ), substr( $sides[1], 0, strspn( $sides[1], " \t\r\n" ) ) );
+				if ( (string) $lang !== (string) $change['by'] && $needed( $sides[0], $sides[1] ) && preg_match( $blank, $space[0] . $gone . $space[1] ) && ! preg_match( $blank, $space[0] . $change['text'] . $space[1] ) ) {
+					$changes[ $n ]['not'][ $lang ] = true;
+				}
+			}
+		}
 		foreach ( qtrad_readable_hidden_places( $items, (string) $change['by'] ) as $place ) {
 			if ( $place < $change['from'] || $place > $change['to'] ) {
 				continue;
@@ -1608,7 +1691,7 @@ function qtrad_readable_merge_main( &$merge, $column, $row, $text, $written, $no
 			foreach ( $parts as $j => $other ) {
 				foreach ( $other['gap'][5] as $new ) {
 					$text_new = trim( substr( $now, $new[0], $new[1] - $new[0] ) );
-					if ( $text_new === $gone_text || ( ! $here && $i !== $j && '' !== $text_new && qtrad_readable_alike( $gone_text, $text_new ) ) ) {
+					if ( $text_new === $gone_text || ( ! $here && $i !== $j && '' !== $text_new && ( qtrad_readable_alike( $gone_text, $text_new ) || qtrad_readable_other_figures( $gone_text, $text_new ) ) ) ) {
 						$parts[ $i ]['with'] = $j;
 						$parts[ $j ]['with'] = $i;
 						$parts[ $i ]['changes'] = null;
@@ -1750,6 +1833,19 @@ function qtrad_readable_merge_main( &$merge, $column, $row, $text, $written, $no
 					$lose = $lose || ( $range[0] < $gap[1] && $range[1] > $gap[0] && '' !== trim( $new[ $m ] ) && ( qtrad_readable_find_word( trim( $word ), $new[ $m ] ) || ( count( qtrad_readable_words( qtrad_readable_plain( $word ) ) ) > 2 && qtrad_readable_alike( qtrad_readable_plain( $word ), qtrad_readable_plain( $new[ $m ] ) ) ) ) );
 				}
 			}
+		}
+		$slots = 'shared' === $reason && ! $plain && null === $common && ! $lose ? qtrad_readable_slots( $places, $lang, $list ) : array();
+		foreach ( null === $common ? array() : $common as $change ) {
+			$slots += empty( $change['everything'] ) || '' !== trim( $change['text'] ) ? array() : qtrad_readable_slots( $places, $lang, qtrad_readable_ranges( $places, $lang, $change['from'], $change['to'] ) );
+		}
+		foreach ( $slots as $slot ) {
+			// Another language has more paragraphs there, which nobody has seen here.
+			$lines = array( $lang => 0 );
+			for ( $k = $slot[2]; $k <= $slot[3]; $k++ ) {
+				$one           = $places[ $k ]['lang'];
+				$lines[ $one ] = ( isset( $lines[ $one ] ) ? $lines[ $one ] : 0 ) + ( '' === $one ? 0 : count( array_filter( qtrad_readable_text_rows( $places[ $k ]['text'] ), function ( $row ) { return '' !== trim( strip_tags( $row, '<img><iframe><video><audio><hr>' ) ); } ) ) );
+			}
+			$lose = $lose || max( $lines ) > $lines[ $lang ];
 		}
 		foreach ( 'moved' === $reason && ! $plain ? $group : array() as $m => $k ) {
 			// A move with another change in it.
@@ -1916,6 +2012,15 @@ function qtrad_readable_alike( $one, $two ) {
 		return true;
 	}
 	return $one || $two ? 2 * count( array_intersect_key( $one, $two ) ) >= max( count( $one ), count( $two ) ) : (bool) $kinds;
+}
+
+/** Whether two paragraphs differ only in their numbers, such as a new phone number. */
+function qtrad_readable_other_figures( $one, $two ) {
+	$words = array();
+	foreach ( array( $one, $two ) as $text ) {
+		$words[] = preg_grep( '~\p{N}~u', array_map( 'strval', array_keys( qtrad_readable_words( qtrad_readable_plain( $text ) ) ) ), PREG_GREP_INVERT );
+	}
+	return $words[0] && array_values( $words[0] ) === array_values( $words[1] ) && qtrad_readable_kinds( $one ) === qtrad_readable_kinds( $two );
 }
 
 /** @return bool[] The words of a text as keys, and what tells pictures, links and blocks without text apart. */
@@ -2911,9 +3016,9 @@ function qtrad_readable_edges( $items, $lang, $alone = false ) {
 
 /** Where some words stand in a text, not as a part of other words. */
 function qtrad_readable_find_word( $word, $in ) {
-	$first = preg_match( '~^[\p{L}\p{N}]~u', $word ) ? '(?<![\p{L}\p{N}])' : '';
-	$last  = preg_match( '~[\p{L}\p{N}]$~uD', $word ) ? '(?![\p{L}\p{N}])' : '';
-	return preg_match_all( '~' . $first . preg_quote( $word, '~' ) . $last . '~u', $in, $match, PREG_OFFSET_CAPTURE ) ? array_column( $match[0], 1 ) : array();
+	$first = preg_match( '~^[\p{L}\p{N}]~u', $word ) ? '~[\p{L}\p{N}]$~uD' : '';
+	$last  = preg_match( '~[\p{L}\p{N}]$~uD', $word ) ? '~^[\p{L}\p{N}]~u' : '';
+	return '' === $word ? array() : array_column( qtrad_readable_search( $in, $word, $first, $last ), 0 );
 }
 
 /** The changes in one row, in which all words of the language are still there in their order. */
@@ -3504,15 +3609,31 @@ function qtrad_readable_parse_section( $text, $element ) {
 		$result['label'] = trim( $match[1] );
 		$skip( strlen( $match[0] ) );
 	}
-	// The two HTML blocks around the text.
-	$open  = '~^\s*(<!--\s+wp:html\b(?:(?!-->).)*-->)\s*<div\b([^>]*\blang\s*=[^>]*)>((?:(?!<!--\s+/?wp:).)*)<!--\s+/wp:html\s+-->\s*~is';
-	$close = '~\s*(<!--\s+wp:html\b(?:(?!-->).)*-->)((?:(?!<!--\s+/?wp:).)*)</div>\s*<!--\s+/wp:html\s+-->\s*$~isD';
-	if ( preg_match( $open, $inner, $match ) && preg_match( $close, $inner, $after ) ) {
-		$lang( $match[2] );
-		$inner = substr( $inner, 0, -strlen( $after[0] ) );
-		$skip( strlen( $match[0] ) );
-		// Text that somebody has typed into them.
-		$inner = ( '' === trim( $match[3] ) ? '' : $match[1] . trim( $match[3] ) . "<!-- /wp:html -->\n\n" ) . $inner . ( '' === trim( $after[2] ) ? '' : "\n\n" . $after[1] . trim( $after[2] ) . '<!-- /wp:html -->' );
+	// The two HTML blocks around the text. Somebody can have put something above the first or below the second one.
+	preg_match_all( '~(<!--\s+wp:html\b(?:(?!-->).)*-->)((?:(?!<!--\s+/?wp:).)*)<!--\s+/wp:html\s+-->~is', $inner, $boxes, PREG_SET_ORDER | PREG_OFFSET_CAPTURE );
+	$divs = function ( $html ) { return preg_match_all( '~<div\b~i', $html ) - preg_match_all( '~</div\b~i', $html ); };
+	$open = null;
+	$ends = null;
+	foreach ( $boxes as $box ) {
+		if ( ! $open && 1 === $divs( $box[2][0] ) && preg_match( '~^\s*<div\b([^>]*\blang\s*=[^>]*)>(.*)$~isD', $box[2][0], $match ) ) {
+			$open = array( $box[0][1], strlen( $box[0][0] ), $box[1][0], $match[1], trim( $match[2] ) );
+		} elseif ( $open && -1 === $divs( $box[2][0] ) && preg_match( '~^(.*)</div>\s*$~isD', $box[2][0], $match ) ) {
+			$ends = array( $box[0][1], strlen( $box[0][0] ), $box[1][0], trim( $match[1] ) );
+		}
+	}
+	if ( $open && $ends ) {
+		$lang( $open[3] );
+		$parts = array(
+			trim( substr( $inner, 0, $open[0] ) ),
+			// Text that somebody has typed into them.
+			'' === $open[4] ? '' : $open[2] . $open[4] . '<!-- /wp:html -->',
+			trim( substr( $inner, $open[0] + $open[1], $ends[0] - $open[0] - $open[1] ) ),
+			'' === $ends[3] ? '' : $ends[2] . $ends[3] . '<!-- /wp:html -->',
+			trim( substr( $inner, $ends[0] + $ends[1] ) ),
+		);
+		$text_from = $open[0] + $open[1];
+		$skip( $text_from + strspn( $inner, " \t\r\n", $text_from ) );
+		$inner = implode( "\n\n", array_filter( $parts, 'strlen' ) );
 	}
 	$heading = '~(?:<!--\s+wp:heading\b(?:(?!-->).)*-->\s*)?<(h[1-6])\b[^>]*\bqtrad-title\b[^>]*>(.*?)</\1>(?:\s*<!--\s+/wp:heading\s+-->)?\s*~is';
 	$result['titles'] = preg_match_all( $heading, $inner, $matches );
@@ -5012,7 +5133,9 @@ function qtrad_readable_conflicts( $items, $changes, $total ) {
 			// Words that were put in everywhere, beside others that only one of them has changed.
 			$has   = function ( $long, $short ) {
 				$short = trim( $short );
-				return '' !== $short && 1 === preg_match( '~(?:^|\s)' . preg_quote( $short, '~' ) . '$|^' . preg_quote( $short, '~' ) . '(?:\s|$)~D', trim( $long ) );
+				$long  = trim( $long );
+				$size  = strlen( $short );
+				return '' !== $short && ( $long === $short || ( substr( $long, -$size ) === $short && ctype_space( substr( $long, -$size - 1, 1 ) ) ) || ( substr( $long, 0, $size ) === $short && ctype_space( substr( $long, $size, 1 ) ) ) );
 			};
 			$meets = $one < $to && $two > $from;
 			if ( ! $meets && $one <= $to && $two >= $from ) {
@@ -5723,8 +5846,33 @@ function qtrad_readable_stands( $text, $word ) {
 	if ( '' === $word ) {
 		return array();
 	}
-	preg_match_all( '~(?<![\p{L}\p{M}\p{N}_])(?<!\p{N}[.,:])' . preg_quote( $word, '~' ) . '(?![\p{L}\p{M}\p{N}_]|[.,:]\p{N})~u', $text, $match, PREG_OFFSET_CAPTURE );
-	return array_map( function ( $one ) { return array( $one[1], $one[1] + strlen( $one[0] ) ); }, $match[0] );
+	return qtrad_readable_search( $text, $word, '~(?:[\p{L}\p{M}\p{N}_]|\p{N}[.,:])$~uD', '~^(?:[\p{L}\p{M}\p{N}_]|[.,:]\p{N})~u' );
+}
+
+/**
+ * Where a piece of text stands in another. A regular expression cannot hold a piece of any size, such as a picture that
+ * is written into the page.
+ *
+ * @param string $before What must not stand before it, up to two characters. Empty when anything can.
+ * @param string $after  What must not stand behind it.
+ * @return array[] list of array( from, to ).
+ */
+function qtrad_readable_search( $text, $piece, $before, $after ) {
+	$found = array();
+	$size  = strlen( $piece );
+	for ( $at = strpos( $text, $piece ); false !== $at; $at = strpos( $text, $piece, $at ) ) {
+		// Twelve bytes are at least two whole characters, without the one that is cut.
+		$left  = $at > 12 ? preg_replace( '~^[\x80-\xBF]+~', '', substr( $text, $at - 12, 12 ) ) : substr( $text, 0, $at );
+		$right = (string) substr( $text, $at + $size, 12 );
+		$right = 12 === strlen( $right ) ? preg_replace( '~[\xC0-\xFF][\x80-\xBF]*$~D', '', $right ) : $right;
+		if ( ( '' !== $before && preg_match( $before, $left ) ) || ( '' !== $after && preg_match( $after, $right ) ) ) {
+			++$at;
+			continue;
+		}
+		$found[] = array( $at, $at + $size );
+		$at     += $size;
+	}
+	return $found;
 }
 
 /** Whether two places are the same change. */
@@ -6121,9 +6269,10 @@ function qtrad_readable_follow( $items, $changes, $own, $shared ) {
 			$start = $from - strlen( preg_match( '~[\p{L}\p{M}\p{N}_]*$~uD', substr( $text, 0, $from ), $match ) ? $match[0] : '' );
 			$end   = $from + $edit[0] + strlen( preg_match( '~^[\p{L}\p{M}\p{N}_]*~u', substr( $text, $from + $edit[0] ), $match ) ? $match[0] : '' );
 			$word  = substr( $text, $start, $end - $start );
-			$find  = '~(?<![\p{L}\p{M}\p{N}_])' . preg_quote( $word, '~' ) . '(?![\p{L}\p{M}\p{N}_])~u';
-			if ( '' !== trim( $word ) && 1 === preg_match_all( $find, $text ) && 1 === preg_match_all( $find, $changes[ $n ]['text'], $match, PREG_OFFSET_CAPTURE ) ) {
-				$changes[ $n ]['text'] = substr_replace( $changes[ $n ]['text'], substr_replace( $word, $edit[1], $from - $start, $edit[0] ), $match[0][0][1], strlen( $word ) );
+			$find  = function ( $in ) use ( $word ) { return '' === trim( $word ) ? array() : qtrad_readable_search( $in, $word, '~[\p{L}\p{M}\p{N}_]$~uD', '~^[\p{L}\p{M}\p{N}_]~u' ); };
+			$there = $find( $changes[ $n ]['text'] );
+			if ( 1 === count( $there ) && 1 === count( $find( $text ) ) ) {
+				$changes[ $n ]['text'] = substr_replace( $changes[ $n ]['text'], substr_replace( $word, $edit[1], $from - $start, $edit[0] ), $there[0][0], strlen( $word ) );
 			}
 		}
 	}

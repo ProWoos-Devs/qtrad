@@ -2098,6 +2098,33 @@ $merged = $t18_trip(row("[:de]Hunde sind willkommen.[:es]Se admiten perros.[:]\n
 check('English has no first paragraph, the page is only saved in the visual editor: the common line below is not glued to it', array("Hunde sind willkommen.\n\nTel. 555 1234\n<h2>Preise</h2>", "Se admiten perros.\n\nTel. 555 1234\n<h2>Precios</h2>"), array(texts($merged)['de'], texts($merged)['es']));
 $t25_was = "[:en]A.\n\n<h2>B</h2>\n\nDogs are welcome in the hotel.[:]"; $t25_then = "[:en]A.\n\n<h2>B</h2>\nDogs are not welcome in the hotel.[:]";
 check('An answer that joins two paragraphs, the text only saved again in the visual editor: possible', "[:en]A.\r\n\r\n<h2>B</h2>\r\nDogs are not welcome in the hotel.[:]", qtrad_readable_later("[:en]A.\r\n<h2>B</h2>\r\nDogs are welcome in the hotel.[:]", $t25_was, $t25_then));
+// The twenty-sixth review.
+$t26_top = function($pairs) { return function($readable) use ($pairs) { $at = strpos($readable, 'qtrad-lang-de'); return strtr(substr($readable, 0, $at), $pairs) . substr($readable, $at); }; };
+$t26_hotel = whole('We are a small hotel.', 'Wir sind ein kleines Hotel.', 'Somos un hotel pequeño.');
+$t26_big = '<p><img src="data:image/png;base64,' . str_repeat('iVBORw0KGgo', 6000) . '" alt="" /></p>';
+$merged = $t18_trip(row("<p>$t26_hotel</p>\n\n$t26_big\n\n<p>Tel. 952 123 456</p>\n\n<p>$t25_eat</p>"), function($readable) use ($t26_big) { return str_replace(array("$t26_big\n\n", 'kleines'), array('', 'feines'), $readable); }, array('shared' => 'all'));
+check('A picture of 60 KB written into the page is deleted, and a German word is another one: both, in each language', array(0, 0, 0, true), array(substr_count(texts($merged)['en'], 'base64'), substr_count(texts($merged)['de'], 'base64'), substr_count(texts($merged)['es'], 'base64'), strpos(texts($merged)['de'], 'Wir sind ein feines Hotel.') !== false));
+check('A piece of text is found as whole words only', array(array(array(6, 9)), array(array(0, 3)), array()), array(qtrad_readable_stands('Zimt, Zim', 'Zim'), qtrad_readable_stands('20 €, 1.20 €', '20 €') ? array(array(0, 3)) : array(), qtrad_readable_stands('Tür Türe', 'ür')));
+$merged = $t18_trip(row("[:en]We are small.\n\n<h2>Prices</h2>[:de]Wir sind klein.\n\n<h2>Preise</h2>\n\nBis bald![:es]Somos pequeños.\n\n<h2>Precios</h2>\n\nHasta pronto.[:]\n\nTel. 952 123 456"), $t25_saw);
+check('German has a paragraph more below the last heading, only saved in the visual editor: it is not glued to the common line', array(1, 1), array(preg_match('~Bis bald!\n\nTel~', texts($merged)['de']), preg_match('~Hasta pronto\.\n\nTel~', texts($merged)['es'])));
+$merged = $t18_trip(row("[:en]We are small.\n\n<h2>Prices</h2>[:de]Wir sind klein.[:es]Somos pequeños.\n\n<h2>Precios</h2>[:]\n\nTel. 952 123 456"), function($readable) use ($t25_saw) { return str_replace('952 123 456', '951 999 000', $t25_saw($readable)); }, array('shared' => 'all'));
+check('German lacks the last heading, and the number is a new one: not glued either', 1, preg_match('~klein\.\n\nTel\. 951 999 000~', texts($merged)['de']));
+$t26_moved = "$t26_hotel\n\nTel. 952 123 456\n\n" . whole("Bring good shoes.\n\nSee you soon!", "Gute Schuhe mitbringen.\n\nBis bald!", "Traiga buen calzado.\n\nHasta pronto.");
+$merged = $t18_trip(row($t26_moved), $t26_top(array("Tel. 952 123 456\n\n" => '', "shoes.\n\n" => "shoes.\n\nTel. 951 999 000\n\n")), array('moved' => 'all', 'shared' => 'all'));
+check('A phone line is moved and gets another number: it is asked, and nothing disappears', array(array('moved en'), true, true), array($t24_ask($merged), strpos(texts($merged)['de'], 'Tel. 951 999 000') !== false, strpos(texts($merged)['es'], 'Tel. 951 999 000') !== false));
+foreach (array('all', 'en') as $answer) {
+    $merged = $t18_trip(row("$t26_hotel\n\n$t25_img\n\n" . whole('Bring good shoes.', "Gute Schuhe mitbringen.\n\nBis bald!", "Traiga buen calzado.\n\nHasta pronto.") . "\n\nTel. 952 123 456"), $t26_top(array("$t25_img\n\nBring good shoes.\n\n" => '')), array('shared' => $answer));
+    check("A picture and a paragraph are deleted where German has one more, answer $answer: that one stays, and \"all\" is not offered", array(false, true), array(in_array('all', $merged['questions'][0]['answers'], true), strpos(texts($merged)['de'], 'Bis bald!') !== false));
+}
+$merged = $t18_trip(row("$t26_hotel\n\nTel. 952 123 456\n\n" . whole('<h2>Prices</h2>', '<h2>Preise</h2>', '<h2>Precios</h2>')), function($readable) use ($t25_saw) { return $t25_saw(str_replace('kleines Hotel.', 'kleines Hotel. Sehr ruhig.', $readable)); });
+check('Words at the end of a German paragraph above a common line, saved in the visual editor: the line stays a paragraph', 1, preg_match('~Sehr ruhig\.\n\nTel~', texts($merged)['de']));
+$t26_first = "[:de]Nur auf Deutsch.[:es]Solo en castellano.[:]\n\n" . whole('<h2>Prices</h2>', '<h2>Preise</h2>', '<h2>Precios</h2>') . "\n\n$t26_hotel";
+$merged = $t18_trip(row($t26_first), function($readable) use ($t25_saw) { return "Fresh towels daily.\n" . ltrim($t25_saw($readable)); }, array('shared' => 'all'));
+check('A new paragraph at the top for all, German has one there that English lacks: they stay apart', 1, preg_match('~Nur auf Deutsch\.\n\nFresh towels daily\.\n~', texts($merged)['de']));
+foreach (array('below' => array("</div>\n<!-- /wp:html --></details>", "</div>\n<!-- /wp:html -->\n\n<!-- wp:paragraph -->\n<p>Neu dabei.</p>\n<!-- /wp:paragraph --></details>"), 'above' => array("</summary><!-- wp:html", "</summary><!-- wp:paragraph -->\n<p>Neu dabei.</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:html"), 'below, an HTML block' => array("</div>\n<!-- /wp:html --></details>", "</div>\n<!-- /wp:html -->\n\n<!-- wp:html -->\n<div>Neu dabei.</div>\n<!-- /wp:html --></details>")) as $where => $pair) {
+    $merged = $t18_trip(row("<!-- wp:paragraph -->\n<p>$t26_hotel</p>\n<!-- /wp:paragraph -->"), function($readable) use ($pair) { return preg_replace('~' . preg_quote($pair[0], '~') . '~', str_replace('$', '\\$', $pair[1]), $readable, 1); });
+    check("A block $where the locked boxes of an accordion: it is in the German text, and the boxes are not", array(true, 0, 0), array(strpos(texts($merged)['de'], 'Neu dabei.') !== false, substr_count($merged['fields']['post_content'], '"lock"'), substr_count($merged['fields']['post_content'], 'dir="ltr"')));
+}
 // I2, I3, I5.
 $reset(); $fail = function($query) use ($wpdb) { return strpos($query, "UPDATE {$wpdb->posts} SET") === 0 ? 'UPDATE no_such_table SET a = 1' : $query; };
 add_filter('query', $fail); $wpdb->suppress_errors(true); $report = $back(); remove_filter('query', $fail); $wpdb->suppress_errors(false); $stopped = dump(); $back();

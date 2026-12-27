@@ -22,6 +22,7 @@ const check = (name, expected, actual) => checks.push({ case: name, pass: JSON.s
           await page.waitForTimeout(800);
           return page.evaluate(() => ({ asks: document.querySelector('.cmplz-cookiebanner').classList.contains('cmplz-show'), marketing: window.cmplz_get_cookie('marketing') }));
         },
+        add: (name, value, path) => context.addCookies([{ name: 'cmplz_' + name, value, domain: new URL(base).hostname, path }]),
         paths: async () => [...new Set((await context.cookies()).filter((c) => c.name.startsWith('cmplz_')).map((c) => c.path))],
         close: () => context.close(),
       };
@@ -38,17 +39,35 @@ const check = (name, expected, actual) => checks.push({ case: name, pass: JSON.s
     check('and in English', { asks: false, marketing: 'deny' }, await v.state('/'));
     await v.close();
     for (const [name, old, expected] of [
-      ['an older choice for German only is asked again', { '/de/': 'allow' }, { asks: true, marketing: '' }],
-      ['consent withdrawn in German before does not come back', { '/': 'allow', '/de/': 'deny' }, { asks: true, marketing: '' }],
-      ['consent given in German before does not hide a denial', { '/': 'deny', '/de/': 'allow' }, { asks: true, marketing: '' }],
+      ['an older consent for German only is asked again', { '/de/': 'allow' }, { asks: true, marketing: '' }],
+      ['an older denial for German only is kept', { '/de/': 'deny' }, { asks: true, marketing: 'deny' }],
+      ['consent withdrawn in German before does not come back', { '/': 'allow', '/de/': 'deny' }, { asks: false, marketing: 'deny' }],
+      ['consent given in German before does not hide a denial', { '/': 'deny', '/de/': 'allow' }, { asks: false, marketing: 'deny' }],
       ['the same choice in both places stays', { '/': 'allow', '/de/': 'allow' }, { asks: false, marketing: 'allow' }],
       ['a choice for the whole site stays', { '/': 'deny' }, { asks: false, marketing: 'deny' }],
     ]) {
       v = await visit(old);
       check(name, expected, await v.state('/de/'));
+      check(name + ', also on the next pages', expected, (await v.state('/es/'), await v.state('/de/')));
       check(name + ', no cookie of the language path is left', false, (await v.paths()).includes('/de/'));
       await v.close();
     }
+    // Per service: withdrawn in one place stays withdrawn.
+    v = await visit({ '/': 'allow', '/de/': 'allow' });
+    await v.add('consented_services', '{"youtube":true,"vimeo":true,"maps":false}', '/');
+    await v.add('consented_services', '{"youtube":true,"vimeo":false}', '/de/');
+    await v.state('/de/');
+    check('services keep every denial', { youtube: true, maps: false, vimeo: false }, await v.page.evaluate(() => JSON.parse(window.cmplz_get_cookie('consented_services'))));
+    await v.close();
+    // Another site with Complianz on the same host stores its choice on a path above; here the pages of /es/ stand for this site.
+    v = await visit({ '/': 'allow', '/es/': 'deny' });
+    await v.page.route('**/es/', async (route) => {
+      const response = await route.fetch(), body = await response.text();
+      await route.fulfill({ response, body: body.replace('"\\/es\\/","\\/"', '"\\/es\\/de\\/","\\/es\\/"') });
+    });
+    for (const turn of [1, 2]) check('the choice of another site on the host changes nothing, page ' + turn, { asks: false, marketing: 'deny' }, await v.state('/es/'));
+    check('and this site\'s choice is still there', ['/', '/es/'], (await v.paths()).sort());
+    await v.close();
   } catch (error) { errors.push(String(error)); }
   await browser.close();
   const passed = checks.filter((c) => c.pass).length;

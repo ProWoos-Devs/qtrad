@@ -23,7 +23,13 @@ update_option('qtranslate_text_field_filters', array());
 update_option('qtrad_settings', array('write_format'=>'keep', 'extra_fields'=>'', 'translate_meta'=>false, 'translate_options'=>'none'));
 update_option('permalink_structure', '/%postname%/');
 qtrad_reset_config();
-do_action('cmplz_install_tables');
+if (($argv[2] ?? '') === '--clean-up') {
+    // The pages would show in the menus of later suites.
+    foreach (get_posts(array('post_type'=>'page', 'numberposts'=>-1, 'meta_key'=>'_qtrad_cmplz_fixture')) as $page) wp_delete_post($page->ID, true);
+    exit(0);
+}
+// Complianz creates its tables in wp-admin or cron only.
+add_filter('wp_doing_cron', '__return_true'); do_action('cmplz_install_tables'); remove_filter('wp_doing_cron', '__return_true');
 if (!cmplz_get_default_banner_id()) { $new = new CMPLZ_COOKIEBANNER(); $new->save(); }
 $options = array_merge((array) get_option('cmplz_options', array()), array('regions'=>'eu', 'eu_consent_regions'=>'no', 'uses_cookies'=>'yes', 'uses_social_media'=>'no', 'uses_thirdparty_services'=>'yes', 'thirdparty_services_on_site'=>array('youtube'=>1), 'enable_cookie_banner'=>'yes', 'compile_statistics'=>'no', 'cookie-statement'=>'generated', 'organisation_name'=>cmplz_ml('Hotel'), 'blocked_content_text'=>cmplz_ml('Click {category}'), 'enable_cookie_blocker'=>'yes', 'cookie_expiry'=>365));
 update_option('cmplz_options', $options);
@@ -40,6 +46,7 @@ $areas = array();
 foreach (array('block'=>'<!-- wp:complianz/consent-area {"blockId":"qtb","consentedContent":"block %1$s"} /-->', 'shortcode'=>'[cmplz-consent-area id="qts"]shortcode %1$s[/cmplz-consent-area]', 'default'=>'[cmplz-consent-area]default %1$s[/cmplz-consent-area]') as $kind => $text) {
     $areas[$kind] = wp_insert_post(wp_slash(array('post_type'=>'page', 'post_status'=>'publish', 'post_title'=>$kind, 'post_content'=>'[:en]' . sprintf($text, 'EN') . '[:de]' . sprintf($text, 'DE') . '[:es]' . sprintf($text, 'ES') . '[:]')));
 }
+foreach (array_merge(array($policy, $area), $areas) as $page) add_post_meta($page, '_qtrad_cmplz_fixture', 1);
 delete_option('cmplz_transients');
 delete_option('rewrite_rules');
 wp_cache_flush();
@@ -93,6 +100,14 @@ add_shortcode('qtrad_nested', function () { rest_do_request(new WP_REST_Request(
 $nested = wp_insert_post(array('post_type'=>'page', 'post_status'=>'publish', 'post_title'=>'Nested', 'post_content'=>'[cmplz-consent-area id="n"][qtrad_nested][/cmplz-consent-area]'));
 $inner = new WP_REST_Request('GET', '/complianz/v1/consent-area/' . $nested . '/n'); $inner->set_param('lang', 'de');
 cmplz_case('content that makes REST requests of its own', 'nested DE', rest_do_request($inner)->get_data());
+wp_update_post(wp_slash(array('ID'=>$nested, 'post_content'=>'[:en][cmplz-consent-area id="n"]EN [qtrad_count][/cmplz-consent-area][:de][cmplz-consent-area id="n"]DE [qtrad_count][/cmplz-consent-area][:]')));
+$runs = 0; add_shortcode('qtrad_count', function () use (&$runs) { return 'run ' . ++$runs; });
+cmplz_case('a shortcode in translated consented content runs once', 'DE run 1', rest_do_request($inner)->get_data());
+cmplz_case('and shortcodes work afterwards', 'run 2', do_shortcode('[qtrad_count]'));
+wp_update_post(array('ID'=>$nested, 'post_status'=>'private')); wp_set_current_user(0);
+cmplz_case('consented content of a private post is refused', 403, rest_do_request($inner)->get_status());
+cmplz_case('and shortcodes still work', 'run 3', do_shortcode('[qtrad_count]'));
+wp_delete_post($nested, true); wp_set_current_user(1);
 cmplz_case('afterwards the request has its own language and stored values', array('en', cmplz_ml('x')), array(qtrad_current_language(), cmplz_translate(cmplz_ml('x'), 'x')));
 unset($GLOBALS['qtrad_translates_values']);
 delete_option('cmplz_transients');

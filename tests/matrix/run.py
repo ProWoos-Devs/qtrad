@@ -235,6 +235,7 @@ $table_prefix = 'qtrad_'; if (!defined('ABSPATH')) define('ABSPATH', __DIR__ . '
                     (output / 'complianz-browser.stderr.log').write_text(result.stderr)
                     if result.returncode: raise RuntimeError('Complianz browser checks failed')
                     report['suites']['complianz-browser'] = json.loads(result.stdout)
+                command(php + ['tests/complianz.php', '/site', '--clean-up'])
             run_learndash(cell, site, php, wp_version, browser)
             command(php + ['tests/matrix/select-seo.php', '/site', 'core'])
         if browser and cell.get('browser'):

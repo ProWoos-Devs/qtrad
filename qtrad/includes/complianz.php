@@ -92,16 +92,32 @@ function qtrad_cmplz_rest_begin( $response, $handler, $request ) {
 			qtrad_set_language( $lang );
 		}
 	}
+	if ( qtrad_cmplz_translated_area( $request ) ) {
+		// Complianz's own result is replaced below, so its shortcodes do not run, or they would run twice.
+		add_filter( 'pre_do_shortcode_tag', '__return_empty_string', PHP_INT_MAX );
+	}
 	return $response;
 }
 
 function qtrad_cmplz_rest_end( $response, $handler, $request ) {
 	$public = ! empty( $GLOBALS['qtrad_cmplz_rest'] ) && end( $GLOBALS['qtrad_cmplz_rest'] );
+	$post   = $public ? qtrad_cmplz_translated_area( $request ) : null;
+	if ( $post ) {
+		remove_filter( 'pre_do_shortcode_tag', '__return_empty_string', PHP_INT_MAX );
+	}
 	if ( $public && ! is_wp_error( $response ) ) {
 		$result = $response instanceof WP_REST_Response ? $response->get_data() : $response;
 		if ( is_string( $result ) ) {
-			$content = false === strpos( $request->get_route(), '/consent-area/' ) ? null : qtrad_cmplz_consented_content( (int) $request->get_param( 'post_id' ), sanitize_title( $request->get_param( 'block_id' ) ) );
-			$result  = qtrad_translate_deep( null === $content ? $result : $content, false );
+			if ( $post ) {
+				$block_id = sanitize_title( $request->get_param( 'block_id' ) );
+				$result   = qtrad_cmplz_consented_content( qtrad_translate_deep( $post->post_content, false ), $block_id );
+				if ( null === $result ) {
+					// Only in the text of another language.
+					$result = (string) qtrad_cmplz_consented_content( $post->post_content, $block_id );
+				}
+				$result = do_shortcode( qtrad_translate_deep( $result, false ) );
+			}
+			$result = qtrad_translate_deep( $result, false );
 			if ( $response instanceof WP_REST_Response ) {
 				$response->set_data( $result );
 			} else {
@@ -115,35 +131,36 @@ function qtrad_cmplz_rest_end( $response, $handler, $request ) {
 	return $response;
 }
 
+/** The post a request for consented content is about, when it has more than one language. */
+function qtrad_cmplz_translated_area( $request ) {
+	$post = false === strpos( $request->get_route(), '/consent-area/' ) ? null : get_post( (int) $request->get_param( 'post_id' ) );
+	return $post && qtrad_has_lang_tags( $post->post_content ) ? $post : null;
+}
+
 /**
  * Complianz looks for a consent area in the stored content and takes the first
  * with the ID, which is the first language's when translations share IDs. This
- * looks the same way in the text of the current language. Complianz has checked
- * by then that the visitor may read the post.
+ * looks the same way in the text it is given. Complianz has checked by then
+ * that the visitor may read the post.
  *
- * @param int    $post_id  Post ID.
+ * @param string $content  Post content.
  * @param string $block_id ID of the consent area.
- * @return string|null Null to keep what Complianz found.
+ * @return string|null Null when the content has no such area.
  */
-function qtrad_cmplz_consented_content( $post_id, $block_id ) {
-	$post = get_post( $post_id );
-	if ( ! $post || ! qtrad_has_lang_tags( $post->post_content ) ) {
-		return null;
-	}
-	$content = qtrad_translate_deep( $post->post_content, false );
+function qtrad_cmplz_consented_content( $content, $block_id ) {
 	if ( has_block( 'complianz/consent-area', $content ) ) {
 		$queue = parse_blocks( $content );
 		while ( $queue ) {
 			$block = array_shift( $queue );
 			if ( 'complianz/consent-area' === $block['blockName'] && isset( $block['attrs']['blockId'] ) && $block_id === $block['attrs']['blockId'] ) {
-				return isset( $block['attrs']['consentedContent'] ) ? do_shortcode( $block['attrs']['consentedContent'] ) : null;
+				return isset( $block['attrs']['consentedContent'] ) ? (string) $block['attrs']['consentedContent'] : '';
 			}
 			$queue = array_merge( $queue, $block['innerBlocks'] );
 		}
 		return null;
 	}
 	$id = 'default' === $block_id ? '' : '[^\]]*?id=["\']' . preg_quote( $block_id, '/' ) . '["\']';
-	return preg_match( '/\[cmplz-consent-area' . $id . '[^\]]*\](.*?)\[\/cmplz-consent-area\]/is', $content, $match ) ? do_shortcode( $match[1] ) : null;
+	return preg_match( '/\[cmplz-consent-area' . $id . '[^\]]*\](.*?)\[\/cmplz-consent-area\]/is', $content, $match ) ? $match[1] : null;
 }
 
 /** Path of the site without a language, so that a choice made under /de/ also counts under /es/. */
@@ -154,9 +171,10 @@ function qtrad_cmplz_cookie_path( $path ) {
 /**
  * Choices stored under a language path before 1.14.9 would hide a newer one
  * from the browser. They are removed when a visitor opens a page in that
- * language. If the choice for the whole site was a different one, nothing tells
- * which is newer, so both go and the visitor is asked again: a withdrawn
- * consent must not come back.
+ * language. Nothing tells which choice is newer, so a denial among them is
+ * kept, for the whole site, and a consent is not: without another choice the
+ * visitor is asked again. Cookies of other sites on the same host are visible
+ * too; only what was stored under the language path counts.
  */
 function qtrad_cmplz_forget_language_cookies() {
 	if ( QTRAD_URL_PATH !== (int) qtrad_config( 'url_mode' ) || ! wp_script_is( 'cmplz-cookiebanner', 'enqueued' ) ) {
@@ -172,14 +190,25 @@ function qtrad_cmplz_forget_language_cookies() {
 	wp_add_inline_script(
 		'cmplz-cookiebanner',
 		'(function(old,root){' .
-		'var seen={},differ=false,domain=window.complianz&&window.complianz.cookie_domain;' .
-		'function forget(path,all){Object.keys(seen).forEach(function(n){' .
-		'var c=n+"=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path="+path;document.cookie=c;' .
-		'if(all&&domain){document.cookie=c+";domain="+domain;}});}' .
-		'document.cookie.split(";").forEach(function(c){var i=c.indexOf("="),n=c.slice(0,i).trim(),v=c.slice(i+1);' .
-		'if(0!==n.indexOf("cmplz_")){return;}' .
-		'if(Object.prototype.hasOwnProperty.call(seen,n)&&seen[n]!==v){differ=true;}seen[n]=v;});' .
-		'forget(old,false);if(differ){forget(root,true);}' .
+		'var set=window.complianz||{},prefix=set.prefix||"cmplz_",gone=[],denied=false,services=null;' .
+		'function all(){return document.cookie.split(";").map(function(c){return c.trim();}).filter(function(c){return 0===c.indexOf("cmplz_");});}' .
+		'function name(c){return c.slice(0,c.indexOf("="));}' .
+		'function parse(v){try{return JSON.parse(v)||{};}catch(e){return {};}}' .
+		'function store(n,v){var d=String(set.cookie_domain||"");document.cookie=n+"="+v+";SameSite=Lax"+("https:"===location.protocol?";secure":"")' .
+		'+";expires="+new Date(Date.now()+864e5*(Number(set.cookie_expiry)||365)).toUTCString()' .
+		'+(1===Number(set.set_cookies_on_root)&&d.length>3&&d.indexOf("localhost")<0?";domain="+d:"")+";path="+root;}' .
+		'var before=all();if(!before.length){return;}' .
+		'before.forEach(function(c){document.cookie=name(c)+"=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path="+old;});' .
+		'var left=all(),rest=left.slice();' .
+		'before.forEach(function(c){var i=rest.indexOf(c);if(i<0){gone.push(c);}else{rest.splice(i,1);}});' .
+		'gone.forEach(function(c){var n=name(c),v=c.slice(n.length+1);' .
+		'if("deny"===v){denied=true;store(n,v);}if(prefix+"consented_services"===n){services=parse(v);}});' .
+		// A single service stays allowed only if it was in both places; one denied in either stays denied.
+		'if(services||denied){services=services||{};var n=prefix+"consented_services",now={},next={},k;' .
+		'left.some(function(c){if(name(c)===n){now=parse(c.slice(n.length+1));return true;}});' .
+		'for(k in now){if(false===now[k]||true===services[k]){next[k]=now[k];}}' .
+		'for(k in services){if(false===services[k]){next[k]=false;}}' .
+		'if(JSON.stringify(now)!==JSON.stringify(next)){store(n,JSON.stringify(next));}}' .
 		'})(' . wp_json_encode( $path ) . ',' . wp_json_encode( $current ) . ');',
 		'after'
 	);

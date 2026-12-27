@@ -153,7 +153,7 @@ The bundled flag images are unchanged SVGs from flag-icons 7.3.2 by Panayiotis L
 = 1.14.9 =
 
 * Complianz: the cookie banner, the text on blocked content, the cookie policy with its checkboxes and content that waits for consent are shown in the visitor's language instead of with raw language markers. The banner's policy links lead to the page in that language.
-* Complianz: a choice made in one language counts for all languages of the site. On sites with the language in the path, visitors who chose while browsing under a language path are asked once more, unless they made the same choice for the whole site.
+* Complianz: a choice made in one language counts for all languages of the site. On sites with the language in the path, a denial made while browsing under a language path is kept for the whole site, and visitors who only gave their consent there are asked once more.
 
 = 1.14.8 =
 

@@ -560,26 +560,41 @@ function qtrad_readable_save_revision( $id ) {
  * Whether an answer would leave a text, or one of its languages, empty although another question holds a text for it
  * that is not in the post: one that is still open, or was not taken.
  */
-function qtrad_readable_empties( $field, $current, $new, $asked, $answers ) {
+function qtrad_readable_empties( $field, $current, $new, $asked, $answers, $main ) {
 	$open  = array();
 	$loose = false;
-	// Somebody has decided that these go.
+	// Somebody has decided that these go, and that these stay or nothing yet.
 	$gone  = array();
+	$stay  = array();
 	foreach ( $asked as $question ) {
 		$answer = isset( $answers[ $question['key'] ] ) ? $answers[ $question['key'] ] : '';
-		if ( $question['field'] === $field && in_array( $question['reason'], array( 'loose', 'unknown', 'new', 'twice' ), true ) && in_array( $answer, array( '', 'discard' ), true ) && '' !== trim( qtrad_readable_plain( $question['new'] ) ) ) {
+		if ( in_array( $question['reason'], array( 'loose', 'unknown', 'new', 'twice' ), true ) && in_array( $answer, array( '', 'discard' ), true ) && '' !== trim( qtrad_readable_plain( $question['new'] ) ) ) {
 			$open[] = $question['new'];
-			$loose  = $loose || 'loose' === $question['reason'];
+			$loose  = $loose || ( 'loose' === $question['reason'] && $question['field'] === $field );
 		}
 		if ( 'removed' === $question['reason'] && 'remove' === $answer ) {
 			$gone += array_flip( explode( ' ', $question['language'] ) );
+		} elseif ( 'removed' === $question['reason'] ) {
+			$stay += array_flip( explode( ' ', $question['language'] ) );
 		}
 	}
-	if ( ! $open || '' === trim( $current ) || $current === $new ) {
+	if ( '' === trim( (string) $current ) || $current === $new ) {
 		return false;
 	}
-	if ( ! array_filter( qtrad_readable_languages( $new ) ) && '' === trim( qtrad_readable_text( qtrad_language_blocks( $new ), qtrad_default_language() )['text'] ) ) {
+	$has = array_filter( qtrad_readable_languages( $current ) );
+	if ( ! array_filter( qtrad_readable_languages( $new ) ) && '' === trim( qtrad_readable_text( qtrad_language_blocks( $new ), qtrad_default_language() )['text'] ) && ( $open || ( 'post_content' === $field && array_diff_key( $has, $gone, array( $main => true ) ) ) ) ) {
+		// Never the whole post, unless each of the other languages was given up by name.
 		return true;
+	}
+	foreach ( 'post_content' === $field ? array_keys( array_intersect_key( $has, $stay ) ) : array() as $lang ) {
+		// The text of all languages is to go, and one of them is to stay.
+		$words = qtrad_readable_own_words( $current, (string) $lang );
+		if ( $words && 2 * count( array_intersect_key( $words, qtrad_readable_words( qtrad_readable_text( qtrad_language_blocks( $new ), (string) $lang )['text'] ) ) ) < count( $words ) ) {
+			return true;
+		}
+	}
+	if ( ! $open ) {
+		return false;
 	}
 	$there = qtrad_readable_words( implode( ' ', $open ) );
 	foreach ( array_keys( array_diff_key( array_filter( qtrad_readable_languages( $current ) ), $gone ) ) as $lang ) {
@@ -589,6 +604,14 @@ function qtrad_readable_empties( $field, $current, $new, $asked, $answers ) {
 		}
 	}
 	return false;
+}
+
+/** The words only this language has. */
+function qtrad_readable_own_words( $value, $lang ) {
+	$text   = qtrad_readable_text( qtrad_language_blocks( $value ), $lang );
+	$own    = implode( ' ', array_map( function ( $piece ) use ( $text ) { return substr( $text['text'], $piece[0], $piece[1] - $piece[0] ); }, $text['own'] ) );
+	$common = array_filter( qtrad_readable_items( $value ), function ( $item ) { return '' === $item['lang']; } );
+	return array_diff_key( qtrad_readable_words( $own ), qtrad_readable_words( implode( ' ', array_column( $common, 'text' ) ) ) );
 }
 
 function qtrad_readable_changed_key( $field, $text ) {
@@ -912,7 +935,7 @@ function qtrad_readable_write_answers( $id, $rows, $again = false ) {
 			}
 		}
 		foreach ( $other || in_array( null, $new, true ) || $sent ? array() : $rows as $field => $row ) {
-			if ( qtrad_readable_empties( $field, $current[ $field ], $new[ $field ], $asked, $answers ) ) {
+			if ( qtrad_readable_empties( $field, $current[ $field ], $new[ $field ], $asked, $answers, $row['language'] ) ) {
 				// What would go now is only in the text of another question. That one has to be answered first, or both alike.
 				$refuse( array() );
 				return 'empties';

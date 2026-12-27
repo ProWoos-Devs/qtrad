@@ -2207,9 +2207,9 @@ foreach (array('a word edited' => array('[:de]<h2>Unser Haus</h2>' . "\n\nEin fe
 }
 // The twenty-ninth review, and what was decided on 2026-12-27.
 $t29_vis = function($text) { // The visual tab: paragraphs made by WordPress, then taken away again by its editor script.
-    $text = wpautop($text); $b = 'blockquote|ul|ol|li|table|thead|tbody|tr|th|td|h[1-6]|figure|div|p';
+    $text = preg_replace('~(<p [^>]*>(?:(?!</?p\b).)*)</p>~s', '$1</P>', wpautop($text)); $b = 'blockquote|ul|ol|li|table|thead|tbody|tr|th|td|h[1-6]|figure|div|p';
     $text = preg_replace(array("~\s*</($b)>\s*~", "~\s*<((?:$b)(?: [^>]*)?)>~", '~\s*<p>~', '~\s*</p>\s*~', '~\n\s+\n~', '~\s*<br ?/?>\s*~', "~\s*<((?:pre|$b)(?: [^>]*)?)>~", "~\s*</(pre|$b)>\s*~", '~<(li[^>]*)>~'), array("</$1>\n", "\n<$1>", '', "\n\n", "\n\n", "\n", "\n<$1>", "</$1>\n", " \t<$1>"), $text);
-    return trim($text);
+    return trim(preg_replace('~\s*</P>\s*~', "</p>\n", $text)); // Only plain paragraphs lose their tags.
 };
 $t29_pages = array(
     'headings' => whole('<h2>Rooms</h2>', '<h2>Zimmer</h2>', '<h2>Cuartos</h2>') . "\n\n" . whole('We have rooms.', 'Wir haben Zimmer.', 'Tenemos cuartos.') . "\n\nTel. 952 123 456\n\n" . whole('<h2>Food</h2>', '<h2>Essen</h2>', '<h2>Comida</h2>') . "\n\n" . whole('Dinner.', 'Abendessen.', 'Cena.'),
@@ -2270,8 +2270,8 @@ $t29_head = array(p('Calle Mayor 8'), "<!-- wp:heading -->\n<h2>Calle Mayor 8</h
 check('A paragraph made a heading, and another paragraph written since: the answer is still there', array(false, true), array(qtrad_readable_is_before($t29_was, "$t29_head[1]\n\n" . p('New'), $t29_head[1]), qtrad_readable_is_before($t29_was, "$t29_head[0]\n\n" . p('New'), $t29_head[1])));
 $t29_ask = function($reason, $answer, $new = 'Other words.') { return array(array('key' => $reason, 'reason' => $reason, 'field' => 'post_content', 'language' => 'en', 'new' => $new, 'answer' => $answer)); }; $t29_full = whole('One.', 'Eins.', 'Uno.');
 check('An answer that would leave nothing, or a language without its text, while another text is open or was not taken', array(true, true, true, false, false, false), array(
-    qtrad_readable_empties('post_content', $t29_full, '', $t29_ask('loose', ''), array()), qtrad_readable_empties('post_content', $t29_full, '[:de]Eins.[:es]Uno.[:]', $t29_ask('loose', ''), array()), qtrad_readable_empties('post_content', $t29_full, '[:de]Eins.[:es]Uno.[:]', $t29_ask('loose', ''), array('loose' => 'discard')),
-    qtrad_readable_empties('post_content', $t29_full, '[:de]Eins.[:es]Uno.[:]', $t29_ask('loose', ''), array('loose' => 'en')), qtrad_readable_empties('post_content', $t29_full, whole('Two.', 'Eins.', 'Uno.'), $t29_ask('loose', ''), array()), qtrad_readable_empties('post_content', $t29_full, '[:en]One.[:es]Uno.[:]', array_merge($t29_ask('loose', ''), array(array('key' => 'r', 'reason' => 'removed', 'field' => 'post_content', 'language' => 'de', 'new' => '', 'answer' => 'remove'))), array('r' => 'remove'))));
+    qtrad_readable_empties('post_content', $t29_full, '', $t29_ask('loose', ''), array(), 'en'), qtrad_readable_empties('post_content', $t29_full, '[:de]Eins.[:es]Uno.[:]', $t29_ask('loose', ''), array(), 'en'), qtrad_readable_empties('post_content', $t29_full, '[:de]Eins.[:es]Uno.[:]', $t29_ask('loose', ''), array('loose' => 'discard'), 'en'),
+    qtrad_readable_empties('post_content', $t29_full, '[:de]Eins.[:es]Uno.[:]', $t29_ask('loose', ''), array('loose' => 'en'), 'en'), qtrad_readable_empties('post_content', $t29_full, whole('Two.', 'Eins.', 'Uno.'), $t29_ask('loose', ''), array(), 'en'), qtrad_readable_empties('post_content', $t29_full, '[:en]One.[:es]Uno.[:]', array_merge($t29_ask('loose', ''), array(array('key' => 'r', 'reason' => 'removed', 'field' => 'post_content', 'language' => 'de', 'new' => '', 'answer' => 'remove'))), array('r' => 'remove'), 'en')));
 $t29_later = array("[:en]<h2>A</h2>\n\nOne.\n\n<h2>B</h2>\n\nTwo.[:de]<h2>C</h2>\n\nDrei.[:]", "[:en]<h2>A</h2>\n\nOne.\n\n<h2>B</h2>\n\nTwo changed.[:de]<h2>C</h2>\n\nDrei.[:]", "[:en]<h2>A</h2>\nOne more.\n<h2>B</h2>\nTwo.[:de]<h2>C</h2>\nDrei.[:]");
 $t29_got = qtrad_readable_later($t29_later[2], $t29_later[0], $t29_later[1]);
 check('A word edited far away in the visual editor while a question is open: the answer is still possible', array(1, 1), array(substr_count((string) $t29_got, 'One more.'), substr_count((string) $t29_got, 'Two changed.')));
@@ -2292,7 +2292,83 @@ foreach (array('one text per language' => $t29_deep, 'paragraph by paragraph' =>
         check('  and it can be left as it was', array('done', array('en', 'de', 'es'), 0), array($t19_key('loose') ? qtrad_readable_answer($ids[0], $t19_key('loose'), 'discard') : $t29_done, array_values(array_intersect(array('en', 'de', 'es'), $t17_langs())), count(originals())));
     }
 }
-check('  nothing at all is left, and what is open is something else', true, qtrad_readable_empties('post_content', 'One.', '', $t29_ask('new', '', 'Entirely different.'), array()));
+check('  nothing at all is left, and what is open is something else', true, qtrad_readable_empties('post_content', 'One.', '', $t29_ask('new', '', 'Entirely different.'), array(), 'en'));
+// Round 30: whatever else was edited, text dragged out of an accordion stays in its language, and nothing beside it goes.
+$t30_gone = 'Unser Hotel liegt nah am Strand.';
+$t30_page = whole("<h2>Prices</h2>\n\nOur hotel is near the beach.\n\nDogs are welcome here on a lead.\n\nSee you soon in our house.", "<h2>Preise</h2>\n\n$t30_gone\n\nHunde sind hier angeleint willkommen.\n\nBis bald in unserem Haus.", "<h2>Precios</h2>\n\nNuestro hotel está en la playa.\n\nLos perros van atados aquí.\n\nHasta pronto en nuestra casa.");
+$t30_drag = function($text, $where, $edit) { return function($readable) use ($text, $where, $edit) {
+    $at = strpos($readable, 'qtrad-lang-de'); $readable = substr($readable, 0, $at) . str_replace(array_keys($edit), array_values($edit), substr_replace(substr($readable, $at), '', strpos(substr($readable, $at), $text), strlen($text)));
+    return 'top' === $where ? preg_replace('~\s*(?:<!-- wp:group (?:(?!-->).)*-->\s*)?<div class="(?:wp-block-group )?qtrad-translations~s', "\n\n" . addcslashes($text, '\\$') . '$0', $readable, 1) : str_replace($where, "$where $text", $readable);
+}; };
+foreach (array('a word changed in the next paragraph' => array('Hunde sind' => 'Hunde und Katzen sind'), 'the last paragraph deleted' => array('Bis bald in unserem Haus.' => ''), 'the next paragraph rewritten' => array('Hunde sind hier angeleint willkommen.' => 'Katzen schlafen draußen.')) as $t30_n => $t30_edit) {
+    foreach (array('<h2>Preise</h2>' => 'Preise', $t30_gone => $t30_gone) as $t30_text => $t30_words) {
+        foreach (array('left' => array('shared' => 'discard', 'missed' => 'discard'), 'all' => array('shared' => 'all', 'missed' => 'discard')) as $t30_a => $t30_choose) {
+            $merged = $t18_trip(row($t30_page), $t30_drag($t30_text, 'top', $t30_edit), $t30_choose); $t30_de = texts($merged)['de'];
+            check("$t30_words dragged on top, $t30_n, $t30_a: German has it, and the paragraph between", array(1, true), array(substr_count($t30_de, $t30_words), false !== strpos($t30_de, 'willkommen') || false !== strpos($t30_de, 'Katzen')));
+        }
+    }
+}
+foreach (array('Our hotel is near the beach.', 'Nuestro hotel está en la playa.') as $t30_where) {
+    $merged = $t18_trip(row($t30_page), $t30_drag($t30_gone, $t30_where, array()));
+    check("A German paragraph dropped into \"$t30_where\" stays in German", qtrad_split($t30_page, array('en', 'de', 'es'))['de'], texts($merged)['de']);
+}
+$t30_two = whole('Our house is large. Dogs are always welcome here.', 'Unser Haus ist groß. Hunde sind hier immer willkommen.', 'La casa es grande. Los perros son siempre bienvenidos.');
+$merged = $t18_trip(row($t30_two), $t30_drag(' Hunde sind hier immer willkommen.', 'siempre bienvenidos.', array()));
+check('A sentence of a paragraph dropped into the Spanish text: German keeps it, and it is asked about', array(1, array('missed de')), array(substr_count(texts($merged)['de'], 'Hunde sind hier immer willkommen.'), $t24_ask($merged)));
+$t30_list = whole("Welcome to us.\n\n<ul>\n<li>Room</li>\n<li>WLAN</li>\n</ul>\n\nBye to all.", "Willkommen.\n\n<ul>\n<li>Zimmer</li>\n<li>WLAN</li>\n</ul>\n\nTschüss.", "Hola a todos.\n\n<ul>\n<li>Cuarto</li>\n<li>WLAN</li>\n</ul>\n\nAdiós.");
+$merged = $t18_trip(row($t30_list), $t30_drag("<ul>\n<li>Zimmer</li>\n<li>WLAN</li>\n</ul>", 'top', array()), array('shared' => 'discard'));
+check('A short list with an item other languages have too, dragged on top: German keeps it', array(1, 1), array(substr_count(texts($merged)['de'], 'Zimmer'), substr_count(texts($merged)['de'], 'WLAN')));
+$t30_swap = whole('Prices are low.', 'Die Preise sind niedrig.', 'Los precios son bajos.') . "\n\n" . whole('The garden is large and green.', 'Der Garten ist groß und grün.', 'El jardín es grande y verde.') . "\n\n" . whole('Our house is near the beach.', 'Unser Haus steht am Strand.', 'Nuestra casa está en la playa.') . "\n\nHotel Sol";
+$merged = $t18_trip(row($t30_swap), function($readable) { return str_replace(array("The garden is large and green.\n\nOur house is near the beach.", "niedrig.\n\nDer"), array("Our house is near the beach.\n\nThe garden is large and green.", 'niedrig. Der'), $readable); }, array('moved' => 'all', 'missed' => 'discard'));
+check('Two paragraphs exchanged on top for all, two others joined in German: nobody took the third one away', 1, substr_count(texts($merged)['de'], 'Unser Haus steht am Strand.'));
+// White space beside code, shortcodes and videos, and paragraphs with a class.
+$t30_button = whole("Welcome.\n\n[button url=\"/a\"]Book[/button] [button url=\"/b\"]Call[/button]", "Willkommen.\n\n[button url=\"/a\"]Buchen[/button] [button url=\"/b\"]Anrufen[/button]", "Hola.\n\n[button url=\"/a\"]Reservar[/button] [button url=\"/b\"]Llamar[/button]");
+$merged = $t18_trip(row($t30_button), function($readable) use ($t29_vis) { return $t29_vis(str_replace('Buchen[/button] ', "Buchen[/button]\n", $readable)); });
+check('A line break between two buttons, saved in the visual editor, is kept', 1, substr_count(texts($merged)['de'], "Buchen[/button]\n[button"));
+foreach (array('a centered paragraph' => '<p style="text-align: center;">%s</p>', 'a paragraph with a class' => '<p class="lead">%s</p>', 'code in a line' => '<p>%s Type <code>a  b</code> here.</p>', 'a shortcode in a line' => '<p>%s [b]x[/b] here.</p>', 'a comment in a line' => '<p>%s <!-- note --></p>') as $t30_n => $t30_p) {
+    $t30_page2 = whole('<h2>Prices</h2>', '<h2>Preise</h2>', '<h2>Precios</h2>') . "\n\n" . whole(sprintf($t30_p, 'Our rooms.'), sprintf($t30_p, 'Unsere Zimmer.'), sprintf($t30_p, 'Los cuartos.')) . "\n\n<p>Tel. 952 123 456</p>\n\n" . whole('<p>The garden is large.</p>', '<p>Der Garten ist groß.</p>', '<p>El jardín es grande.</p>');
+    $merged = $t18_trip(row($t30_page2), $t29_vis);
+    check("A page with $t30_n saved in the visual editor without an edit: nothing changes, and no question", array(array(), $t30_page2), array($t24_ask($merged), $merged['fields']['post_content']));
+    $merged = $t18_trip(row($t30_page2), function($readable) use ($t29_vis) { return $t29_vis(preg_replace('~456~', '999', $readable, 1)); }, array('shared' => 'all'));
+    check("  and a new phone number on top, $t30_n, reaches German and Spanish", array(1, 1), array(substr_count(texts($merged)['de'], '999'), substr_count(texts($merged)['es'], '999')));
+}
+$merged = $t18_trip(row(whole('Hotel Sol Marbella, rooms', 'Hotel Sol Marbella, Zimmer', 'Hotel Sol Marbella, habitaciones') . "\n\n" . whole('See you soon in Ojén.', 'Bis bald in Ojén.', 'Hasta pronto en Ojén.')), function($readable) { $readable = str_replace("Hotel Sol Marbella, rooms\n\n", '', $readable); return substr_replace($readable, "\n\nHotel Sol Marbella, große Zimmer", strrpos($readable, '</details>') + 10, 0); });
+check('A German line typed below the accordions, like one deleted on top: not taken for English', array(0, true), array(substr_count(texts($merged)['en'], 'große'), in_array('loose', array_column($merged['questions'], 'reason'), true)));
+$t30_near = whole("Quiet rooms with a view.\n\nOur small hotel lies near the beach.\n\nDogs are welcome everywhere here.", "Ruhige Zimmer mit Blick.\n\nUnser kleines Hotel liegt am Strand.\n\nHunde sind überall willkommen.", "Cuartos con buena vista.\n\nNuestro hotel está en la playa.\n\nSe admiten perros aquí.");
+$t30_blocks = preg_replace('~(?<=\]|\n)([^\[\]\n]+)(?=\n|\[)~', "<!-- wp:paragraph -->\n<p>$1</p>\n<!-- /wp:paragraph -->", $t30_near);
+foreach (array('classic' => $t30_near, 'blocks' => $t30_blocks) as $t30_n => $t30_doc) {
+    $t30_in = function($text) use ($t30_n) { return 'blocks' === $t30_n ? p($text) : $text; };
+    $merged = $t18_trip(row($t30_doc), $t30_drag($t30_in('Unser kleines Hotel liegt am Strand.'), 'top', array('Hunde sind' => 'Hunde und Katzen sind')), array('shared' => 'discard', 'missed' => 'discard'));
+    check("The paragraph above the last one dragged on top, and a word changed in the last, $t30_n: German has both", array(1, 1), array(substr_count(texts($merged)['de'], 'Unser kleines Hotel'), substr_count(texts($merged)['de'], 'willkommen')));
+    $merged = $t18_trip(row($t30_doc), $t30_drag($t30_in('Ruhige Zimmer mit Blick.'), 'top', array($t30_in('Hunde sind überall willkommen.') => '')), array('shared' => 'discard', 'missed' => 'discard'));
+    check("  the first dragged on top, the last deleted, $t30_n: the middle one stays", array(1, 1), array(substr_count(texts($merged)['de'], 'Ruhige Zimmer'), substr_count(texts($merged)['de'], 'Unser kleines Hotel')));
+}
+$merged = $t18_trip(row($t30_near), function($readable) { $readable = str_replace('Hunde sind überall', 'Hunde und Katzen sind überall', $readable); return preg_replace('~\s*<div class="qtrad-translations~', "\n\nHunde sind überall willkommen.$0", $readable, 1); }, array('shared' => 'discard'));
+check('A German paragraph copied on top, and a word changed in it in the accordion: the change arrives', 1, substr_count(texts($merged)['de'], 'Hunde und Katzen sind überall willkommen.'));
+$merged = $t18_trip(row(whole('Type <code>a  b</code> here.', 'Tippe <code>a  b</code> hier.', 'Escribe <code>a  b</code> aquí.')), function($readable) use ($t29_vis) { return $t29_vis(str_replace('Tippe <code>a  b', 'Tippe <code>a b', $readable)); });
+check('A space taken out of code in a line is an edit', 1, substr_count(texts($merged)['de'], '<code>a b</code>'));
+$t30_rows = copies(row($t30_page, 'T', whole('Quiet rooms with a view.', 'Ruhige Zimmer mit Blick aufs Meer.', 'Cuartos tranquilos con vista.'), 'product'));
+$t30_now = array_column($t30_rows, 'written'); $t30_now = array_combine(array_keys($t30_rows), $t30_now); $t30_now['post_content'] = call_user_func($t30_drag('Ruhige Zimmer mit Blick aufs Meer.', 'top', array()), $t30_now['post_content']);
+$t30_rows = array('post_excerpt' => $t30_rows['post_excerpt']) + $t30_rows;
+$merged = qtrad_readable_merge($t30_rows, $t30_now); $t30_all = array(); foreach ($merged['questions'] as $question) $t30_all[$question['key']] = 'shared' === $question['reason'] ? 'all' : 'discard';
+$merged = qtrad_readable_merge($t30_rows, $t30_now, $t30_all);
+check('A German short description dragged on top, for all, with the short description first in the table: once', 1, substr_count(texts($merged)['de'] . (texts($merged, 'post_excerpt')['de'] ?? ''), 'Ruhige Zimmer mit Blick aufs Meer.'));
+// The short description of a product, dragged out of its accordion.
+foreach (array('into the main text' => 'top', 'into the Spanish accordion' => 'Nuestro hotel está en la playa.') as $t30_n => $t30_where) {
+    foreach (array('discard', 'all') as $t30_a) {
+        $merged = trip(row($t30_page, 'T', whole('Quiet rooms with a view.', 'Ruhige Zimmer mit Blick aufs Meer.', 'Cuartos tranquilos con vista.'), 'product'), function(&$now) use ($t30_drag, $t30_where) { $now['post_content'] = call_user_func($t30_drag('Ruhige Zimmer mit Blick aufs Meer.', $t30_where, array()), $now['post_content']); }, array('shared' => $t30_a));
+        check("A German short description dragged $t30_n, $t30_a: German has it once, and somebody is asked", array(1, true), array(substr_count(texts($merged)['de'] . (texts($merged, 'post_excerpt')['de'] ?? ''), 'Ruhige Zimmer mit Blick aufs Meer.'), (bool) $merged['questions']));
+    }
+}
+// The whole post, or a language somebody keeps, is not emptied by an answer for all languages.
+$t30_q = function($languages, $answer) { return array(array('key' => 'removed', 'reason' => 'removed', 'field' => 'post_content', 'language' => $languages, 'new' => '', 'answer' => $answer)); };
+$t30_all = "Tel. 952\n\n" . whole('One two three.', 'Eins zwei drei.', 'Uno dos tres.');
+check('Answers that would empty a post: only when every other language was given up by name', array(true, true, true, false, false), array(
+    qtrad_readable_empties('post_content', $t30_all, '', array(), array(), 'en'), qtrad_readable_empties('post_content', $t30_all, '', $t30_q('es', 'remove'), array('removed' => 'remove'), 'en'), qtrad_readable_empties('post_content', $t30_all, '', $t30_q('de es', 'keep'), array('removed' => 'keep'), 'en'),
+    qtrad_readable_empties('post_content', $t30_all, '', $t30_q('de es', 'remove'), array('removed' => 'remove'), 'en'), qtrad_readable_empties('post_excerpt', $t30_all, '', array(), array(), 'en')));
+check('  and a language that is kept, or not decided yet, keeps its text', array(true, true, false, false), array(
+    qtrad_readable_empties('post_content', $t30_all, 'Tel. 952', $t30_q('es', 'keep'), array('removed' => 'keep'), 'en'), qtrad_readable_empties('post_content', $t30_all, 'Tel. 952', $t30_q('es', ''), array(), 'en'),
+    qtrad_readable_empties('post_content', $t30_all, 'Tel. 952', $t30_q('es', 'remove'), array('removed' => 'remove'), 'en'), qtrad_readable_empties('post_content', $t30_all, 'Tel. 952', array(), array(), 'en')));
 $merged = $t18_trip(row(whole("Welcome.\n\nWifi 21\n\nBye.", "Willkommen.\n\nWifi 24\n\nTschüss.", "Bienvenidos a casa.\n\nWifi 27\n\nAdiós a todos.")), function($readable) { return str_replace(array("Wifi 27\n\nAdiós a todos.", 'Wifi 21'), array('', 'Wifi 27'), $readable); });
 check('Two Spanish paragraphs deleted, and English has the words of the short one by chance: asked about the English line, and they stay deleted', array(array('shared en'), 0, 0), array($t24_ask($merged), substr_count(texts($merged)['es'], 'Wifi 27'), substr_count(texts($merged)['es'], 'Adiós')));
 check('  a heading becomes a paragraph, with more blank lines below it', "One.\n\nA\n\n\nTwo.", $t29_space("One.\n\n<h2>A</h2>\n\n\nTwo.", "One.\n\nA\n\nTwo."));

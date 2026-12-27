@@ -839,6 +839,8 @@ function qtrad_readable_write_answers( $id, $rows, $again = false ) {
 			$target        = $move( $goal[ $field ] );
 			$moved         = $target !== $goal[ $field ] ? get_option( 'home' ) : $moved;
 			$new[ $field ] = $current[ $field ] === $move( $restored[ $field ] ) ? $target : qtrad_readable_later( $current[ $field ], $move( $before[ $field ] ), $move( $merged['fields'][ $field ] ), $again || $try );
+			// An answer that leaves something never empties a text.
+			$new[ $field ] = '' === trim( (string) $new[ $field ] ) && '' !== trim( $merged['fields'][ $field ] ) && '' !== trim( $current[ $field ] ) ? null : $new[ $field ];
 			$adds          = array_filter( $open, function ( $question ) { return ! in_array( $question['answer'], array( 'remove', 'discard' ), true ); } );
 			$about         = in_array( $field, array_column( $open, 'field' ), true );
 			if ( null === $new[ $field ] && ! $adds && ( ! $about || ! array_filter( qtrad_readable_languages( $current[ $field ] ) ) ) ) {
@@ -1187,6 +1189,8 @@ function qtrad_readable_later( $current, $restored, $new, $again = false ) {
 	$has   = array_filter( qtrad_readable_languages( $current ) );
 	$plain = ! qtrad_has_lang_tags( $restored );
 	$keep  = array_filter( qtrad_readable_languages( $new ) );
+	// When only what all have in common is left, no language was removed.
+	$keep  = $keep || '' === trim( $new ) ? $keep : $langs;
 	$own   = function ( $blocks, $lang ) {
 		$text = qtrad_readable_text( $blocks, $lang );
 		return array_map( function ( $piece ) use ( $text ) { return str_replace( "\r\n", "\n", substr( $text['text'], $piece[0], $piece[1] - $piece[0] ) ); }, $text['own'] );

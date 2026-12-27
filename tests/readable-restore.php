@@ -2125,6 +2125,49 @@ foreach (array('below' => array("</div>\n<!-- /wp:html --></details>", "</div>\n
     $merged = $t18_trip(row("<!-- wp:paragraph -->\n<p>$t26_hotel</p>\n<!-- /wp:paragraph -->"), function($readable) use ($pair) { return preg_replace('~' . preg_quote($pair[0], '~') . '~', str_replace('$', '\\$', $pair[1]), $readable, 1); });
     check("A block $where the locked boxes of an accordion: it is in the German text, and the boxes are not", array(true, 0, 0), array(strpos(texts($merged)['de'], 'Neu dabei.') !== false, substr_count($merged['fields']['post_content'], '"lock"'), substr_count($merged['fields']['post_content'], 'dir="ltr"')));
 }
+// The twenty-seventh review.
+$t27_p = function($text) { return "<!-- wp:paragraph -->\n<p>$text</p>\n<!-- /wp:paragraph -->"; };
+$t27_page = $t27_p($t26_hotel) . "\n\n" . $t27_p('Tel. 952 123 456') . "\n\n" . $t27_p($t25_eat);
+foreach (array('both' => '~(<!-- wp:details (?:(?!-->).)*qtrad-lang-de.*<!-- /wp:details -->)~s', 'German' => '~(<!-- wp:details (?:(?!-->).)*qtrad-lang-de.*?<!-- /wp:details -->)~s') as $which => $pattern) {
+    $merged = $t18_trip(row($t27_page), function($readable) use ($pattern) { return preg_replace($pattern, "<!-- wp:details -->\n<details class=\"wp-block-details\"><summary>Translations</summary>\$1</details>\n<!-- /wp:details -->", str_replace(array('kleines', 'pequeño'), array('feines', 'grande'), $readable), 1); });
+    check("Somebody's own accordion around ours ($which): each edit is in its language, and nothing is asked", array(array(), true, true, 0), array($merged['questions'], strpos(texts($merged)['de'], 'feines') !== false && strpos(texts($merged)['de'], 'grande') === false, strpos(texts($merged)['es'], 'grande') !== false && strpos(texts($merged)['es'], 'feines') === false, substr_count(implode('', $merged['fields']), 'details')));
+}
+$merged = $t18_trip(row($t27_page), function($readable) { return preg_replace('~</div>\n<!-- /wp:html --></details>~', "</div>\n<!-- /wp:html -->\n\n<!-- wp:html -->\n<div class=\"warn\">\n<!-- /wp:html -->\n\n<!-- wp:paragraph -->\n<p>Neu dabei.</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:html -->\n</div>\n<!-- /wp:html --></details>", $readable, 1); });
+check("Somebody's own pair of HTML blocks below ours: that pair stays, ours does not", array(0, 1, 1), array(substr_count($merged['fields']['post_content'], '"lock"'), substr_count(texts($merged)['de'], '<div class="warn">'), substr_count(texts($merged)['de'], '</div>')));
+$t27_both = $t27_p('Kurze Worte.') . "\n\n" . $t27_p('Wir sind ein kleines Hotel.');
+foreach (array('group' => array("<!-- wp:group -->\n<div class=\"wp-block-group\">", "</div>\n<!-- /wp:group -->"), 'quote' => array("<!-- wp:quote -->\n<blockquote class=\"wp-block-quote\">", "</blockquote>\n<!-- /wp:quote -->"), 'paragraph' => null) as $kind => $box) {
+    $put = $box ? $box[0] . $t27_both . $box[1] : $t27_p('Kurze Worte. Wir sind ein kleines Hotel.');
+    $merged = $t18_trip(row($t27_page, 'T', $t27_p(whole('Short words.', 'Kurze Worte.', 'Palabras cortas.')), 'product'), function($readable) use ($t27_both, $put) { return str_replace($t27_both, $put, $readable); });
+    check("The German short description and the first paragraph are one $kind now: it is asked, and neither is cut in half", array(array('part de'), true, true), array($t24_ask($merged), strpos(json_encode($merged['fields']['post_excerpt'], 320), 'Kurze Worte.') !== false, qtrad_readable_is_balanced(texts($merged)['de'])));
+}
+$t27_book = whole('Please book early in summer.', 'Bitte im Sommer früh buchen.', 'En verano reserve con tiempo.');
+$t27_img8 = str_replace(array('src="', '.jpg'), array('src="', '-2.jpg'), $t25_img);
+foreach (array('a phone line with another label and number' => array('Tel. 952 123 456', 'Phone 611 999 000', 'Please book early in summer.'), 'a phone line, and a word in the paragraph it passes' => array('Tel. 952 123 456', 'Tel. 952 999 000', 'Please book very early in summer.'), 'an address' => array('Calle Real 5, 29610 Ojén', 'Plaza Mayor 3, 29601 Marbella', 'Please book early in summer.'), 'a picture, and a word in the paragraph it passes' => array($t25_img, $t27_img8, 'Please book very early in summer.')) as $what => $one) {
+    $merged = $t18_trip(row("$t26_hotel\n\n$one[0]\n\n$t27_book\n\nHotel Sol, Ojén"), $t26_top(array("$one[0]\n\nPlease book early in summer." => "$one[2]\n\n$one[1]")));
+    check("Moved and replaced, $what: it is asked, and until then the other languages keep the old one", array(true, true, true), array((bool) $merged['questions'], strpos(texts($merged)['de'], $one[0]) !== false, strpos(texts($merged)['es'], $one[0]) !== false));
+}
+$merged = $t18_trip(row("$t26_hotel\n\nTel. 952 123 456\n\n$t27_book\n\nHotel Sol, Ojén"), $t26_top(array("Tel. 952 123 456\n\nPlease book early in summer." => "Please book early in summer.\n\nDogs are welcome.")));
+check('A phone line deleted, and something else written below: no question', array(array(), false), array($merged['questions'], strpos(texts($merged)['de'], 'Tel.') !== false));
+foreach (array('h2', 'blockquote', 'p') as $t27_tag) {
+    $t27_in = function($text) use ($t27_tag) { return "<$t27_tag>$text</$t27_tag>"; };
+    $t27_old = "Tel. 952 123 456\n\n" . whole($t27_in('Our hotel'), $t27_in('Unser Hotel'), $t27_in('Nuestro hotel'));
+    $t27_now = "[:en]Tel. 952 123 456\r\n" . $t27_in('Our hotel') . "[:de]Tel. 952 123 456\n\n" . $t27_in('Unser Hotel') . "[:es]Tel. 952 123 456\n\n" . $t27_in('Nuestro hotel') . '[:]';
+    $t27_new = texts(array('questions' => array(), 'fields' => array('post_content' => (string) qtrad_readable_later($t27_now, $t27_old, 'Tel. 952 123 456'))));
+    check("All languages lose their only own text ($t27_tag), saved in the editor before the answer: what they have in common stays", array('Tel. 952 123 456', 'Tel. 952 123 456', 'Tel. 952 123 456'), array_map('trim', array($t27_new['en'], $t27_new['de'], $t27_new['es'])));
+    $t27_new = qtrad_readable_later($t27_now, $t27_old, 'Tel. 952 123 456', true);
+    check("The same, a second try ($t27_tag): it is not clear, or the text stays", true, null === $t27_new || 3 === substr_count($t27_new, 'Tel. 952 123 456'));
+    check("The same, but German was edited since ($t27_tag): its words are not lost", true, null === ($t27_new = qtrad_readable_later(str_replace('Unser Hotel', 'Unser neues Hotel', $t27_now), $t27_old, 'Tel. 952 123 456')) || strpos($t27_new, 'neues') !== false);
+}
+$t27_table = function($a, $b) { return "<table>\n<tbody>\n<tr><td>$a</td><td>31 €</td></tr>\n<tr><td>$b</td><td>47 €</td></tr>\n</tbody>\n</table>"; };
+$t27_saved = function($readable) use ($t25_saw) {
+    $readable = str_replace(array('<tr><td>', '</td><td>', '</td></tr>'), array("<tr>\n<td>", "</td>\n<td>", "</td>\n</tr>"), $readable);
+    $readable = preg_replace(array('~\s*(<(?:table|h2|ul|div|img|summary|/?details)\b)~', '~(</(?:h2|ul|table|summary)>|<img[^>]*>)\s*~', '~</details>\s*</div>~'), array("\n$1", "$1\n", '</details></div>'), $readable);
+    return str_replace("\n", "\r\n", trim(preg_replace('~\n{3,}~', "\n\n", $readable)));
+};
+foreach (array(array('<h2>Transfer</h2>', '<h2>Fahrten</h2>', '<h2>Traslado</h2>'), array("<ul>\n \t<li>Late checkout</li>\n</ul>", "<ul>\n \t<li>Späte Abreise</li>\n</ul>", "<ul>\n \t<li>Salida</li>\n</ul>")) as $t27_n => $t27_short) {
+    $merged = $t18_trip(row(whole("The last bus leaves shortly after midnight.\n\n" . $t27_table('Boat', 'Book'), "Der letzte Bus fährt kurz nach Mitternacht.\n\n" . $t27_table('Boot', 'Buchen'), "El último autobús sale poco después de medianoche.\n\n" . $t27_table('Barco', 'Reservar')) . "\n\n$t25_img\n\n" . whole('<h2>Tennis court</h2>', '<h2>Tennisplatz</h2>', '<h2>Pista de tenis</h2>'), 'T', whole($t27_short[0], $t27_short[1], $t27_short[2]), 'product'), function($readable) use ($t27_saved) { return $t27_saved(str_replace('Der letzte Bus', "Jeden Tag frisch.\n\nDer letzte Bus", $readable)); });
+    check("A new first paragraph in the German text of a product, below its short description ($t27_n), saved in the visual editor: it is a paragraph", array(1, 1), array(preg_match('~Jeden Tag frisch\.\r?\n[ \t]*\r?\nDer letzte Bus~', texts($merged)['de']), preg_match('~Fahrten|Abreise~', texts($merged, 'post_excerpt')['de'])));
+}
 // I2, I3, I5.
 $reset(); $fail = function($query) use ($wpdb) { return strpos($query, "UPDATE {$wpdb->posts} SET") === 0 ? 'UPDATE no_such_table SET a = 1' : $query; };
 add_filter('query', $fail); $wpdb->suppress_errors(true); $report = $back(); remove_filter('query', $fail); $wpdb->suppress_errors(false); $stopped = dump(); $back();

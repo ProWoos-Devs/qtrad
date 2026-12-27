@@ -1,0 +1,534 @@
+{
+  "passed": 132,
+  "total": 132,
+  "cases": [
+    {
+      "case": "/%postname%: attachment link exists",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: embed link exists",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: tag link exists",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: tag feed link exists",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: category link exists",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: category feed link exists",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: author link exists",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: author feed link exists",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: year link exists",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: search link exists",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: comment on page 1 link exists",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: comment on page 3 link exists",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: post link exists",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: post feed link exists",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: post part 2 link exists",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: page link exists",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: page feed link exists",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: page part 2 link exists",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: child link exists",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: child feed link exists",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: child part 2 link exists",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: home lists its links",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: home has a page 2",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: tag lists its links",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: tag has a page 2",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: author lists its links",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: author has a page 2",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: search lists its links",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: search has a page 2",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: post lists its links",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: post has a page 2",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: page lists its links",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: page has a page 2",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: home with an argument lists its links",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: home with an argument has a page 2",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: attachment",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: attachment has one query",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: embed",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: embed has one query",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: tag",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: tag has one query",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: tag feed",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: tag feed has one query",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: category",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: category has one query",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: category feed",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: category feed has one query",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: author",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: author has one query",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: author feed",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: author feed has one query",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: year",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: year has one query",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: search",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: search has one query",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: comment on page 1",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: comment on page 1 has one query",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: comment on page 3",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: comment on page 3 has one query",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: post",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: post has one query",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: post feed",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: post feed has one query",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: post part 2",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: post part 2 has one query",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: page",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: page has one query",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: page feed",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: page feed has one query",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: page part 2",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: page part 2 has one query",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: child",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: child has one query",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: child feed",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: child feed has one query",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: child part 2",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: child part 2 has one query",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: home, page 2",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: home, page 2 has one query",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: home, list of pages",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: home, list of pages has one query",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: home, list of pages of a theme",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: home, list of pages of a theme has one query",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: tag, page 2",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: tag, page 2 has one query",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: tag, list of pages",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: tag, list of pages has one query",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: tag, list of pages of a theme",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: tag, list of pages of a theme has one query",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: author, page 2",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: author, page 2 has one query",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: author, list of pages",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: author, list of pages has one query",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: author, list of pages of a theme",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: author, list of pages of a theme has one query",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: search, page 2",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: search, page 2 has one query",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: search, list of pages",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: search, list of pages has one query",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: search, list of pages of a theme",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: search, list of pages of a theme has one query",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: post, canonical",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: post, canonical has one query",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: post, comments page 2",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: post, comments page 2 has one query",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: post, list of comment pages",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: post, list of comment pages has one query",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: page, canonical",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: page, canonical has one query",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: page, comments page 2",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: page, comments page 2 has one query",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: page, list of comment pages",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: page, list of comment pages has one query",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: home with an argument, page 2",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: home with an argument, page 2 has one query",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: home with an argument, list of pages",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: home with an argument, list of pages has one query",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: home with an argument, list of pages of a theme",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: home with an argument, list of pages of a theme has one query",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: tag, page 2: canonical",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: tag, page 2: hreflang",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: author, page 2: canonical",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: author, page 2: hreflang",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: argument with special characters, page 2",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: argument with special characters, list of pages",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: argument with special characters, list of pages of a theme",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: old address /qtrad-query-page?lang=de/",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: old address /qtrad-query-post/?lang=de/2/",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: old address /?lang=de/kategorie/qtrad-query-category/page/2/",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: old address /kategorie/qtrad-query-category/?lang=de/feed/",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: old address /?x=1&lang=de/page/2/",
+      "pass": true
+    },
+    {
+      "case": "/%postname%: old address /?lang=de//elsewhere.example/",
+      "pass": true
+    }
+  ]
+}

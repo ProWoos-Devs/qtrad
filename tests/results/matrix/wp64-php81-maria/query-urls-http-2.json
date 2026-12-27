@@ -1,0 +1,514 @@
+{
+  "passed": 127,
+  "total": 127,
+  "cases": [
+    {
+      "case": "plain: attachment link exists",
+      "pass": true
+    },
+    {
+      "case": "plain: embed link exists",
+      "pass": true
+    },
+    {
+      "case": "plain: tag link exists",
+      "pass": true
+    },
+    {
+      "case": "plain: tag feed link exists",
+      "pass": true
+    },
+    {
+      "case": "plain: category link exists",
+      "pass": true
+    },
+    {
+      "case": "plain: category feed link exists",
+      "pass": true
+    },
+    {
+      "case": "plain: author link exists",
+      "pass": true
+    },
+    {
+      "case": "plain: author feed link exists",
+      "pass": true
+    },
+    {
+      "case": "plain: year link exists",
+      "pass": true
+    },
+    {
+      "case": "plain: search link exists",
+      "pass": true
+    },
+    {
+      "case": "plain: comment on page 1 link exists",
+      "pass": true
+    },
+    {
+      "case": "plain: comment on page 3 link exists",
+      "pass": true
+    },
+    {
+      "case": "plain: post link exists",
+      "pass": true
+    },
+    {
+      "case": "plain: post feed link exists",
+      "pass": true
+    },
+    {
+      "case": "plain: post part 2 link exists",
+      "pass": true
+    },
+    {
+      "case": "plain: page link exists",
+      "pass": true
+    },
+    {
+      "case": "plain: page feed link exists",
+      "pass": true
+    },
+    {
+      "case": "plain: page part 2 link exists",
+      "pass": true
+    },
+    {
+      "case": "plain: child link exists",
+      "pass": true
+    },
+    {
+      "case": "plain: child feed link exists",
+      "pass": true
+    },
+    {
+      "case": "plain: child part 2 link exists",
+      "pass": true
+    },
+    {
+      "case": "plain: home lists its links",
+      "pass": true
+    },
+    {
+      "case": "plain: home has a page 2",
+      "pass": true
+    },
+    {
+      "case": "plain: tag lists its links",
+      "pass": true
+    },
+    {
+      "case": "plain: tag has a page 2",
+      "pass": true
+    },
+    {
+      "case": "plain: author lists its links",
+      "pass": true
+    },
+    {
+      "case": "plain: author has a page 2",
+      "pass": true
+    },
+    {
+      "case": "plain: search lists its links",
+      "pass": true
+    },
+    {
+      "case": "plain: search has a page 2",
+      "pass": true
+    },
+    {
+      "case": "plain: post lists its links",
+      "pass": true
+    },
+    {
+      "case": "plain: post has a page 2",
+      "pass": true
+    },
+    {
+      "case": "plain: page lists its links",
+      "pass": true
+    },
+    {
+      "case": "plain: page has a page 2",
+      "pass": true
+    },
+    {
+      "case": "plain: home with an argument lists its links",
+      "pass": true
+    },
+    {
+      "case": "plain: home with an argument has a page 2",
+      "pass": true
+    },
+    {
+      "case": "plain: attachment",
+      "pass": true
+    },
+    {
+      "case": "plain: attachment has one query",
+      "pass": true
+    },
+    {
+      "case": "plain: embed",
+      "pass": true
+    },
+    {
+      "case": "plain: embed has one query",
+      "pass": true
+    },
+    {
+      "case": "plain: tag",
+      "pass": true
+    },
+    {
+      "case": "plain: tag has one query",
+      "pass": true
+    },
+    {
+      "case": "plain: tag feed",
+      "pass": true
+    },
+    {
+      "case": "plain: tag feed has one query",
+      "pass": true
+    },
+    {
+      "case": "plain: category",
+      "pass": true
+    },
+    {
+      "case": "plain: category has one query",
+      "pass": true
+    },
+    {
+      "case": "plain: category feed",
+      "pass": true
+    },
+    {
+      "case": "plain: category feed has one query",
+      "pass": true
+    },
+    {
+      "case": "plain: author",
+      "pass": true
+    },
+    {
+      "case": "plain: author has one query",
+      "pass": true
+    },
+    {
+      "case": "plain: author feed",
+      "pass": true
+    },
+    {
+      "case": "plain: author feed has one query",
+      "pass": true
+    },
+    {
+      "case": "plain: year",
+      "pass": true
+    },
+    {
+      "case": "plain: year has one query",
+      "pass": true
+    },
+    {
+      "case": "plain: search",
+      "pass": true
+    },
+    {
+      "case": "plain: search has one query",
+      "pass": true
+    },
+    {
+      "case": "plain: comment on page 1",
+      "pass": true
+    },
+    {
+      "case": "plain: comment on page 1 has one query",
+      "pass": true
+    },
+    {
+      "case": "plain: comment on page 3",
+      "pass": true
+    },
+    {
+      "case": "plain: comment on page 3 has one query",
+      "pass": true
+    },
+    {
+      "case": "plain: post",
+      "pass": true
+    },
+    {
+      "case": "plain: post has one query",
+      "pass": true
+    },
+    {
+      "case": "plain: post feed",
+      "pass": true
+    },
+    {
+      "case": "plain: post feed has one query",
+      "pass": true
+    },
+    {
+      "case": "plain: post part 2",
+      "pass": true
+    },
+    {
+      "case": "plain: post part 2 has one query",
+      "pass": true
+    },
+    {
+      "case": "plain: page",
+      "pass": true
+    },
+    {
+      "case": "plain: page has one query",
+      "pass": true
+    },
+    {
+      "case": "plain: page feed",
+      "pass": true
+    },
+    {
+      "case": "plain: page feed has one query",
+      "pass": true
+    },
+    {
+      "case": "plain: page part 2",
+      "pass": true
+    },
+    {
+      "case": "plain: page part 2 has one query",
+      "pass": true
+    },
+    {
+      "case": "plain: child",
+      "pass": true
+    },
+    {
+      "case": "plain: child has one query",
+      "pass": true
+    },
+    {
+      "case": "plain: child feed",
+      "pass": true
+    },
+    {
+      "case": "plain: child feed has one query",
+      "pass": true
+    },
+    {
+      "case": "plain: child part 2",
+      "pass": true
+    },
+    {
+      "case": "plain: child part 2 has one query",
+      "pass": true
+    },
+    {
+      "case": "plain: home, page 2",
+      "pass": true
+    },
+    {
+      "case": "plain: home, page 2 has one query",
+      "pass": true
+    },
+    {
+      "case": "plain: home, list of pages",
+      "pass": true
+    },
+    {
+      "case": "plain: home, list of pages has one query",
+      "pass": true
+    },
+    {
+      "case": "plain: home, list of pages of a theme",
+      "pass": true
+    },
+    {
+      "case": "plain: home, list of pages of a theme has one query",
+      "pass": true
+    },
+    {
+      "case": "plain: tag, page 2",
+      "pass": true
+    },
+    {
+      "case": "plain: tag, page 2 has one query",
+      "pass": true
+    },
+    {
+      "case": "plain: tag, list of pages",
+      "pass": true
+    },
+    {
+      "case": "plain: tag, list of pages has one query",
+      "pass": true
+    },
+    {
+      "case": "plain: tag, list of pages of a theme",
+      "pass": true
+    },
+    {
+      "case": "plain: tag, list of pages of a theme has one query",
+      "pass": true
+    },
+    {
+      "case": "plain: author, page 2",
+      "pass": true
+    },
+    {
+      "case": "plain: author, page 2 has one query",
+      "pass": true
+    },
+    {
+      "case": "plain: author, list of pages",
+      "pass": true
+    },
+    {
+      "case": "plain: author, list of pages has one query",
+      "pass": true
+    },
+    {
+      "case": "plain: author, list of pages of a theme",
+      "pass": true
+    },
+    {
+      "case": "plain: author, list of pages of a theme has one query",
+      "pass": true
+    },
+    {
+      "case": "plain: search, page 2",
+      "pass": true
+    },
+    {
+      "case": "plain: search, page 2 has one query",
+      "pass": true
+    },
+    {
+      "case": "plain: search, list of pages",
+      "pass": true
+    },
+    {
+      "case": "plain: search, list of pages has one query",
+      "pass": true
+    },
+    {
+      "case": "plain: search, list of pages of a theme",
+      "pass": true
+    },
+    {
+      "case": "plain: search, list of pages of a theme has one query",
+      "pass": true
+    },
+    {
+      "case": "plain: post, canonical",
+      "pass": true
+    },
+    {
+      "case": "plain: post, canonical has one query",
+      "pass": true
+    },
+    {
+      "case": "plain: post, comments page 2",
+      "pass": true
+    },
+    {
+      "case": "plain: post, comments page 2 has one query",
+      "pass": true
+    },
+    {
+      "case": "plain: post, list of comment pages",
+      "pass": true
+    },
+    {
+      "case": "plain: post, list of comment pages has one query",
+      "pass": true
+    },
+    {
+      "case": "plain: page, canonical",
+      "pass": true
+    },
+    {
+      "case": "plain: page, canonical has one query",
+      "pass": true
+    },
+    {
+      "case": "plain: page, comments page 2",
+      "pass": true
+    },
+    {
+      "case": "plain: page, comments page 2 has one query",
+      "pass": true
+    },
+    {
+      "case": "plain: page, list of comment pages",
+      "pass": true
+    },
+    {
+      "case": "plain: page, list of comment pages has one query",
+      "pass": true
+    },
+    {
+      "case": "plain: home with an argument, page 2",
+      "pass": true
+    },
+    {
+      "case": "plain: home with an argument, page 2 has one query",
+      "pass": true
+    },
+    {
+      "case": "plain: home with an argument, list of pages",
+      "pass": true
+    },
+    {
+      "case": "plain: home with an argument, list of pages has one query",
+      "pass": true
+    },
+    {
+      "case": "plain: home with an argument, list of pages of a theme",
+      "pass": true
+    },
+    {
+      "case": "plain: home with an argument, list of pages of a theme has one query",
+      "pass": true
+    },
+    {
+      "case": "plain: tag, page 2: canonical",
+      "pass": true
+    },
+    {
+      "case": "plain: tag, page 2: hreflang",
+      "pass": true
+    },
+    {
+      "case": "plain: author, page 2: canonical",
+      "pass": true
+    },
+    {
+      "case": "plain: author, page 2: hreflang",
+      "pass": true
+    },
+    {
+      "case": "plain: argument with special characters, page 2",
+      "pass": true
+    },
+    {
+      "case": "plain: argument with special characters, list of pages",
+      "pass": true
+    },
+    {
+      "case": "plain: argument with special characters, list of pages of a theme",
+      "pass": true
+    },
+    {
+      "case": "plain: old address of an author",
+      "pass": true
+    }
+  ]
+}

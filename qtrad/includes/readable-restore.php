@@ -566,11 +566,11 @@ function qtrad_readable_bring_back( $current, $goal, $langs, $must ) {
 		if ( null === $current || empty( $there[ $lang ] ) || ! empty( $has[ $lang ] ) ) {
 			$is = null === $current || empty( $there[ $lang ] ) ? array() : qtrad_readable_text( qtrad_language_blocks( $goal ), $lang );
 			if ( $is && $must ) {
-				$words = array_filter( array_map( function ( $piece ) use ( $is ) { return trim( wp_strip_all_tags( substr( $is['text'], $piece[0], $piece[1] - $piece[0] ) ) ); }, $is['own'] ), 'strlen' );
-				$now   = wp_strip_all_tags( qtrad_readable_text( qtrad_language_blocks( $current ), $lang )['text'] );
-				$found = array_filter( $words, function ( $word ) use ( $now ) { return false !== strpos( $now, $word ); } );
-				// The language is there, but with nothing of what is to be brought back.
-				$current = $words && ! $found ? null : $current;
+				$own   = implode( ' ', array_map( function ( $piece ) use ( $is ) { return substr( $is['text'], $piece[0], $piece[1] - $piece[0] ); }, $is['own'] ) );
+				$words = array_diff_key( qtrad_readable_words( $own ), qtrad_readable_words( implode( ' ', array_column( $shared, 'text' ) ) ) );
+				$now   = qtrad_readable_words( qtrad_readable_text( qtrad_language_blocks( $current ), $lang )['text'] );
+				// The language is there, but with next to nothing of what is to be brought back.
+				$current = $words && 2 * count( array_intersect_key( $words, $now ) ) < count( $words ) ? null : $current;
 			}
 			continue;
 		}

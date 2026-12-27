@@ -966,6 +966,17 @@ function qtrad_readable_blank_kept( $changes, $original, $blocks ) {
 					}
 					$at += strlen( $item['text'] );
 				}
+				// With what is new in that language, such as a paragraph below its heading.
+				$spot  = array( strlen( $sides[0] ), strlen( $sides[0] ) + strlen( $gone ) );
+				$edits = array_filter( $changes, function ( $own ) use ( $lang ) { return ! $own['all'] && (string) $own['lang'] === (string) $lang && PHP_INT_MAX !== $own['to']; } );
+				usort( $edits, function ( $one, $two ) { return $two['from'] - $one['from']; } );
+				foreach ( $edits as $own ) {
+					if ( $own['to'] <= $spot[0] || ( $own['from'] === $own['to'] && $own['from'] < $spot[1] ) ) {
+						$sides[0] = substr_replace( $sides[0], $own['text'], min( $own['from'], $spot[0] ), $own['to'] <= $spot[0] ? $own['to'] - $own['from'] : 0 );
+					} elseif ( $own['from'] >= $spot[1] ) {
+						$sides[1] = substr_replace( $sides[1], $own['text'], $own['from'] - $spot[1], $own['to'] - $own['from'] );
+					}
+				}
 				$space = array( substr( $sides[0], strlen( rtrim( $sides[0] ) ) ), substr( $sides[1], 0, strspn( $sides[1], " \t\r\n" ) ) );
 				if ( (string) $lang !== (string) $change['by'] && $needed( $sides[0], $sides[1] ) && preg_match( $blank, $space[0] . $gone . $space[1] ) && ! preg_match( $blank, $space[0] . $change['text'] . $space[1] ) ) {
 					$changes[ $n ]['not'][ $lang ] = true;
@@ -2047,9 +2058,12 @@ function qtrad_readable_same_kind( $gone, $new ) {
 	if ( array_intersect( $media[0], $media[1] ) ) {
 		return true;
 	}
+	// Dates are no phone number.
+	$digits = function ( $text ) { return preg_match_all( '~\d~', preg_replace( '~\b\d{1,2}[./-]\d{1,2}[./-]\d{2,4}\b|\b\d{4}-\d{2}-\d{2}\b~', '', $text ) ); };
+	$mail   = '~[^\s@]@[^\s@]+\.\w~u';
 	foreach ( $rows[0] as $one ) {
 		foreach ( $rows[1] as $two ) {
-			if ( ( preg_match_all( '~\d~', $one ) >= 6 && preg_match_all( '~\d~', $two ) >= 6 ) || ( false !== strpos( $one, '@' ) && false !== strpos( $two, '@' ) ) || qtrad_readable_alike( $one, $two ) || qtrad_readable_other_figures( $one, $two ) ) {
+			if ( ( $digits( $one ) >= 6 && $digits( $two ) >= 6 ) || ( preg_match( $mail, $one ) && preg_match( $mail, $two ) ) || qtrad_readable_alike( $one, $two ) || qtrad_readable_other_figures( $one, $two ) ) {
 				return true;
 			}
 		}
@@ -2063,7 +2077,8 @@ function qtrad_readable_other_figures( $one, $two ) {
 	foreach ( array( $one, $two ) as $text ) {
 		$words[] = preg_grep( '~\p{N}~u', array_map( 'strval', array_keys( qtrad_readable_words( qtrad_readable_plain( $text ) ) ) ), PREG_GREP_INVERT );
 	}
-	return $words[0] && array_values( $words[0] ) === array_values( $words[1] ) && qtrad_readable_kinds( $one ) === qtrad_readable_kinds( $two );
+	$figures = preg_match( '~\d~', qtrad_readable_plain( $one ) ) && preg_match( '~\d~', qtrad_readable_plain( $two ) );
+	return ( $words[0] || $figures ) && array_values( $words[0] ) === array_values( $words[1] ) && qtrad_readable_kinds( $one ) === qtrad_readable_kinds( $two );
 }
 
 /** @return bool[] The words of a text as keys, and what tells pictures, links and blocks without text apart. */
@@ -4166,7 +4181,7 @@ function qtrad_readable_border( $short, $rest, $new ) {
 	$tight = array_map( function ( $text ) { return preg_replace( '~[ \t\r\n]+~', '', $text ); }, array( $short, $rest, $new ) );
 	$near  = array( substr( $tight[0], -40 ), substr( $tight[1], 0, 40 ) );
 	if ( strlen( $near[0] ) < 4 || strlen( $near[1] ) < 4 || 1 !== substr_count( $tight[2], $near[0] . $near[1] ) || 1 !== substr_count( $tight[0] . $tight[1], $near[0] . $near[1] ) ) {
-		return null;
+		return qtrad_readable_border_line( $short, $rest, $new );
 	}
 	$count = strpos( $tight[2], $near[0] . $near[1] ) + strlen( $near[0] );
 	for ( $at = 0; $count > 0; $at++ ) {
@@ -4174,6 +4189,61 @@ function qtrad_readable_border( $short, $rest, $new ) {
 	}
 	// Not in the middle of a group or quote that is around both now.
 	return qtrad_readable_is_balanced( substr( $new, 0, $at ) ) || ! qtrad_readable_is_balanced( $short ) ? $at : null;
+}
+
+/**
+ * The same line by line, for words that were edited right beside the border.
+ *
+ * @return int|null Null when something came in at the border, or lines were joined or written anew there.
+ */
+function qtrad_readable_border_line( $short, $rest, $new ) {
+	$tags  = '</?(?:h[1-6]|p|ul|ol|li|dl|dt|dd|table|thead|tbody|tfoot|tr|td|th|blockquote|div|pre|figure|figcaption|details|summary)\b[^<>]*>';
+	$lines = function ( $text ) use ( $tags ) {
+		$list = array();
+		foreach ( preg_split( '~\n|(' . $tags . '|<!--.*?-->)~is', $text, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_OFFSET_CAPTURE ) as $line ) {
+			if ( '' !== trim( $line[0] ) ) {
+				$list[] = array( trim( preg_replace( '~\s+~', ' ', $line[0] ) ), $line[1] + strspn( $line[0], " \t\r\n" ) );
+			}
+		}
+		return $list;
+	};
+	$above = array_column( $lines( $short ), 0 );
+	$below = array_column( $lines( $rest ), 0 );
+	$now   = $lines( $new );
+	$is    = array_column( $now, 0 );
+	$was   = array_merge( $above, $below );
+	$text  = function ( $line ) { return '<' !== $line[0]; };
+	$size  = count( $above );
+	$at    = $size;
+	if ( ! $above || ! $below || ( count( $was ) !== count( $is ) && array_filter( array_intersect( $above, $below ), $text ) ) ) {
+		return null;
+	}
+	foreach ( qtrad_readable_differences( $was, $is ) as $gap ) {
+		if ( $gap[0] > $size ) {
+			break;
+		}
+		if ( $gap[1] < $size ) {
+			$at = $size + $gap[3] - $gap[1];
+			continue;
+		}
+		if ( $gap[2] === $gap[3] && $gap[0] < $gap[1] && ( $gap[0] === $size || $gap[1] === $size ) && ! array_filter( array_intersect( array_slice( $was, $gap[0], $gap[1] - $gap[0] ), $is ), $text ) ) {
+			// Only taken away, on one side of it, and not put somewhere else.
+			$at = $gap[2];
+			continue;
+		}
+		if ( $gap[1] - $gap[0] !== $gap[3] - $gap[2] ) {
+			return null;
+		}
+		for ( $i = 0; $i < $gap[1] - $gap[0]; $i++ ) {
+			$pair = array( $was[ $gap[0] + $i ], $is[ $gap[2] + $i ] );
+			if ( $pair[0] !== $pair[1] && ( ! $text( $pair[0] ) || ! $text( $pair[1] ) || ! qtrad_readable_alike( $pair[0], $pair[1] ) ) ) {
+				return null;
+			}
+		}
+		$at = $gap[2] + $size - $gap[0];
+	}
+	$at = isset( $now[ $at ] ) ? $now[ $at ][1] : strlen( $new );
+	return qtrad_readable_is_balanced( substr( $new, 0, $at ) ) && qtrad_readable_is_balanced( substr( $new, $at ) ) ? $at : null;
 }
 
 /**
@@ -4447,7 +4517,14 @@ function qtrad_readable_section_changes( &$merge, $row, $lang, $text, $blocks, $
 				foreach ( $touched as $part ) {
 					$whole += $wide( $part, $change );
 				}
-				$changes[] = qtrad_readable_change( $lang, $place( $start ), $place( $start ), $change[2], $region + $whole );
+				$at    = $place( $start );
+				$after = substr( $text, $at );
+				$next  = array( ltrim( substr( $body, $start ) ), ltrim( $after ) );
+				if ( ! $blocks && $start === $end && preg_match( '~(?:^|>)\s*$~D', substr( $body, 0, $start ) ) && preg_match( '~\S[ \t]*$~D', $change[2] ) && ! preg_match( '~>\s*$~D', $change[2] ) && ! preg_match( '~^\s*(?:\n\s*\n|$|</?(?:h[1-6]|ul|ol|dl|table|blockquote|div|p|figure|pre)\b)~iD', $after ) && preg_match( '~^\s*\n~', $after ) && substr( $next[0], 0, 20 ) !== substr( $next[1], 0, 20 ) ) {
+					// The accordion does not show what stands behind it for all languages: that is another paragraph.
+					$change[2] .= "\n";
+				}
+				$changes[] = qtrad_readable_change( $lang, $at, $at, $change[2], $region + $whole );
 			}
 		}
 	} else {
@@ -4932,7 +5009,7 @@ function qtrad_readable_apply( $original, $changes, $main = '' ) {
 
 	$languages = $found + array_fill_keys( array_filter( array_column( $added, 'lang' ) ), true );
 	$pieces    = qtrad_readable_pieces( $items, $removed, $added, $regions, $languages, $total );
-	$pieces    = '' === $main ? $pieces : qtrad_readable_space_around( $pieces, $languages, (string) $main );
+	$pieces    = '' === $main ? $pieces : qtrad_readable_still_apart( qtrad_readable_space_around( $pieces, $languages, (string) $main ), $languages, (string) $main );
 	$value     = qtrad_readable_serialize( qtrad_readable_markers( $original ), $pieces, $regions, $languages );
 	$back      = '' === $value ? array() : qtrad_language_blocks( $value );
 	foreach ( $languages as $lang => $yes ) {
@@ -4974,6 +5051,60 @@ function qtrad_readable_space_around( $pieces, $languages, $main ) {
 					array_splice( $pieces, 1 === $step ? $i + 1 : $i, 0, array( array( 'lang' => (string) $lang, 'text' => "\n\n", 'not' => array(), 'gone' => false ) + $piece ) );
 				}
 			}
+		}
+	}
+	return $pieces;
+}
+
+/** Two paragraphs a language keeps stay two when the blank line between them went with something that was taken out for all. */
+function qtrad_readable_still_apart( $pieces, $languages, $main ) {
+	$block = 'h[1-6]|ul|ol|li|dl|dt|dd|table|thead|tbody|tr|td|th|blockquote|div|p|figure|figcaption|pre|br|details|summary';
+	$ends  = '~(?:</?(?:' . $block . ')\b[^<>]*>|-->)\s*$~iD';
+	$opens = '~^\s*(?:</?(?:' . $block . ')\b|<!--)~i';
+	// Whether the main language has a list, a heading or nothing on one side there, so that one line end was enough for it.
+	$alone = function ( $at ) use ( &$pieces, $main, $ends, $opens ) {
+		$sides = array( '', '' );
+		for ( $i = $at - 1; $i >= 0 && ( '' === trim( $sides[0] ) || strlen( $sides[0] ) < 200 ); $i-- ) {
+			$sides[0] = ( qtrad_readable_reads( $pieces[ $i ], $main ) ? $pieces[ $i ]['text'] : '' ) . $sides[0];
+		}
+		for ( $i = $at; isset( $pieces[ $i ] ) && ( '' === trim( $sides[1] ) || strlen( $sides[1] ) < 50 ); $i++ ) {
+			$sides[1] .= qtrad_readable_reads( $pieces[ $i ], $main ) ? $pieces[ $i ]['text'] : '';
+		}
+		return '' === trim( $sides[0] ) || '' === trim( $sides[1] ) || preg_match( $ends, $sides[0] ) || preg_match( $opens, $sides[1] );
+	};
+	foreach ( array_keys( $languages ) as $lang ) {
+		$last = '';
+		$gone = '';
+		$all  = '';
+		$old  = '';
+		for ( $i = 0; (string) $lang !== $main && $i < count( $pieces ); $i++ ) {
+			$piece = $pieces[ $i ];
+			if ( '' !== $piece['marker'] || '' === $piece['text'] ) {
+				continue;
+			}
+			$mine = '' === $piece['new'] && in_array( $piece['lang'], array( '', (string) $lang ), true );
+			if ( ! qtrad_readable_reads( $piece, (string) $lang ) ) {
+				$old  .= $mine ? $piece['text'] : '';
+				$gone .= $mine ? $piece['text'] : '';
+				$all  .= '' === $piece['new'] && '' === $piece['lang'] && ! qtrad_readable_reads( $piece, $main ) ? $piece['text'] : '';
+				continue;
+			}
+			if ( '' === trim( $piece['text'] ) ) {
+				$last = substr( $last . $piece['text'], -300 );
+				$old .= $mine ? $piece['text'] : '';
+				continue;
+			}
+			$space = substr( $last, strlen( rtrim( $last ) ) ) . substr( $piece['text'], 0, strspn( $piece['text'], " \t\r\n" ) );
+			$lines = substr_count( $space, "\n" );
+			$old  .= $mine ? substr( $piece['text'], 0, strspn( $piece['text'], " \t\r\n" ) ) : '';
+			if ( '' !== trim( $last ) && $lines < 2 && ! preg_match( $ends, $last ) && ! preg_match( '~<(?!img\b|/)[a-z][^<>]*(?<!/)>\s*$~iD', $last ) && ! preg_match( $opens, $piece['text'] ) && ( ( '' === $space && preg_match( '~\n\s*\n~', $gone ) ) || ( 1 === $lines && false !== strpos( $all, "\n" ) && preg_match( '~\n\s*\n~', $old ) && $alone( $i ) ) ) ) {
+				array_splice( $pieces, $i, 0, array( array( 'lang' => (string) $lang, 'text' => $lines ? "\n" : "\n\n", 'not' => array(), 'gone' => false ) + $piece ) );
+				++$i;
+			}
+			$last = substr( $last . $piece['text'], -300 );
+			$gone = '';
+			$all  = '';
+			$old  = $mine ? substr( $piece['text'], strlen( rtrim( $piece['text'] ) ) ) : '';
 		}
 	}
 	return $pieces;

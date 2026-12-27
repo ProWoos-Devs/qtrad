@@ -2,10 +2,17 @@
 
 All notable changes to **qTrad** are documented in this file. From 1.3.0 on, the same entries appear in the Changelog section of `qtrad/readme.txt`. Versions 1.0.0 to 1.2.1 are the builds made before this repository existed.
 
+## [1.14.10] - 2026-12-27
+
+- Sites with the language in the query (?lang=de), which includes sites with plain permalinks: links to pages, to numbered pages of posts, lists and comments, to feeds and to authors are built correctly. Before, WordPress's additions ended up behind the language, as in /category/news/?lang=de/page/2/. Some of these links only worked through a redirect, others led to the home page or to page 1. Addresses published in the old form are redirected to the right page.
+- Sites with the language in the query: links use the translated base of a category, tag or post type directly instead of through a redirect.
+- Sites on a port of their own, such as development servers, with translated slugs: page 2 of a list no longer redirects to an address without the port.
+
 ## [1.14.9] - 2026-12-27
 
 - Complianz: the cookie banner, the text on blocked content, the cookie policy with its checkboxes and content that waits for consent are shown in the visitor's language instead of with raw language markers. The banner's policy links lead to the page in that language.
 - Complianz: a choice made in one language counts for all languages of the site. On sites with the language in the path, a denial made while browsing under a language path is kept for the whole site, and visitors who only gave their consent there are asked once more.
+- Thanks to @leslierad for reporting the Complianz problem.
 
 ## [1.14.8] - 2026-12-25
 

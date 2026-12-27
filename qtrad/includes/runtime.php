@@ -352,6 +352,44 @@ function qtrad_strip_query_lang( $query ) {
 }
 
 /**
+ * WordPress adds page numbers, feeds and the closing slash to the end of an
+ * address that already carries the language: /page/?lang=de/2/. Move what was
+ * added to its place and the language to the end, where qtrad_url_for_language()
+ * puts it: /page/2/?lang=de. Other addresses come back unchanged.
+ */
+function qtrad_repair_query_url( $url ) {
+	if ( ! is_string( $url ) || false === strpos( $url, 'lang=' ) || ! preg_match( '~^([^?#]*)\?((?:[^#]*?&)?)lang=([a-z]{2,3})(?=[/?&]|%2F)((?:%\#%|[^&#])*)([^#]*)(#.*)?$~is', $url, $match ) || ! qtrad_is_enabled( strtolower( $match[3] ) ) ) {
+		return $url;
+	}
+	// add_query_arg() has encoded what was added before it ran.
+	$added = 0 === stripos( $match[4], '%2F' ) ? urldecode( $match[4] ) : $match[4];
+	$added = explode( '?', $added, 2 );
+	$parts = qtrad_parse_local_url( $match[1] );
+	if ( ! $parts || ! qtrad_is_local_url( $parts ) ) {
+		return $url;
+	}
+	$path  = '' !== $added[0] ? rtrim( $match[1], '/' ) . '/' . ltrim( $added[0], '/' ) : $match[1];
+	$query = array_filter( array( trim( $match[2], '&' ), isset( $added[1] ) ? $added[1] : '', qtrad_strip_query_lang( trim( $match[5], '&' ) ), 'lang=' . $match[3] ), 'strlen' );
+	return $path . '?' . implode( '&', $query ) . ( isset( $match[6] ) ? $match[6] : '' );
+}
+
+/** The same for the links between the pages of a post, which WordPress filters as HTML. */
+function qtrad_repair_query_link( $html ) {
+	if ( ! is_string( $html ) || false === strpos( $html, 'lang=' ) ) {
+		return $html;
+	}
+	return preg_replace_callback(
+		'~(\shref=")([^"]*)(")~i',
+		function ( $match ) {
+			$url   = wp_specialchars_decode( str_replace( '&#038;', '&', $match[2] ) );
+			$fixed = qtrad_repair_query_url( $url );
+			return $fixed === $url ? $match[0] : $match[1] . esc_url( $fixed ) . $match[3];
+		},
+		$html
+	);
+}
+
+/**
  * Path URLs need the web server to rewrite. Plain permalinks and /index.php/
  * permalinks (the same test as WP_Rewrite::using_index_permalinks()) work
  * without it, so those sites get query URLs.
@@ -411,6 +449,17 @@ function qtrad_normalize_request() {
 	$uri = qtrad_request_uri();
 	$GLOBALS['qtrad_original_uri'] = $uri;
 	$parts = qtrad_parse_local_url( '' );
+	// Addresses such as /page/?lang=de/2/ were published by earlier versions and are still built by code that extends a permalink.
+	$method = isset( $_SERVER['REQUEST_METHOD'] ) && is_string( $_SERVER['REQUEST_METHOD'] ) ? strtoupper( sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) ) : 'GET';
+	if ( in_array( $method, array( 'GET', 'HEAD' ), true ) && preg_match( '~(?:^|&)lang=([a-z]{2,3})[/?]~i', $parts['query'], $match ) && ! qtrad_is_rest_request() && ! qtrad_is_api_request() && ! qtrad_is_neutral_path( $parts['path'] ) ) {
+		$requested = qtrad_assemble_url( $parts );
+		$repaired  = qtrad_repair_query_url( $requested );
+		if ( $repaired !== $requested ) {
+			add_filter( 'allowed_redirect_hosts', 'qtrad_allowed_redirect_hosts' );
+			wp_safe_redirect( qtrad_convert_url( $repaired, $match[1] ), 302, 'qTrad' );
+			exit;
+		}
+	}
 	$rel = qtrad_relative_path( $parts['path'] );
 	$bare = qtrad_strip_path_language( $rel );
 	$mode = (int) qtrad_config( 'url_mode' );
@@ -445,7 +494,6 @@ function qtrad_normalize_request() {
 	$target = qtrad_url_for_language( '', $lang, ! qtrad_config( 'hide_default_language' ) || $lang !== qtrad_default_language() );
 	global $q_config; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- qTranslate's public configuration global.
 	$q_config['url_info'] = array_merge( $parts, array( 'url' => $target, 'original_url' => qtrad_assemble_url( $parts ), 'wp-path' => $bare, 'language' => $lang, 'doing_front_end' => true ) );
-	$method = isset( $_SERVER['REQUEST_METHOD'] ) && is_string( $_SERVER['REQUEST_METHOD'] ) ? strtoupper( sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) ) : 'GET';
 	$current = ( is_ssl() ? 'https' : 'http' ) . '://' . qtrad_request_host() . $uri;
 	if ( $is_home && ! $explicit ) {
 		// The default-language 200 response is personalized too, not just redirects.
@@ -495,6 +543,14 @@ function qtrad_filter_home_url( $url, $path = '' ) {
 function qtrad_filter_redirect_canonical( $redirect, $requested ) {
 	if ( ! $redirect ) {
 		return $redirect;
+	}
+	$redirect = qtrad_repair_query_url( $redirect );
+	$home     = qtrad_home_parts();
+	$parts    = qtrad_parse_local_url( $redirect );
+	if ( $home['port'] && $parts && ! $parts['port'] && $parts['host'] === $home['host'] ) {
+		// Core builds the addresses of numbered pages and feeds without the port of the site.
+		$parts['port'] = $home['port'];
+		$redirect      = qtrad_assemble_url( $parts );
 	}
 	$strip = function ( $url ) {
 		return qtrad_url_for_language( $url, qtrad_default_language(), false );
@@ -667,6 +723,29 @@ function qtrad_register_front_filters() {
 		add_filter( 'option_blogdescription', $title, 0 );
 	}
 	add_filter( 'home_url', 'qtrad_filter_home_url', 0, 2 );
+	foreach (
+		array(
+			'user_trailingslashit',
+			'author_link',
+			'get_pagenum_link',
+			'paginate_links',
+			'get_comments_pagenum_link',
+			'get_comment_link',
+			'get_canonical_url',
+			'post_comments_feed_link',
+			'category_feed_link',
+			'tag_feed_link',
+			'taxonomy_feed_link',
+			'author_feed_link',
+			'post_type_archive_feed_link',
+			'search_feed_link',
+			'post_embed_url',
+			'trackback_url',
+		) as $filter
+	) {
+		add_filter( $filter, 'qtrad_repair_query_url', 0 );
+	}
+	add_filter( 'wp_link_pages_link', 'qtrad_repair_query_link', 0 );
 	add_filter( 'do_parse_request', 'qtrad_parse_request_start', PHP_INT_MAX );
 	add_action( 'parse_request', 'qtrad_parse_request_end', 0 );
 	add_filter( 'redirect_canonical', 'qtrad_filter_redirect_canonical', 10, 2 );

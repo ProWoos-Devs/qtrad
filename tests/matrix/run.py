@@ -238,6 +238,19 @@ $table_prefix = 'qtrad_'; if (!defined('ABSPATH')) define('ABSPATH', __DIR__ . '
                 command(php + ['tests/complianz.php', '/site', '--clean-up'])
             run_learndash(cell, site, php, wp_version, browser)
             command(php + ['tests/matrix/select-seo.php', '/site', 'core'])
+        # The language in the query, with every kind of permalink.
+        cases = []
+        for number, structure in enumerate(('/%postname%/', '/%postname%', '', '/index.php/%postname%/')):
+            print(f"{cell['id']}: query URLs {structure or 'plain'}", flush=True)
+            fixture = output / f'query-urls-{number}.json'
+            fixture.write_text(command(php + ['tests/query-urls.php', '/site', structure]).stdout)
+            result = command(['python3', str(ROOT / 'tests/query-urls-http.py'), str(fixture)], check=False)
+            (output / f'query-urls-http-{number}.json').write_text(result.stdout)
+            (output / f'query-urls-http-{number}.stderr.log').write_text(result.stderr)
+            if result.returncode: raise RuntimeError('Query URL checks failed')
+            cases += json.loads(result.stdout)['cases']
+        report['suites']['query-urls'] = {'passed': len(cases), 'total': len(cases), 'cases': cases}
+        command(php + ['tests/query-urls.php', '/site', '--clean-up'])
         if browser and cell.get('browser'):
             # SEO fixtures deliberately change site options; recreate browser context.
             result = command(php + ['tests/wordpress.php', '/site', '--prepare-browser'])

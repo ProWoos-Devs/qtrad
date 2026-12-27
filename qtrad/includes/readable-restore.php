@@ -1193,7 +1193,7 @@ function qtrad_readable_later( $current, $restored, $new, $again = false ) {
 	};
 	foreach ( array_diff_key( array_intersect_key( $langs, $has ), $keep ) as $lang => $yes ) {
 		$less = qtrad_readable_without_language( $restored, (string) $lang );
-		$mine = $own( $now, (string) $lang ) === $own( $old, (string) $lang ) || qtrad_readable_text_hash( qtrad_readable_text( $now, $lang )['text'] ) === qtrad_readable_text_hash( qtrad_readable_text( $old, $lang )['text'] );
+		$mine = $own( $now, (string) $lang ) === $own( $old, (string) $lang ) || qtrad_readable_text_hash( qtrad_readable_text( $now, $lang )['text'] ) === qtrad_readable_text_hash( qtrad_readable_text( $old, $lang )['text'] ) || qtrad_readable_looks_same( qtrad_readable_text( $old, $lang )['text'], qtrad_readable_text( $now, $lang )['text'] );
 		if ( ! $mine && $again ) {
 			// Perhaps it was removed, and the editor has written it again.
 			continue;
@@ -1233,6 +1233,10 @@ function qtrad_readable_later( $current, $restored, $new, $again = false ) {
 	}
 	$twice = $has || ! $plain;
 	foreach ( $twice ? $langs : array() as $lang => $yes ) {
+		if ( qtrad_readable_looks_same( qtrad_readable_text( $old, $lang )['text'], qtrad_readable_text( $now, $lang )['text'] ) ) {
+			// Only saved again. The visual editor puts other blank lines between the paragraphs.
+			continue;
+		}
 		$parts = array( $paras( $old, $lang ), $paras( $later, $lang ), $paras( $now, $lang ) );
 		foreach ( array_diff( $parts[1], $parts[0] ) as $add ) {
 			foreach ( $parts[0] as $part ) {

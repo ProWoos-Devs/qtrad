@@ -238,11 +238,12 @@ function qtrad_readable_is_bare( $row, $text ) {
 /**
  * How often a text has each of its words.
  *
- * @param int $kind 0: words and addresses, 1: tags and block settings, 2: words with the one before, which tells their order.
+ * @param int $kind 0: words and addresses, 1: opening tags and block settings, each with the word behind it, 2: words with the one before, which tells their order.
  */
 function qtrad_readable_word_counts( $text, $kind = 0 ) {
 	$counts = array();
 	$last   = '';
+	$tags   = array();
 	$add    = function ( $word ) use ( &$counts ) {
 		// Long ones as hashes, so that the questions stay small.
 		$word            = strlen( $word ) > 32 ? md5( $word ) : $word;
@@ -251,15 +252,22 @@ function qtrad_readable_word_counts( $text, $kind = 0 ) {
 	// One after the other, as in qtrad_readable_words().
 	preg_replace_callback(
 		'~<!--.*?-->|<[^<>]*>|[\p{L}\p{M}\p{N}_]+~us',
-		function ( $match ) use ( $kind, $add, &$last ) {
+		function ( $match ) use ( $kind, $add, &$last, &$tags ) {
 			$word = $match[0];
 			if ( '<' !== $word[0] ) {
 				if ( 1 !== $kind ) {
 					$add( $kind ? $last . ' ' . $word : $word );
 				}
+				foreach ( $tags as $tag ) {
+					$add( $tag . ' ' . $word );
+				}
+				$tags = array();
 				$last = $word;
 			} elseif ( 1 === $kind ) {
-				$add( $word );
+				// Without the word another paragraph somewhere else would count as this one.
+				if ( ! preg_match( '~^<(?:/|!--\s+/wp:)~', $word ) ) {
+					$tags[] = $word;
+				}
 			} elseif ( ! $kind && preg_match_all( '~\b(?:src|href)\s*=\s*(?:"[^"]+"|\'[^\']+\')~i', $word, $found ) ) {
 				array_map( $add, $found[0] );
 			}
@@ -267,6 +275,7 @@ function qtrad_readable_word_counts( $text, $kind = 0 ) {
 		},
 		$text
 	);
+	array_map( $add, $tags );
 	return $counts;
 }
 
@@ -315,10 +324,11 @@ function qtrad_readable_text_hash( $text ) {
  * Whether a text is at least as much like it was before an answer as after it.
  *
  * @param string|null $goal The text with all answers. Another one can have the same words.
+ * @param bool        $less Only whether it lacks, compared with that text, what the answer has changed.
  */
-function qtrad_readable_is_before( $was, $text, $goal = null ) {
+function qtrad_readable_is_before( $was, $text, $goal = null, $less = false ) {
 	if ( ! $was['words'] ) {
-		return qtrad_readable_text_hash( $text ) === $was['hash'];
+		return ! $less && qtrad_readable_text_hash( $text ) === $was['hash'];
 	}
 	$counts = qtrad_readable_word_counts( $text, $was['kind'] );
 	$all    = null === $goal ? array() : qtrad_readable_word_counts( $goal, $was['kind'] );
@@ -326,8 +336,8 @@ function qtrad_readable_is_before( $was, $text, $goal = null ) {
 	foreach ( $was['words'] as $word ) {
 		$count = isset( $counts[ $word[0] ] ) ? $counts[ $word[0] ] : 0;
 		$there = isset( $all[ $word[0] ] ) ? $all[ $word[0] ] : 0;
-		$less  = null !== $goal && ( $word[2] > $word[1] ? $there - $count >= $word[2] - $word[1] : $count - $there >= $word[1] - $word[2] );
-		$back += $less || ( $word[2] > $word[1] ? $count <= $word[1] : $count >= $word[1] );
+		$lacks = null !== $goal && ( $word[2] > $word[1] ? $there - $count >= $word[2] - $word[1] : $count - $there >= $word[1] - $word[2] );
+		$back += $lacks || ( ! $less && ( $word[2] > $word[1] ? $count <= $word[1] : $count >= $word[1] ) );
 	}
 	return 2 * $back >= count( $was['words'] );
 }
@@ -347,10 +357,10 @@ function qtrad_readable_lost_languages( $rows, $field, $text ) {
 	}
 	$parts = array( qtrad_language_blocks( $text ), qtrad_language_blocks( $restored ) );
 	$langs = array( array_filter( qtrad_readable_languages( $text ) ), array_filter( qtrad_readable_languages( $restored ) ) );
-	$is    = function ( $which, $was, $lang ) use ( $parts, $langs ) {
+	$is    = function ( $which, $was, $lang, $less = false ) use ( $parts, $langs ) {
 		// A text that had no languages can have been translated since. Then it is enough in one of them.
 		foreach ( '' === (string) $lang && $langs[ $which ] ? $langs[ $which ] : array( $lang => true ) as $one => $yes ) {
-			if ( ! qtrad_readable_is_before( $was, qtrad_readable_text( $parts[ $which ], $one )['text'], $which ? null : qtrad_readable_text( $parts[1], $one )['text'] ) ) {
+			if ( ! qtrad_readable_is_before( $was, qtrad_readable_text( $parts[ $which ], $one )['text'], $which ? null : qtrad_readable_text( $parts[1], $one )['text'], $less ) ) {
 				return false;
 			}
 		}
@@ -369,8 +379,8 @@ function qtrad_readable_lost_languages( $rows, $field, $text ) {
 		foreach ( is_array( $questions ) ? $questions : array() as $question ) {
 			// Left without languages: only an answer that was written into that text can be missing.
 			foreach ( empty( $question['written'] ) || empty( $question['was'][ $field ] ) || ( $bare && empty( $question['plain'] ) ) ? array() : $question['was'][ $field ] as $lang => $was ) {
-				// Not when a later answer has taken it away.
-				if ( ! isset( $gone[ $lang ] ) && $is( 0, $was, $lang ) && ! $is( 1, $was, $lang ) ) {
+				// Not when a later answer has taken it away. With two answers about one paragraph the result can have as many of its words as before.
+				if ( ! isset( $gone[ $lang ] ) && $is( 0, $was, $lang ) && ( ! $is( 1, $was, $lang ) || $is( 0, $was, $lang, true ) ) ) {
 					$lost[ $question['key'] . ' ' . $lang ] = (string) $lang;
 				}
 			}
@@ -546,6 +556,41 @@ function qtrad_readable_save_revision( $id ) {
 	}
 }
 
+/**
+ * Whether an answer would leave a text, or one of its languages, empty although another question holds a text for it
+ * that is not in the post: one that is still open, or was not taken.
+ */
+function qtrad_readable_empties( $field, $current, $new, $asked, $answers ) {
+	$open  = array();
+	$loose = false;
+	// Somebody has decided that these go.
+	$gone  = array();
+	foreach ( $asked as $question ) {
+		$answer = isset( $answers[ $question['key'] ] ) ? $answers[ $question['key'] ] : '';
+		if ( $question['field'] === $field && in_array( $question['reason'], array( 'loose', 'unknown', 'new', 'twice' ), true ) && in_array( $answer, array( '', 'discard' ), true ) && '' !== trim( qtrad_readable_plain( $question['new'] ) ) ) {
+			$open[] = $question['new'];
+			$loose  = $loose || 'loose' === $question['reason'];
+		}
+		if ( 'removed' === $question['reason'] && 'remove' === $answer ) {
+			$gone += array_flip( explode( ' ', $question['language'] ) );
+		}
+	}
+	if ( ! $open || '' === trim( $current ) || $current === $new ) {
+		return false;
+	}
+	if ( ! array_filter( qtrad_readable_languages( $new ) ) && '' === trim( qtrad_readable_text( qtrad_language_blocks( $new ), qtrad_default_language() )['text'] ) ) {
+		return true;
+	}
+	$there = qtrad_readable_words( implode( ' ', $open ) );
+	foreach ( array_keys( array_diff_key( array_filter( qtrad_readable_languages( $current ) ), $gone ) ) as $lang ) {
+		$words = qtrad_readable_words( qtrad_readable_text( qtrad_language_blocks( $current ), (string) $lang )['text'] );
+		if ( $words && '' === trim( qtrad_readable_text( qtrad_language_blocks( $new ), (string) $lang )['text'] ) && ( $loose || 2 * count( array_intersect_key( $words, $there ) ) >= count( $words ) ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
 function qtrad_readable_changed_key( $field, $text ) {
 	return 'changed-' . $field . '-' . substr( md5( $text ), 0, 8 );
 }
@@ -568,7 +613,13 @@ function qtrad_readable_bring_back( $current, $goal, $langs, $must ) {
 			if ( $is && $must ) {
 				$own   = implode( ' ', array_map( function ( $piece ) use ( $is ) { return substr( $is['text'], $piece[0], $piece[1] - $piece[0] ); }, $is['own'] ) );
 				$words = array_diff_key( qtrad_readable_words( $own ), qtrad_readable_words( implode( ' ', array_column( $shared, 'text' ) ) ) );
-				$now   = qtrad_readable_words( qtrad_readable_text( qtrad_language_blocks( $current ), $lang )['text'] );
+				$then  = qtrad_readable_text( qtrad_language_blocks( $current ), $lang );
+				$now   = qtrad_readable_words( $then['text'] );
+				if ( ! $words ) {
+					// All of them are in the text for all languages too: only what is its own now counts.
+					$words = qtrad_readable_words( $own );
+					$now   = qtrad_readable_words( implode( ' ', array_map( function ( $piece ) use ( $then ) { return substr( $then['text'], $piece[0], $piece[1] - $piece[0] ); }, $then['own'] ) ) );
+				}
 				// The language is there, but with next to nothing of what is to be brought back.
 				$current = $words && 2 * count( array_intersect_key( $words, $now ) ) < count( $words ) ? null : $current;
 			}
@@ -754,7 +805,7 @@ function qtrad_readable_answer_fits( $rows, $post = array() ) {
  * Write what the saved answers give, also after an interruption.
  *
  * @param bool $again After an interruption: they can be in the post already.
- * @return string 'review', 'done', 'large', 'deleted' or 'edited'.
+ * @return string 'review', 'done', 'large', 'deleted', 'edited', or 'empties' when another question has to be answered first.
  */
 function qtrad_readable_write_answers( $id, $rows, $again = false ) {
 	if ( $again && ! qtrad_readable_answer_fits( $rows ) ) {
@@ -858,6 +909,13 @@ function qtrad_readable_write_answers( $id, $rows, $again = false ) {
 				} elseif ( 'removed' === $question['reason'] && 'keep' === $question['answer'] && null !== $new[ $field ] ) {
 					$new[ $field ] = qtrad_readable_bring_back( $new[ $field ], $target, explode( ' ', $question['language'] ), 'post_content' === $field );
 				}
+			}
+		}
+		foreach ( $other || in_array( null, $new, true ) || $sent ? array() : $rows as $field => $row ) {
+			if ( qtrad_readable_empties( $field, $current[ $field ], $new[ $field ], $asked, $answers ) ) {
+				// What would go now is only in the text of another question. That one has to be answered first, or both alike.
+				$refuse( array() );
+				return 'empties';
 			}
 		}
 		if ( $other || in_array( null, $new, true ) ) {
@@ -1176,6 +1234,27 @@ function qtrad_readable_not_there( $more, $text, $before ) {
  * @return string|null Null when they are not.
  */
 function qtrad_readable_later( $current, $restored, $new, $again = false ) {
+	$later = qtrad_readable_later_as_is( $current, $restored, $new, $again );
+	if ( null !== $later || ! qtrad_has_lang_tags( $current ) || false !== strpos( $current . $restored, '<!-- wp:' ) ) {
+		return $later;
+	}
+	// Perhaps it only seems to be edited in more places because the visual editor has taken blank lines away.
+	$old   = qtrad_language_blocks( $restored );
+	$now   = qtrad_language_blocks( $current );
+	$texts = array();
+	foreach ( array_intersect_key( array_filter( qtrad_readable_languages( $current ) ), array_filter( qtrad_readable_languages( $restored ) ) ) as $lang => $yes ) {
+		$is   = str_replace( "\r\n", "\n", qtrad_readable_text( $now, $lang )['text'] );
+		$text = qtrad_readable_editor_space( str_replace( "\r\n", "\n", qtrad_readable_text( $old, $lang )['text'] ), $is );
+		if ( $text !== $is ) {
+			$texts[ $lang ] = $text;
+		}
+	}
+	$calm = $texts ? qtrad_readable_give( $current, $texts ) : null;
+	return null === $calm || $calm === $current ? null : qtrad_readable_later_as_is( $calm, $restored, $new, $again );
+}
+
+/** The same for the text exactly as it is stored. */
+function qtrad_readable_later_as_is( $current, $restored, $new, $again ) {
 	if ( $new === $restored || $current === $new ) {
 		return $current;
 	}

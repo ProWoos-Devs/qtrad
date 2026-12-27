@@ -2369,6 +2369,45 @@ check('Answers that would empty a post: only when every other language was given
 check('  and a language that is kept, or not decided yet, keeps its text', array(true, true, false, false), array(
     qtrad_readable_empties('post_content', $t30_all, 'Tel. 952', $t30_q('es', 'keep'), array('removed' => 'keep'), 'en'), qtrad_readable_empties('post_content', $t30_all, 'Tel. 952', $t30_q('es', ''), array(), 'en'),
     qtrad_readable_empties('post_content', $t30_all, 'Tel. 952', $t30_q('es', 'remove'), array('removed' => 'remove'), 'en'), qtrad_readable_empties('post_content', $t30_all, 'Tel. 952', array(), array(), 'en')));
+// Round 31. Dragged into the short description, or a short line into a paragraph.
+foreach (array('classic' => false, 'blocks' => true) as $t31_n => $t31_b) {
+    $t31_p = function($text) use ($t31_b) { return $t31_b ? p($text) : $text; };
+    $t31_c = whole($t31_p('Made by hand.') . "\n\n" . $t31_p('We ship within two working days.'), $t31_p('Von Hand gemacht.') . "\n\n" . $t31_p('Wir versenden innerhalb von zwei Werktagen.'), $t31_p('Hecho a mano.') . "\n\n" . $t31_p('Enviamos en dos días laborables.'));
+    $t31_e = whole($t31_p('Soft cotton shirt.'), $t31_p('Weiches Baumwollhemd.'), $t31_p('Camisa de algodón.'));
+    $t31_line = $t31_p('Wir versenden innerhalb von zwei Werktagen.');
+    $merged = trip(row($t31_c, 'T', $t31_e, 'product'), function(&$now) use ($t31_line) { $now['post_content'] = str_replace($t31_line, '', $now['post_content']); $now['post_excerpt'] .= "\n\n" . $t31_line; });
+    check("A German paragraph put into the short description box, $t31_n: German keeps it, and it is asked", array(1, true), array(substr_count(texts($merged)['de'], 'zwei Werktagen'), in_array('missed', array_column($merged['questions'], 'reason'), true)));
+    $merged = trip(row($t31_c, 'T', $t31_e, 'product'), function(&$now) use ($t31_line, $t31_p) { $now['post_content'] = str_replace(array($t31_line, $t31_p('Weiches Baumwollhemd.')), array('', $t31_line . "\n\n" . $t31_p('Weiches Baumwollhemd.')), $now['post_content']); });
+    check("  moved above the short text in its own accordion, $t31_n: in the short description only, without a question", array(0, 1, array()), array(substr_count(texts($merged)['de'], 'zwei Werktagen'), substr_count(texts($merged, 'post_excerpt')['de'], 'zwei Werktagen'), $merged['questions']));
+}
+foreach (array('classic' => false, 'blocks' => true) as $t31_n => $t31_b) {
+    $t31_p = function($text) use ($t31_b) { return $t31_b ? p($text) : $text; };
+    $t31_line = $t31_p('Von Hand gemacht.');
+    $merged = trip(row(whole($t31_p('Runs small.') . "\n\n" . $t31_p('Made by hand.'), $t31_p('Fällt klein aus.') . "\n\n" . $t31_line, $t31_p('Talla pequeña.') . "\n\n" . $t31_p('Hecho a mano.')), 'T', whole($t31_p('Our promise.') . "\n\n" . $t31_p('We ship within two days.'), $t31_p('Unser Versprechen.') . "\n\n" . $t31_p('Versand in zwei Tagen.'), $t31_p('Nuestra promesa.') . "\n\n" . $t31_p('Enviamos en dos días.')), 'product'),
+        function(&$now) use ($t31_line, $t31_p) { $now['post_content'] = str_replace($t31_line, '', $now['post_content']); $now['post_excerpt'] = str_replace($t31_p('We ship within two days.'), $t31_p('Something else entirely.') . "\n\n" . $t31_line, $now['post_excerpt']); }, array('shared' => 'all'));
+    check("A German paragraph put into the short description, and a paragraph there rewritten for all, $t31_n: German has it once", 1, substr_count(texts($merged)['de'] . texts($merged, 'post_excerpt')['de'], 'Von Hand gemacht.'));
+}
+$merged = trip(row(whole("Runs small.\n\nMade by hand.\n\nOur promise.", "Fällt klein aus.\n\nVon Hand gemacht.\n\nUnser Versprechen.", "Talla pequeña.\n\nHecho a mano.\n\nNuestra promesa."), 'T', whole('Care', 'Pflege', 'Cuidados') . "\n\nArt. 4711-B", 'product'),
+    function(&$now) { $now['post_content'] = str_replace("Von Hand gemacht.\n\n", '', $now['post_content']); $now['post_excerpt'] = "Care tips\n\nArt. 4711-B\n\nVon Hand gemacht."; }, array('shared' => 'all'));
+check('  and a word changed there, which cannot go to all: German has it still', 1, substr_count(texts($merged)['de'] . (texts($merged, 'post_excerpt')['de'] ?? ''), 'Von Hand gemacht.'));
+$merged = $t18_trip(row(whole("Our rooms are quiet.\n\nPrices", "Unsere Zimmer sind ruhig.\n\nPreise", "Cuartos tranquilos.\n\nPrecios")), function($readable) { $readable = str_replace("\n\nPreise", '', $readable); return preg_replace('~\nPrices~', "\nPrices Preise", $readable, 1); }, array('shared' => 'discard'));
+check('A single German word dropped into a paragraph on top stays in German', 1, substr_count(texts($merged)['de'], 'Preise'));
+// Only half of what belongs together is not put back.
+$merged = $t18_trip(row(whole("Our small hotel.\n\nThe guided tour shows the town.\n\nDogs are welcome on the lead.", "Unser kleines Hotel.\n\nDie Führung zeigt die Altstadt.\n\nHunde sind an der Leine willkommen.", "Nuestro hotel.\n\nLa visita muestra la ciudad.\n\nSe admiten perros con correa.")), $t30_drag('Hunde sind an der Leine willkommen.', 'top', array('Die Führung zeigt' => 'Die neue Führung zeigt')), array('shared' => 'discard'));
+check('The last German paragraph dragged on top, and a word changed before it: two paragraphs', 1, preg_match('~Altstadt\.\n\n+Hunde sind~', texts($merged)['de']));
+$merged = $t18_trip(row(whole("Our small hotel.\n\nDogs are welcome on the lead.\n\nThe guided tour shows the town.", "Unser kleines Hotel.\n\nHunde sind an der Leine willkommen.\n\nDie Führung zeigt die Altstadt.", "Nuestro hotel.\n\nSe admiten perros con correa.\n\nLa visita muestra la ciudad.")), $t30_drag('Hunde sind an der Leine willkommen.', 'top', array('Die Führung zeigt die Altstadt.' => "<ul>\n<li>Die Führung zeigt die Altstadt.</li>\n</ul>")), array('shared' => 'discard'));
+check('  and the next one made a list: no half of a list', array(true, 1), array(qtrad_readable_is_sound(texts($merged)['de']), substr_count(texts($merged)['de'], 'Hunde sind')));
+// The visual editor, with something for all languages in the same paragraph, or a tag of its own.
+$t31_film = '[:en]Our film:[:de]Unser Film:[:es]Nuestra película:[:]'; $t31_video = '<iframe src="http://v/1" width="5"></iframe>'; $t31_rooms = '<p>[:en]We have rooms.[:de]Wir haben Zimmer.[:es]Tenemos cuartos.[:]</p>';
+foreach (array('a video below it, last' => "$t31_rooms\n<p>$t31_film<br />\n$t31_video</p>\n<p>Tel. 1</p>", 'a video below it, first' => "<p>$t31_film<br />\n$t31_video</p>\n$t31_rooms\n<p>Tel. 1</p>", 'a video above it' => "<p>$t31_video<br />\n$t31_film</p>\n$t31_rooms\n<p>Tel. 1</p>", 'a video and a heading' => "<p>$t31_film<br />\n$t31_video</p>\n<h2>[:en]Our house[:de]Unser Haus[:es]Nuestra casa[:]</h2>\n<p>$t31_video<br />\n$t31_film</p>",
+    'the more tag' => whole("<p>One two.</p>\n<p><!--more--></p>\n<p>Three four.</p>", "<p>Eins zwei.</p>\n<p><!--more--></p>\n<p>Drei vier.</p>", "<p>Uno dos.</p>\n<p><!--more--></p>\n<p>Tres cuatro.</p>"), 'an empty paragraph' => whole("<p>One two.</p>\n<p></p>\n<p>Three four.</p>", "<p>Eins zwei.</p>\n<p></p>\n<p>Drei vier.</p>", "<p>Uno dos.</p>\n<p></p>\n<p>Tres cuatro.</p>")) as $t31_n => $t31_doc) {
+    $merged = $t18_trip(row($t31_doc), $t29_vis);
+    check("Only saved in the visual editor, $t31_n: nothing changes, and nothing is asked", array(texts(array('fields' => array('post_content' => $t31_doc), 'questions' => array())), array()), array(texts($merged), $merged['questions']));
+}
+$merged = $t18_trip(row(whole("One two.\n[box]a\n\nb[/box]\nThree.", "Eins zwei.\n[box]c\n\nd[/box]\nDrei.", "Uno dos.\n[box]e\n\nf[/box]\nTres.")), function($readable) use ($t29_vis) { return $t29_vis(str_replace("Eins zwei.\n[box]", 'Eins zwei. [box]', $readable)); });
+check('A line break taken away before a box shortcode stays away', 1, substr_count(texts($merged)['de'], 'Eins zwei. [box]'));
+$t31_long = "[gallery ids=\"1,2\"]\n\n" . str_repeat("The garden is large and the beach is near.\n\n", 1500);
+check('A long text behind a shortcode without an end is still read', true, is_array(qtrad_readable_spaced($t31_long)) && 1000 < count(qtrad_readable_spaced($t31_long)['items']));
 $merged = $t18_trip(row(whole("Welcome.\n\nWifi 21\n\nBye.", "Willkommen.\n\nWifi 24\n\nTschüss.", "Bienvenidos a casa.\n\nWifi 27\n\nAdiós a todos.")), function($readable) { return str_replace(array("Wifi 27\n\nAdiós a todos.", 'Wifi 21'), array('', 'Wifi 27'), $readable); });
 check('Two Spanish paragraphs deleted, and English has the words of the short one by chance: asked about the English line, and they stay deleted', array(array('shared en'), 0, 0), array($t24_ask($merged), substr_count(texts($merged)['es'], 'Wifi 27'), substr_count(texts($merged)['es'], 'Adiós')));
 check('  a heading becomes a paragraph, with more blank lines below it', "One.\n\nA\n\n\nTwo.", $t29_space("One.\n\n<h2>A</h2>\n\n\nTwo.", "One.\n\nA\n\nTwo."));

@@ -358,19 +358,48 @@ function qtrad_strip_query_lang( $query ) {
  * puts it: /page/2/?lang=de. Other addresses come back unchanged.
  */
 function qtrad_repair_query_url( $url ) {
-	if ( ! is_string( $url ) || false === strpos( $url, 'lang=' ) || ! preg_match( '~^([^?#]*)\?((?:[^#]*?&)?)lang=([a-z]{2,3})(?=[/?&]|%2F)((?:%\#%|[^&#])*)([^#]*)(#.*)?$~is', $url, $match ) || ! qtrad_is_enabled( strtolower( $match[3] ) ) ) {
+	if ( ! is_string( $url ) || false === strpos( $url, 'lang=' ) ) {
 		return $url;
 	}
-	// add_query_arg() has encoded what was added before it ran.
-	$added = 0 === stripos( $match[4], '%2F' ) ? urldecode( $match[4] ) : $match[4];
-	$added = explode( '?', $added, 2 );
+	// paginate_links() marks the number with %#%, and turns an escaped ampersand of its base into a fragment.
+	$plain = str_replace( array( '%#%', '&#038;', '#038;' ), array( '__qtrad_number__', '&', '&' ), $url );
+	if ( ! preg_match( '~^([^?#]*)\?((?:[^#]*?&)?)lang=([a-z]{2,3})(?=[/?&]|%2F)([^&#]*)([^#]*)(#.*)?$~is', $plain, $match ) || ! qtrad_is_enabled( strtolower( $match[3] ) ) ) {
+		return $url;
+	}
 	$parts = qtrad_parse_local_url( $match[1] );
 	if ( ! $parts || ! qtrad_is_local_url( $parts ) ) {
 		return $url;
 	}
+	// add_query_arg() has encoded what was added before it ran: a path and at most one argument.
+	$encoded = 0 === stripos( $match[4], '%2F' );
+	$added   = explode( '?', $encoded ? urldecode( $match[4] ) : $match[4], 2 );
+	if ( $encoded ) {
+		$added[0] = str_replace( '%2F', '/', rawurlencode( $added[0] ) );
+		if ( isset( $added[1] ) ) {
+			$added[1] = implode( '=', array_map( 'urlencode', explode( '=', $added[1], 2 ) ) );
+		}
+	}
 	$path  = '' !== $added[0] ? rtrim( $match[1], '/' ) . '/' . ltrim( $added[0], '/' ) : $match[1];
 	$query = array_filter( array( trim( $match[2], '&' ), isset( $added[1] ) ? $added[1] : '', qtrad_strip_query_lang( trim( $match[5], '&' ) ), 'lang=' . $match[3] ), 'strlen' );
-	return $path . '?' . implode( '&', $query ) . ( isset( $match[6] ) ? $match[6] : '' );
+	return str_replace( '__qtrad_number__', '%#%', $path . '?' . implode( '&', $query ) . ( isset( $match[6] ) ? $match[6] : '' ) );
+}
+
+/**
+ * On a site in a subdirectory get_pagenum_link() looks for /blog/de/ in the
+ * request, where the language is already removed, and adds /blog/ again.
+ */
+function qtrad_repair_pagenum_link( $url ) {
+	$home = qtrad_home_parts()['path'];
+	if ( ! is_string( $url ) || '' === $home || QTRAD_URL_PATH !== (int) qtrad_config( 'url_mode' ) ) {
+		return $url;
+	}
+	$doubled = $home . '/' . qtrad_current_language() . $home . '/';
+	$parts   = qtrad_parse_local_url( $url );
+	if ( ! $parts || ! qtrad_is_local_url( $parts ) || 0 !== strpos( $parts['path'], $doubled ) ) {
+		return $url;
+	}
+	$parts['path'] = $home . '/' . qtrad_current_language() . '/' . substr( $parts['path'], strlen( $doubled ) );
+	return qtrad_assemble_url( $parts );
 }
 
 /** The same for the links between the pages of a post, which WordPress filters as HTML. */
@@ -545,12 +574,14 @@ function qtrad_filter_redirect_canonical( $redirect, $requested ) {
 		return $redirect;
 	}
 	$redirect = qtrad_repair_query_url( $redirect );
-	$home     = qtrad_home_parts();
 	$parts    = qtrad_parse_local_url( $redirect );
-	if ( $home['port'] && $parts && ! $parts['port'] && $parts['host'] === $home['host'] ) {
+	foreach ( $parts && ! $parts['port'] ? qtrad_allowed_origins() : array() as $origin ) {
 		// Core builds the addresses of numbered pages and feeds without the port of the site.
-		$parts['port'] = $home['port'];
-		$redirect      = qtrad_assemble_url( $parts );
+		if ( $origin['port'] && $parts['host'] === $origin['host'] ) {
+			$parts['port'] = $origin['port'];
+			$redirect      = qtrad_assemble_url( $parts );
+			break;
+		}
 	}
 	$strip = function ( $url ) {
 		return qtrad_url_for_language( $url, qtrad_default_language(), false );
@@ -745,6 +776,7 @@ function qtrad_register_front_filters() {
 	) {
 		add_filter( $filter, 'qtrad_repair_query_url', 0 );
 	}
+	add_filter( 'get_pagenum_link', 'qtrad_repair_pagenum_link', 1 );
 	add_filter( 'wp_link_pages_link', 'qtrad_repair_query_link', 0 );
 	add_filter( 'do_parse_request', 'qtrad_parse_request_start', PHP_INT_MAX );
 	add_action( 'parse_request', 'qtrad_parse_request_end', 0 );

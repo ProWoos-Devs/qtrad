@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Open every link WordPress builds on a site with the language in the query (?lang=de): none may need a redirect."""
-import http.client, json, os, re, sys
-from urllib.parse import urlsplit
+import html, http.client, json, os, re, sys
+from urllib.parse import parse_qs, urlsplit
 report = json.load(open(sys.argv[1]))
 structure, f = report['structure'], report['fixtures']
 base = os.environ.get('QTRAD_TEST_BASE', 'http://127.0.0.1:8931')
@@ -23,6 +23,7 @@ expected = {'attachment': {'id': f['attachment']}, 'embed': {'id': f['post'], 'e
             'comment on page 1': {'id': f['post']}, 'comment on page 3': {'id': f['post'], 'cpage': 3}}
 if structure.startswith('/index.php'):
     del expected['attachment'] # WordPress leaves index.php out of this address, so it is not found there.
+    del expected['category'] # Linked with the stored base: an address under a translated one has no index.php.
 for key in ('post', 'page', 'child'):
     expected.update({key: {'id': f[key], 'page': 0}, key + ' feed': {'id': f[key], 'feed': True}, key + ' part 2': {'id': f[key], 'page': 2}})
 try:
@@ -49,6 +50,21 @@ try:
         want = dict(want, lang='de', **{'404': False})
         check(case, status == 200 and all(found.get(key) == value for key, value in want.items()), {'url': url, 'status': status, 'location': location, 'resolved': found, 'expected': want})
         check(case + ' has one query', url.count('?') == 1 and '/' not in urlsplit(url).query, url)
+    # Page 2 names itself, not page 1, to search engines.
+    for key in ('tag', 'author'):
+        _, _, _, body = get(here[key][0], X_Qtrad_Links='1')
+        second = json.loads(body).get('here: page 2', '')
+        head = get(second)[3].split('</head>')[0]
+        canonical = [html.unescape(url) for url in re.findall(r'<link rel="canonical" href="([^"]*)"', head)]
+        german = [html.unescape(url) for url in re.findall(r'<link rel="alternate" hreflang="de[^"]*" href="([^"]*)"', head)]
+        check(key + ', page 2: canonical', canonical == [second], [second, canonical])
+        check(key + ', page 2: hreflang', german and set(german) == {second}, [second, german])
+    # Every character of a search survives.
+    _, _, _, body = get(base + '/?x=a%26b%2B%25%23+c&lang=de', X_Qtrad_Links='1')
+    for link, target in json.loads(body).items():
+        if link.startswith('here: '):
+            query = parse_qs(urlsplit(target).query)
+            check('argument with special characters, ' + link[6:], query.get('x') == ['a&b+%# c'] and '#' not in target and query.get('lang') == ['de'], target)
     # Addresses earlier versions published.
     if structure.startswith('/%'):
         slash = '/' if structure.endswith('/') else ''

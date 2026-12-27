@@ -35,6 +35,8 @@ add_action('template_redirect', function() {
     } elseif ($wp_query->max_num_pages > 1) {
         $links['here: page 2'] = get_pagenum_link(2, false);
         $links['here: list of pages'] = $href(paginate_links());
+        // The way the paginate_links() documentation shows themes.
+        $links['here: list of pages of a theme'] = $href(paginate_links(array('base'=>str_replace('999999999', '%#%', esc_url(get_pagenum_link(999999999))), 'format'=>'?paged=%#%', 'current'=>1, 'total'=>3)));
     }
     wp_send_json(array_filter($links));
 }, 0);

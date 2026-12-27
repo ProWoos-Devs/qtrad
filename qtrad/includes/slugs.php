@@ -134,7 +134,12 @@ function qtrad_slugs_base( $kind, $name, $lang ) {
 
 /** Whether a link names its object in the query (?p=1), as plain permalinks do; the language does not count. */
 function qtrad_slugs_is_plain_link( $link ) {
-	return '' !== qtrad_strip_query_lang( (string) wp_parse_url( $link, PHP_URL_QUERY ) );
+	global $wp_rewrite;
+	if ( false === strpos( $link, '?' ) ) {
+		return false;
+	}
+	// An address under a translated base has no /index.php/, which these sites may need.
+	return $wp_rewrite->using_index_permalinks() || '' !== qtrad_strip_query_lang( (string) wp_parse_url( $link, PHP_URL_QUERY ) );
 }
 
 /** The address qTranslate-XT builds under a translated base: the base, then the slug path. */

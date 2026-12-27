@@ -167,7 +167,7 @@ function qtrad_seo_current_url( $language ) {
 	$page = max( 1, (int) get_query_var( 'paged' ), (int) get_query_var( 'page' ) );
 	if ( $page > 1 ) {
 		global $wp_rewrite;
-		$url = $wp_rewrite->using_permalinks() ? trailingslashit( $url ) . user_trailingslashit( $wp_rewrite->pagination_base . '/' . $page, 'paged' ) : add_query_arg( 'paged', $page, $url );
+		$url = $wp_rewrite->using_permalinks() ? qtrad_repair_query_url( trailingslashit( $url ) . user_trailingslashit( $wp_rewrite->pagination_base . '/' . $page, 'paged' ) ) : add_query_arg( 'paged', $page, $url );
 	}
 	return qtrad_convert_url( qtrad_slugs_localize_url( $url, $language ), $language, true, false );
 }

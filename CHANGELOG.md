@@ -5,7 +5,9 @@ All notable changes to **qTrad** are documented in this file. From 1.3.0 on, the
 ## [1.14.10] - 2026-12-27
 
 - Sites with the language in the query (?lang=de), which includes sites with plain permalinks: links to pages, to numbered pages of posts, lists and comments, to feeds and to authors are built correctly. Before, WordPress's additions ended up behind the language, as in /category/news/?lang=de/page/2/. Some of these links only worked through a redirect, others led to the home page or to page 1. Addresses published in the old form are redirected to the right page.
-- Sites with the language in the query: links use the translated base of a category, tag or post type directly instead of through a redirect.
+- Sites with the language in the query: links use the translated base of a category, tag or post type directly instead of through a redirect (not with /index.php/ permalinks).
+- Sites with the language in the query: page 2 and later of a category, tag or author no longer name page 1 as their canonical address and translations.
+- Sites in a subdirectory with the language in the path, as in /blog/de/: the links to page 2 and later of lists no longer lead to a page that does not exist.
 - Sites on a port of their own, such as development servers, with translated slugs: page 2 of a list no longer redirects to an address without the port.
 
 ## [1.14.9] - 2026-12-27

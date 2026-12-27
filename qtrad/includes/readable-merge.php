@@ -68,31 +68,22 @@ function qtrad_readable_merge( $rows, $current, $answers = array(), $asked = arr
 		}
 	}
 	$all = qtrad_readable_apply_all( $merge, $rows, $current, $done );
-	if ( isset( $merge['texts']['post_content'], $merge['texts']['post_excerpt'] ) && ! empty( $merge['dragged'] ) && ! isset( $done['post_content'] ) && ! isset( $done['post_excerpt'] ) ) {
-		$get = function ( $texts, $lang ) {
-			$count = array();
-			foreach ( array( 'post_content', 'post_excerpt' ) as $column ) {
-				$count += qtrad_readable_line_counts( qtrad_readable_text( qtrad_language_blocks( $texts[ $column ] ), $lang )['text'] );
-			}
-			return $count;
-		};
-		foreach ( $merge['dragged'] as $lang => $lines ) {
-			$had = $get( $merge['texts'], (string) $lang );
-			$has = $get( $all['texts'], (string) $lang );
-			foreach ( isset( $all['without'][ $lang ] ) ? array() : $lines as $line => $top ) {
-				if ( qtrad_readable_has_line( $had, (string) $line ) && ! qtrad_readable_has_line( $has, (string) $line ) ) {
-					// It should have gone into the short description, and that was not possible there.
-					$merge['alone'] = true;
-					$all            = qtrad_readable_apply_all( $merge, $rows, $current, $done );
-					break 2;
-				}
-			}
-		}
+	if ( qtrad_readable_in_neither( $merge, $all, $done ) ) {
+		// It should have gone into the short description, and that was not possible there.
+		$merge['alone'] = true;
+		$all            = qtrad_readable_apply_all( $merge, $rows, $current, $done );
 	}
 	$over = qtrad_readable_moved_over( $merge, $all, $rows );
 	if ( $over ) {
-		$merge['dragged'] = $over + ( isset( $merge['dragged'] ) ? $merge['dragged'] : array() );
-		$all              = qtrad_readable_apply_all( $merge, $rows, $current, $done );
+		foreach ( $over as $lang => $lines ) {
+			$merge['dragged'][ $lang ] = array_fill_keys( array_keys( $lines ), false ) + ( isset( $merge['dragged'][ $lang ] ) ? $merge['dragged'][ $lang ] : array() );
+			$merge['often'][ $lang ]   = $lines + ( isset( $merge['often'][ $lang ] ) ? $merge['often'][ $lang ] : array() );
+		}
+		$all = qtrad_readable_apply_all( $merge, $rows, $current, $done );
+		if ( empty( $merge['alone'] ) && qtrad_readable_in_neither( $merge, $all, $done ) ) {
+			$merge['alone'] = true;
+			$all            = qtrad_readable_apply_all( $merge, $rows, $current, $done );
+		}
 	}
 	$back = array();
 	foreach ( isset( $merge['texts']['post_content'], $merge['texts']['post_excerpt'] ) && ! isset( $done['post_content'] ) && ! isset( $done['post_excerpt'] ) ? array_keys( array_filter( qtrad_readable_languages( $merge['texts']['post_content'] ) + qtrad_readable_languages( $merge['texts']['post_excerpt'] ) ) ) : array() as $lang ) {
@@ -118,6 +109,30 @@ function qtrad_readable_merge( $rows, $current, $answers = array(), $asked = arr
 	return array( 'fields' => $all['texts'], 'questions' => $all['questions'] );
 }
 
+/** Whether a dragged line of a product would be neither in the text nor in the short description of its language. */
+function qtrad_readable_in_neither( $merge, $all, $done ) {
+	if ( ! isset( $merge['texts']['post_content'], $merge['texts']['post_excerpt'] ) || empty( $merge['dragged'] ) || isset( $done['post_content'] ) || isset( $done['post_excerpt'] ) ) {
+		return false;
+	}
+	$get = function ( $texts, $lang ) {
+		$count = array();
+		foreach ( array( 'post_content', 'post_excerpt' ) as $column ) {
+			$count += qtrad_readable_line_counts( qtrad_readable_text( qtrad_language_blocks( $texts[ $column ] ), $lang )['text'] );
+		}
+		return $count;
+	};
+	foreach ( $merge['dragged'] as $lang => $lines ) {
+		$had = $get( $merge['texts'], (string) $lang );
+		$has = $get( $all['texts'], (string) $lang );
+		foreach ( isset( $all['without'][ $lang ] ) ? array() : $lines as $line => $top ) {
+			if ( qtrad_readable_has_line( $had, (string) $line ) && ! qtrad_readable_has_line( $has, (string) $line ) ) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
 /**
  * Lines for all languages that somebody has moved from the short description to the text, or back, for the main
  * language: taken away from all, but put back for one. The others keep theirs where it was.
@@ -130,14 +145,23 @@ function qtrad_readable_moved_over( $merge, $all, $rows ) {
 	$main  = $rows['post_content']['language'];
 	$lines = function ( $value, $lang ) { return qtrad_readable_line_counts( qtrad_readable_text( qtrad_language_blocks( $value ), $lang )['text'] ); };
 	$over  = array();
+	$count = function ( $lines, $line ) { return isset( $lines[ $line ] ) ? $lines[ $line ] : 0; };
 	foreach ( $fields as $i => $field ) {
-		$other  = $fields[ 1 - $i ];
-		$moved  = array_diff_key( $lines( $merge['texts'][ $field ], $main ), $lines( $all['texts'][ $field ], $main ), $lines( $merge['texts'][ $other ], $main ) );
-		$moved  = array_intersect_key( $moved, $lines( $all['texts'][ $other ], $main ) );
-		foreach ( array_keys( $moved ) as $line ) {
+		$other = $fields[ 1 - $i ];
+		$then  = array( $lines( $merge['texts'][ $field ], $main ), $lines( $merge['texts'][ $other ], $main ) );
+		$now   = array( $lines( $all['texts'][ $field ], $main ), $lines( $all['texts'][ $other ], $main ) );
+		// It can stand there on top only, with a question about it.
+		$parsed = qtrad_readable_parse( $merge['top'][ $other ][1] );
+		$top    = null === $parsed ? array() : qtrad_readable_line_counts( $parsed['main'] );
+		foreach ( array_keys( $then[0] ) as $line ) {
+			if ( $count( $now[0], $line ) >= $then[0][ $line ] || max( $count( $now[1], $line ), $count( $top, $line ) ) <= $count( $then[1], $line ) ) {
+				continue;
+			}
 			foreach ( array_keys( array_filter( qtrad_readable_languages( $merge['texts']['post_content'] ) + qtrad_readable_languages( $merge['texts']['post_excerpt'] ) ) ) as $lang ) {
-				if ( (string) $lang !== (string) $main && ! isset( $all['without'][ $lang ] ) && isset( $lines( $merge['texts'][ $field ], $lang )[ $line ] ) && ! isset( $lines( $all['texts']['post_content'], $lang )[ $line ] ) && ! isset( $lines( $all['texts']['post_excerpt'], $lang )[ $line ] ) ) {
-					$over[ $lang ][ $line ] = false;
+				$had  = array( $count( $lines( $merge['texts'][ $field ], $lang ), $line ), $count( $lines( $merge['texts'][ $other ], $lang ), $line ) );
+				$have = $count( $lines( $all['texts']['post_content'], $lang ), $line ) + $count( $lines( $all['texts']['post_excerpt'], $lang ), $line );
+				if ( (string) $lang !== (string) $main && ! isset( $all['without'][ $lang ] ) && $had[0] && $have < array_sum( $had ) ) {
+					$over[ $lang ][ $line ] = array_sum( $had );
 				}
 			}
 		}
@@ -4409,7 +4433,7 @@ function qtrad_readable_note_dragged( &$merge, $above, $after, $old, $found ) {
 				}
 			}
 			// Dragged on top and changed there. A line like it that has gone from there is what was changed.
-			if ( 3 < preg_match_all( '~\p{L}{2,}~u', $line ) && ! isset( $merge['dragged'][ $lang ][ $line ] ) ) {
+			if ( 1 < preg_match_all( '~\p{L}{2,}~u', $line ) && ! isset( $merge['dragged'][ $lang ][ $line ] ) ) {
 				$like = function ( $lines ) use ( $line ) { return array_filter( array_keys( $lines ), function ( $one ) use ( $line ) { return qtrad_readable_alike( $line, (string) $one ); } ); };
 				if ( ! $like( $added[ $lang ] ) && ! $like( $more( $above, $now ) ) && $like( $come ) ) {
 					$merge['dragged'][ $lang ][ $line ] = false;
@@ -4493,10 +4517,13 @@ function qtrad_readable_keep_dragged( &$merge, $column, $original, $main, $value
 			if ( null !== $then && ! $lacks( $miss, $get( $then, $lang ) ) ) {
 				$merge['changes'][ $column ] = array_values( $try );
 				$value                       = $then;
+				$told = array();
 				foreach ( $held as $change ) {
 					$was = isset( $change['was'] ) ? $change['was'] : ( PHP_INT_MAX === $change['to'] ? '' : substr( qtrad_readable_text( qtrad_language_blocks( $original ), (string) $change['by'] )['text'], $change['from'], $change['to'] - $change['from'] ) );
 					qtrad_readable_ask( $merge, $column, 'missed', $lang, $was, $change['text'], array( 'discard' ) );
+					$told += '' === trim( $change['text'] ) ? qtrad_readable_line_counts( $was ) : array();
 				}
+				$miss = array_diff_key( $miss, $told );
 				if ( in_array( false, $miss, true ) ) {
 					// It stands in the accordion of another language now, so somebody should look at both.
 					qtrad_readable_ask( $merge, $column, 'missed', $lang, implode( "\n", array_keys( $miss, false, true ) ), '', array( 'discard' ) );

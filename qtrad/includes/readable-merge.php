@@ -114,15 +114,15 @@ function qtrad_readable_merge( $rows, $current, $answers = array(), $asked = arr
 	return array( 'fields' => $merge['texts'], 'questions' => $merge['questions'] );
 }
 
-/** Edits in the accordions that say the same as before, with other blank lines around it: only the blank lines are an edit. */
+/** Edits that say the same as before, with other blank lines around it: only the blank lines are an edit. */
 function qtrad_readable_blank_ends( $changes, $original, $main ) {
 	$blocks = array_filter( $changes, function ( $change ) { return $change['all']; } ) ? qtrad_language_blocks( $original ) : array();
 	$texts  = array();
 	$result = array();
 	foreach ( $changes as $change ) {
-		$lang = (string) $change['lang'];
+		$lang = (string) ( $change['all'] ? $change['by'] : $change['lang'] );
 		$same = false;
-		if ( $blocks && ! $change['all'] && $lang !== (string) $main && $change['from'] < $change['to'] && '' !== trim( $change['text'] ) ) {
+		if ( $blocks && ( $change['all'] || $lang !== (string) $main ) && $change['from'] < $change['to'] && '' !== trim( $change['text'] ) ) {
 			$texts[ $lang ] = isset( $texts[ $lang ] ) ? $texts[ $lang ] : qtrad_readable_text( $blocks, $lang )['text'];
 			$old            = substr( $texts[ $lang ], $change['from'], $change['to'] - $change['from'] );
 			$same           = trim( $old ) === trim( $change['text'] );
@@ -4718,6 +4718,20 @@ function qtrad_readable_apply( $original, $changes, $main = '' ) {
 	$replaces = function ( $text ) use ( $changes ) { return $changes[ $text['n'] ]['from'] < $changes[ $text['n'] ]['to']; };
 	$added    = array_merge( array_filter( $added, function ( $text ) use ( $replaces ) { return ! $replaces( $text ); } ), array_filter( $added, $replaces ) );
 
+
+	// At the same place: a paragraph of one side stands in front of the element that the other side begins there, and behind the one it ends.
+	$added = array_values( $added );
+	for ( $i = 1; $i < count( $added ); $i++ ) {
+		for ( $j = $i; $j > 0 && $added[ $j ]['at'] === $added[ $j - 1 ]['at']; $j-- ) {
+			$one = $added[ $j - 1 ];
+			$two = $added[ $j ];
+			if ( $changes[ $one['n'] ]['all'] === $changes[ $two['n'] ]['all'] || ! ( ( preg_match( '~^\s*(?:<[a-z][^<>]*>\s*)+$~iD', $one['text'] ) && preg_match( '~(?:\n\s*\n|</(?:p|h[1-6]|ul|ol|table)>\s*)$~iD', $two['text'] ) ) || ( preg_match( '~^\s*(?:</[a-z][^<>]*>\s*)+$~iD', $two['text'] ) && preg_match( '~^\s*(?:\n\s*\n|<(?:p|h[1-6]|ul|ol|table)\b)~i', $one['text'] ) ) ) ) {
+				break;
+			}
+			$added[ $j - 1 ] = $two;
+			$added[ $j ]     = $one;
+		}
+	}
 
 	$languages = $found + array_fill_keys( array_filter( array_column( $added, 'lang' ) ), true );
 	$pieces    = qtrad_readable_pieces( $items, $removed, $added, $regions, $languages, $total );

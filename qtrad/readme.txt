@@ -4,7 +4,7 @@ Tags: multilingual, bilingual, language, translation, i18n
 Requires at least: 5.8
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.14.8
+Stable tag: 1.14.9
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -63,6 +63,10 @@ With ACF or ACF PRO active, the field types "Text (per language)", "Text area (p
 Product names, short descriptions, purchase notes, attribute names and values, payment gateway titles and descriptions, shipping rate labels and email texts with language markers are shown in the visitor's language: on shop and product pages, in the cart and checkout (also the cart and checkout blocks), in mini-cart fragments and in structured data. Attribute values keep their stored form, so variations match in every language. Each order records the customer's language in _user_language, the field qTranslate-XT used; its items are stored in that language, the thank-you page opens in it and customer emails are sent in it, including WooCommerce's own texts when its translation is installed. Emails to the shop use the site's default language. Product fields are edited with language buttons like any post. Email subjects, headings and texts, payment method titles and descriptions on WooCommerce settings screens that use the classic forms, purchase notes and attribute labels get one input per language. The integration filter qtrad_admin_field_rules adds other screens.
 
 Translations of disabled languages are kept until you replace a complete field in raw mode or through a full programmatic update. Ordinary wp_update_post() calls replace the fields they supply. Pass qtrad_language, the code of an enabled language, to change one language only; with any other value the texts stay as they are. `qtrad_update_post_translation( $post_id, 'de', array( 'post_title' => 'Hallo' ) )` does the same and returns an error when nothing was saved. REST saves merge plain values into the language given by qtrad_language or lang, otherwise into the request language, and are refused if that language is not enabled. In raw mode, REST saves without qtrad_language replace the fields they supply. Complete marker strings replace complete fields.
+
+= Complianz =
+
+The texts of the Complianz cookie banner, the text on blocked content, the organization's details in the cookie policy and content that waits for consent are shown in the visitor's language. Type them on Complianz's settings screens with language markers, for example `[:en]Accept[:de]Akzeptieren[:es]Aceptar[:]`. The links to the policy pages lead to the page in the visitor's language, and a choice made in one language counts for all languages of the site. With a separate domain per language, visitors choose once per domain.
 
 = URLs =
 
@@ -145,6 +149,11 @@ The bundled flag images are unchanged SVGs from flag-icons 7.3.2 by Panayiotis L
 7. The Advanced tab: custom fields, options and text filters.
 
 == Changelog ==
+
+= 1.14.9 =
+
+* Complianz: the cookie banner, the text on blocked content, the cookie policy with its checkboxes and content that waits for consent are shown in the visitor's language instead of with raw language markers. The banner's policy links lead to the page in that language.
+* Complianz: a choice made in one language counts for all languages of the site. On sites with the language in the path, visitors who chose while browsing under a language path are asked once more, unless they made the same choice for the whole site.
 
 = 1.14.8 =
 

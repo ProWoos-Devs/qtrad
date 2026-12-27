@@ -2,6 +2,11 @@
 
 All notable changes to **qTrad** are documented in this file. From 1.3.0 on, the same entries appear in the Changelog section of `qtrad/readme.txt`. Versions 1.0.0 to 1.2.1 are the builds made before this repository existed.
 
+## [1.14.9] - 2026-12-27
+
+- Complianz: the cookie banner, the text on blocked content, the cookie policy with its checkboxes and content that waits for consent are shown in the visitor's language instead of with raw language markers. The banner's policy links lead to the page in that language.
+- Complianz: a choice made in one language counts for all languages of the site. On sites with the language in the path, visitors who chose while browsing under a language path are asked once more, unless they made the same choice for the whole site.
+
 ## [1.14.8] - 2026-12-25
 
 - Undo and redo no longer mix languages. In the block editor, undoing past a change of language takes you back to that language with its own text; before, the text of one language could end up in, and be saved as, another. In the classic visual editor, undo stays within the language on screen.

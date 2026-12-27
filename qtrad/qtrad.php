@@ -2,7 +2,7 @@
 /**
  * Plugin Name: qTrad
  * Description: Multilingual content for WordPress. An independent continuation of qTranslate and qTranslate-X that keeps their translations and adds accessible editing and multilingual SEO.
- * Version: 1.14.8
+ * Version: 1.14.9
  * Requires at least: 5.8
  * Requires PHP: 7.4
  * Author: Rafael Minuesa
@@ -24,7 +24,7 @@ if ( defined( 'QTRAD_VERSION' ) ) {
 	return;
 }
 
-define( 'QTRAD_VERSION', '1.14.8' );
+define( 'QTRAD_VERSION', '1.14.9' );
 define( 'QTRAD_FILE', __FILE__ );
 define( 'QTRAD_DIR', plugin_dir_path( __FILE__ ) );
 
@@ -58,6 +58,7 @@ require_once QTRAD_DIR . 'includes/editing.php';
 require_once QTRAD_DIR . 'includes/values.php';
 require_once QTRAD_DIR . 'includes/acf-integration.php';
 require_once QTRAD_DIR . 'includes/woocommerce.php';
+require_once QTRAD_DIR . 'includes/complianz.php';
 require_once QTRAD_DIR . 'includes/learndash.php';
 require_once QTRAD_DIR . 'includes/learndash-admin.php';
 require_once QTRAD_DIR . 'includes/dates.php';
@@ -97,6 +98,7 @@ function qtrad_boot() {
 	qtrad_register_value_hooks();
 	qtrad_register_acf_hooks();
 	qtrad_register_woocommerce_hooks();
+	qtrad_register_complianz_hooks();
 	qtrad_register_learndash_hooks();
 	qtrad_register_date_hooks();
 	qtrad_register_translator_filters();

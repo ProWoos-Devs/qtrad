@@ -784,6 +784,19 @@ function qtrad_front_ajax_language() {
 	if ( $parts && '' !== $admin && 0 === strpos( $parts['path'], $admin ) ) {
 		return;
 	}
+	$lang = qtrad_referring_page_language( $parts );
+	$GLOBALS['qtrad_front_ajax']         = true;
+	$GLOBALS['qtrad_translates_values'] = true;
+	qtrad_set_language( '' !== $lang ? $lang : qtrad_default_language() );
+}
+
+/**
+ * Language of the page a visitor's background request came from.
+ *
+ * @param array|false $parts The referring address on this site, or false without one.
+ * @return string Empty when nothing tells.
+ */
+function qtrad_referring_page_language( $parts ) {
 	$lang = $parts ? qtrad_url_language( qtrad_assemble_url( $parts ) ) : '';
 	if ( '' === $lang ) {
 		// Without a referring address, or with only the site's address (a strict referrer policy sends no more), the
@@ -792,9 +805,7 @@ function qtrad_front_ajax_language() {
 		$bare = ! $parts || rtrim( $parts['path'], '/' ) === $home;
 		$lang = ! $bare && qtrad_config( 'hide_default_language' ) ? qtrad_default_language() : qtrad_cookie_front();
 	}
-	$GLOBALS['qtrad_front_ajax']         = true;
-	$GLOBALS['qtrad_translates_values'] = true;
-	qtrad_set_language( '' !== $lang ? $lang : qtrad_default_language() );
+	return (string) $lang;
 }
 
 /** Whether this request renders for a visitor: a front-end page or a visitor's AJAX request. */

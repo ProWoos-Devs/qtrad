@@ -4834,8 +4834,18 @@ function qtrad_readable_section_changes( &$merge, $row, $lang, $text, $blocks, $
 		}
 		$sorted = $changes;
 		usort( $sorted, function ( $one, $two ) { return $two['from'] - $one['from']; } );
-		foreach ( count( $touched ) > 1 && $sorted ? $touched : array() as $n => $part ) {
-			$old   = substr( $text, $part[2], $part[3] - $part[2] );
+		// Parts side by side are one: an element can begin in one and end in the next, unless something the accordion does not show stands between them.
+		$runs = array();
+		foreach ( $touched as $part ) {
+			$last = count( $runs ) - 1;
+			if ( $last >= 0 && '' === trim( substr( $text, $runs[ $last ][1], max( 0, $part[2] - $runs[ $last ][1] ) ) ) ) {
+				$runs[ $last ][1] = $part[3];
+			} else {
+				$runs[] = array( $part[2], $part[3] );
+			}
+		}
+		foreach ( count( $runs ) > 1 && $sorted ? $runs : array() as $n => $part ) {
+			$old   = substr( $text, $part[0], $part[1] - $part[0] );
 			$then  = $old;
 			$rest  = $old;
 			$sides = array( '', '' );
@@ -4848,13 +4858,13 @@ function qtrad_readable_section_changes( &$merge, $row, $lang, $text, $blocks, $
 			}
 			foreach ( $sorted as $change ) {
 				$put_in = $change['from'] === $change['to'];
-				if ( $put_in && $change['from'] === $part[3] ) {
+				if ( $put_in && $change['from'] === $part[1] ) {
 					$sides[1] = $change['text'] . $sides[1];
-				} elseif ( $put_in && ( $change['from'] === $part[2] || ( $n && $change['from'] === $touched[ $n - 1 ][3] ) ) ) {
+				} elseif ( $put_in && ( $change['from'] === $part[0] || ( $n && $change['from'] === $runs[ $n - 1 ][1] ) ) ) {
 					$sides[0] = $change['text'] . $sides[0];
-				} elseif ( $change['from'] >= $part[2] && $change['to'] <= $part[3] ) {
-					$then = substr_replace( $then, $change['text'], $change['from'] - $part[2], $change['to'] - $change['from'] );
-					$rest = substr_replace( $rest, '', $change['from'] - $part[2], $change['to'] - $change['from'] );
+				} elseif ( $change['from'] >= $part[0] && $change['to'] <= $part[1] ) {
+					$then = substr_replace( $then, $change['text'], $change['from'] - $part[0], $change['to'] - $change['from'] );
+					$rest = substr_replace( $rest, '', $change['from'] - $part[0], $change['to'] - $change['from'] );
 				}
 			}
 			$sides[0] = $carry . $sides[0];

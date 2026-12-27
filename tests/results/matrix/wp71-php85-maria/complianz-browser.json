@@ -1,0 +1,289 @@
+{
+  "passed": 27,
+  "total": 27,
+  "errors": [],
+  "cases": [
+    {
+      "case": "a new visitor is asked",
+      "pass": true,
+      "expected": true,
+      "actual": true
+    },
+    {
+      "case": "the choice is stored for the whole site",
+      "pass": true,
+      "expected": [
+        "/"
+      ],
+      "actual": [
+        "/"
+      ]
+    },
+    {
+      "case": "accepted in German counts in Spanish",
+      "pass": true,
+      "expected": {
+        "asks": false,
+        "marketing": "allow"
+      },
+      "actual": {
+        "asks": false,
+        "marketing": "allow"
+      }
+    },
+    {
+      "case": "withdrawn in Spanish counts in German",
+      "pass": true,
+      "expected": {
+        "asks": false,
+        "marketing": "deny"
+      },
+      "actual": {
+        "asks": false,
+        "marketing": "deny"
+      }
+    },
+    {
+      "case": "and in English",
+      "pass": true,
+      "expected": {
+        "asks": false,
+        "marketing": "deny"
+      },
+      "actual": {
+        "asks": false,
+        "marketing": "deny"
+      }
+    },
+    {
+      "case": "an older consent for German only is asked again",
+      "pass": true,
+      "expected": {
+        "asks": true,
+        "marketing": ""
+      },
+      "actual": {
+        "asks": true,
+        "marketing": ""
+      }
+    },
+    {
+      "case": "an older consent for German only is asked again, also on the next pages",
+      "pass": true,
+      "expected": {
+        "asks": true,
+        "marketing": ""
+      },
+      "actual": {
+        "asks": true,
+        "marketing": ""
+      }
+    },
+    {
+      "case": "an older consent for German only is asked again, no cookie of the language path is left",
+      "pass": true,
+      "expected": false,
+      "actual": false
+    },
+    {
+      "case": "an older denial for German only is kept",
+      "pass": true,
+      "expected": {
+        "asks": true,
+        "marketing": "deny"
+      },
+      "actual": {
+        "asks": true,
+        "marketing": "deny"
+      }
+    },
+    {
+      "case": "an older denial for German only is kept, also on the next pages",
+      "pass": true,
+      "expected": {
+        "asks": true,
+        "marketing": "deny"
+      },
+      "actual": {
+        "asks": true,
+        "marketing": "deny"
+      }
+    },
+    {
+      "case": "an older denial for German only is kept, no cookie of the language path is left",
+      "pass": true,
+      "expected": false,
+      "actual": false
+    },
+    {
+      "case": "consent withdrawn in German before does not come back",
+      "pass": true,
+      "expected": {
+        "asks": false,
+        "marketing": "deny"
+      },
+      "actual": {
+        "asks": false,
+        "marketing": "deny"
+      }
+    },
+    {
+      "case": "consent withdrawn in German before does not come back, also on the next pages",
+      "pass": true,
+      "expected": {
+        "asks": false,
+        "marketing": "deny"
+      },
+      "actual": {
+        "asks": false,
+        "marketing": "deny"
+      }
+    },
+    {
+      "case": "consent withdrawn in German before does not come back, no cookie of the language path is left",
+      "pass": true,
+      "expected": false,
+      "actual": false
+    },
+    {
+      "case": "consent given in German before does not hide a denial",
+      "pass": true,
+      "expected": {
+        "asks": false,
+        "marketing": "deny"
+      },
+      "actual": {
+        "asks": false,
+        "marketing": "deny"
+      }
+    },
+    {
+      "case": "consent given in German before does not hide a denial, also on the next pages",
+      "pass": true,
+      "expected": {
+        "asks": false,
+        "marketing": "deny"
+      },
+      "actual": {
+        "asks": false,
+        "marketing": "deny"
+      }
+    },
+    {
+      "case": "consent given in German before does not hide a denial, no cookie of the language path is left",
+      "pass": true,
+      "expected": false,
+      "actual": false
+    },
+    {
+      "case": "the same choice in both places stays",
+      "pass": true,
+      "expected": {
+        "asks": false,
+        "marketing": "allow"
+      },
+      "actual": {
+        "asks": false,
+        "marketing": "allow"
+      }
+    },
+    {
+      "case": "the same choice in both places stays, also on the next pages",
+      "pass": true,
+      "expected": {
+        "asks": false,
+        "marketing": "allow"
+      },
+      "actual": {
+        "asks": false,
+        "marketing": "allow"
+      }
+    },
+    {
+      "case": "the same choice in both places stays, no cookie of the language path is left",
+      "pass": true,
+      "expected": false,
+      "actual": false
+    },
+    {
+      "case": "a choice for the whole site stays",
+      "pass": true,
+      "expected": {
+        "asks": false,
+        "marketing": "deny"
+      },
+      "actual": {
+        "asks": false,
+        "marketing": "deny"
+      }
+    },
+    {
+      "case": "a choice for the whole site stays, also on the next pages",
+      "pass": true,
+      "expected": {
+        "asks": false,
+        "marketing": "deny"
+      },
+      "actual": {
+        "asks": false,
+        "marketing": "deny"
+      }
+    },
+    {
+      "case": "a choice for the whole site stays, no cookie of the language path is left",
+      "pass": true,
+      "expected": false,
+      "actual": false
+    },
+    {
+      "case": "services keep every denial",
+      "pass": true,
+      "expected": {
+        "youtube": true,
+        "maps": false,
+        "vimeo": false
+      },
+      "actual": {
+        "youtube": true,
+        "maps": false,
+        "vimeo": false
+      }
+    },
+    {
+      "case": "the choice of another site on the host changes nothing, page 1",
+      "pass": true,
+      "expected": {
+        "asks": false,
+        "marketing": "deny"
+      },
+      "actual": {
+        "asks": false,
+        "marketing": "deny"
+      }
+    },
+    {
+      "case": "the choice of another site on the host changes nothing, page 2",
+      "pass": true,
+      "expected": {
+        "asks": false,
+        "marketing": "deny"
+      },
+      "actual": {
+        "asks": false,
+        "marketing": "deny"
+      }
+    },
+    {
+      "case": "and this site's choice is still there",
+      "pass": true,
+      "expected": [
+        "/",
+        "/es/"
+      ],
+      "actual": [
+        "/",
+        "/es/"
+      ]
+    }
+  ]
+}

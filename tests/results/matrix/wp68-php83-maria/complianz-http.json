@@ -1,0 +1,282 @@
+{
+  "passed": 69,
+  "total": 69,
+  "cases": [
+    {
+      "case": "en 1: banner without language markers",
+      "pass": true
+    },
+    {
+      "case": "en 1: banner texts",
+      "pass": true
+    },
+    {
+      "case": "en 1: script settings without language markers",
+      "pass": true
+    },
+    {
+      "case": "en 1: text of blocked content",
+      "pass": true
+    },
+    {
+      "case": "en 1: policy link",
+      "pass": true
+    },
+    {
+      "case": "en 1: consent path for all languages",
+      "pass": true
+    },
+    {
+      "case": "en 1: old consent of this language is removed",
+      "pass": true
+    },
+    {
+      "case": "de 1: banner without language markers",
+      "pass": true
+    },
+    {
+      "case": "de 1: banner texts",
+      "pass": true
+    },
+    {
+      "case": "de 1: script settings without language markers",
+      "pass": true
+    },
+    {
+      "case": "de 1: text of blocked content",
+      "pass": true
+    },
+    {
+      "case": "de 1: policy link",
+      "pass": true
+    },
+    {
+      "case": "de 1: consent path for all languages",
+      "pass": true
+    },
+    {
+      "case": "de 1: old consent of this language is removed",
+      "pass": true
+    },
+    {
+      "case": "es 1: banner without language markers",
+      "pass": true
+    },
+    {
+      "case": "es 1: banner texts",
+      "pass": true
+    },
+    {
+      "case": "es 1: script settings without language markers",
+      "pass": true
+    },
+    {
+      "case": "es 1: text of blocked content",
+      "pass": true
+    },
+    {
+      "case": "es 1: policy link",
+      "pass": true
+    },
+    {
+      "case": "es 1: consent path for all languages",
+      "pass": true
+    },
+    {
+      "case": "es 1: old consent of this language is removed",
+      "pass": true
+    },
+    {
+      "case": "en 2: banner without language markers",
+      "pass": true
+    },
+    {
+      "case": "en 2: banner texts",
+      "pass": true
+    },
+    {
+      "case": "en 2: script settings without language markers",
+      "pass": true
+    },
+    {
+      "case": "en 2: text of blocked content",
+      "pass": true
+    },
+    {
+      "case": "en 2: policy link",
+      "pass": true
+    },
+    {
+      "case": "en 2: consent path for all languages",
+      "pass": true
+    },
+    {
+      "case": "en 2: old consent of this language is removed",
+      "pass": true
+    },
+    {
+      "case": "de 2: banner without language markers",
+      "pass": true
+    },
+    {
+      "case": "de 2: banner texts",
+      "pass": true
+    },
+    {
+      "case": "de 2: script settings without language markers",
+      "pass": true
+    },
+    {
+      "case": "de 2: text of blocked content",
+      "pass": true
+    },
+    {
+      "case": "de 2: policy link",
+      "pass": true
+    },
+    {
+      "case": "de 2: consent path for all languages",
+      "pass": true
+    },
+    {
+      "case": "de 2: old consent of this language is removed",
+      "pass": true
+    },
+    {
+      "case": "es 2: banner without language markers",
+      "pass": true
+    },
+    {
+      "case": "es 2: banner texts",
+      "pass": true
+    },
+    {
+      "case": "es 2: script settings without language markers",
+      "pass": true
+    },
+    {
+      "case": "es 2: text of blocked content",
+      "pass": true
+    },
+    {
+      "case": "es 2: policy link",
+      "pass": true
+    },
+    {
+      "case": "es 2: consent path for all languages",
+      "pass": true
+    },
+    {
+      "case": "es 2: old consent of this language is removed",
+      "pass": true
+    },
+    {
+      "case": "en policy document",
+      "pass": true
+    },
+    {
+      "case": "en policy checkboxes",
+      "pass": true
+    },
+    {
+      "case": "en content that waited for consent",
+      "pass": true
+    },
+    {
+      "case": "en consented block with one ID in every language",
+      "pass": true
+    },
+    {
+      "case": "en consented block by the language cookie",
+      "pass": true
+    },
+    {
+      "case": "en consented shortcode with one ID in every language",
+      "pass": true
+    },
+    {
+      "case": "en consented shortcode by the language cookie",
+      "pass": true
+    },
+    {
+      "case": "en consented default with one ID in every language",
+      "pass": true
+    },
+    {
+      "case": "en consented default by the language cookie",
+      "pass": true
+    },
+    {
+      "case": "de policy document",
+      "pass": true
+    },
+    {
+      "case": "de policy checkboxes",
+      "pass": true
+    },
+    {
+      "case": "de content that waited for consent",
+      "pass": true
+    },
+    {
+      "case": "de consented block with one ID in every language",
+      "pass": true
+    },
+    {
+      "case": "de consented block by the language cookie",
+      "pass": true
+    },
+    {
+      "case": "de consented shortcode with one ID in every language",
+      "pass": true
+    },
+    {
+      "case": "de consented shortcode by the language cookie",
+      "pass": true
+    },
+    {
+      "case": "de consented default with one ID in every language",
+      "pass": true
+    },
+    {
+      "case": "de consented default by the language cookie",
+      "pass": true
+    },
+    {
+      "case": "es policy document",
+      "pass": true
+    },
+    {
+      "case": "es policy checkboxes",
+      "pass": true
+    },
+    {
+      "case": "es content that waited for consent",
+      "pass": true
+    },
+    {
+      "case": "es consented block with one ID in every language",
+      "pass": true
+    },
+    {
+      "case": "es consented block by the language cookie",
+      "pass": true
+    },
+    {
+      "case": "es consented shortcode with one ID in every language",
+      "pass": true
+    },
+    {
+      "case": "es consented shortcode by the language cookie",
+      "pass": true
+    },
+    {
+      "case": "es consented default with one ID in every language",
+      "pass": true
+    },
+    {
+      "case": "es consented default by the language cookie",
+      "pass": true
+    }
+  ]
+}

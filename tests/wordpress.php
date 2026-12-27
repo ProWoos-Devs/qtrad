@@ -519,11 +519,14 @@ check_case('tel URL is preserved', 'tel:+34000000000', qtrad_convert_url('tel:+3
 check_case('language query removal preserves duplicate bytes', 'x=1&x=2&v=a%20b', qtrad_strip_query_lang('x=1&lang=de&x=2&v=a%20b'));
 check_case('what is added behind a language in the query moves into the path', 'http://127.0.0.1:8931/a/2/?x=1&y=2&lang=de#c', qtrad_repair_query_url('http://127.0.0.1:8931/a/?x=1&lang=de/2/?y=2#c'));
 check_case('an escaped base of paginate_links() is repaired', 'http://127.0.0.1:8931/?cat=3&paged=2&lang=de', qtrad_repair_query_url('http://127.0.0.1:8931/?cat=3&lang=de#038;paged=2&lang=de'));
+check_case('an escaped argument after the language', 'http://127.0.0.1:8931/a/?x=1&lang=de', qtrad_repair_query_url('http://127.0.0.1:8931/a/?lang=de&amp;x=1'));
 check_case('the number placeholder survives in an argument', 'http://127.0.0.1:8931/a/?pg=%#%&lang=de', qtrad_repair_query_url('http://127.0.0.1:8931/a/?lang=de&pg=%#%'));
 check_case('other sites and unknown languages stay as they are', array('https://other.example/a/?lang=de/2/', 'http://127.0.0.1:8931/a/?lang=xx/2/'), array_map('qtrad_repair_query_url', array('https://other.example/a/?lang=de/2/', 'http://127.0.0.1:8931/a/?lang=xx/2/')));
 settings(array('home'=>'http://127.0.0.1:8931/blog'));
 qtrad_set_language('de');
 check_case('page 2 of a list in a subdirectory', 'http://127.0.0.1:8931/blog/de/tag/x/page/2/', qtrad_repair_pagenum_link('http://127.0.0.1:8931/blog/de/blog/tag/x/page/2/'));
+check_case('the first page of the front page in a subdirectory, without a closing slash', 'http://127.0.0.1:8931/blog/de/?s=x', qtrad_repair_pagenum_link('http://127.0.0.1:8931/blog/de/blog?s=x'));
+check_case('a page whose name begins like the subdirectory', 'http://127.0.0.1:8931/blog/de/blogger/page/2', qtrad_repair_pagenum_link('http://127.0.0.1:8931/blog/de/blogger/page/2'));
 check_case('a page named like the subdirectory keeps its name', 'http://127.0.0.1:8931/blog/de/blog/page/2/', qtrad_repair_pagenum_link('http://127.0.0.1:8931/blog/de/blog/blog/page/2/'));
 settings(array('home'=>'http://x.example:9000', 'qtranslate_url_mode'=>3));
 check_case('a numbered page on a language subdomain keeps the port', false, qtrad_filter_redirect_canonical('http://de.x.example/tag/x/page/2/', 'http://de.x.example:9000/tag/x/page/2/'));

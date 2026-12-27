@@ -362,7 +362,7 @@ function qtrad_repair_query_url( $url ) {
 		return $url;
 	}
 	// paginate_links() marks the number with %#%, and turns an escaped ampersand of its base into a fragment.
-	$plain = str_replace( array( '%#%', '&#038;', '#038;' ), array( '__qtrad_number__', '&', '&' ), $url );
+	$plain = str_replace( array( '%#%', '&#038;', '#038;', '&amp;' ), array( '__qtrad_number__', '&', '&', '&' ), $url );
 	if ( ! preg_match( '~^([^?#]*)\?((?:[^#]*?&)?)lang=([a-z]{2,3})(?=[/?&]|%2F)([^&#]*)([^#]*)(#.*)?$~is', $plain, $match ) || ! qtrad_is_enabled( strtolower( $match[3] ) ) ) {
 		return $url;
 	}
@@ -395,10 +395,10 @@ function qtrad_repair_pagenum_link( $url ) {
 	}
 	$doubled = $home . '/' . qtrad_current_language() . $home . '/';
 	$parts   = qtrad_parse_local_url( $url );
-	if ( ! $parts || ! qtrad_is_local_url( $parts ) || 0 !== strpos( $parts['path'], $doubled ) ) {
+	if ( ! $parts || ! qtrad_is_local_url( $parts ) || 0 !== strpos( $parts['path'] . '/', $doubled ) ) {
 		return $url;
 	}
-	$parts['path'] = $home . '/' . qtrad_current_language() . '/' . substr( $parts['path'], strlen( $doubled ) );
+	$parts['path'] = $home . '/' . qtrad_current_language() . '/' . (string) substr( $parts['path'], strlen( $doubled ) );
 	return qtrad_assemble_url( $parts );
 }
 

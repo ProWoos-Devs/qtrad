@@ -1,0 +1,486 @@
+{
+  "passed": 120,
+  "total": 120,
+  "cases": [
+    {
+      "case": "/index.php/%postname%/: embed link exists",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: tag link exists",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: tag feed link exists",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: category feed link exists",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: author link exists",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: author feed link exists",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: year link exists",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: search link exists",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: comment on page 1 link exists",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: comment on page 3 link exists",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: post link exists",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: post feed link exists",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: post part 2 link exists",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: page link exists",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: page feed link exists",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: page part 2 link exists",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: child link exists",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: child feed link exists",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: child part 2 link exists",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: home lists its links",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: home has a page 2",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: tag lists its links",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: tag has a page 2",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: author lists its links",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: author has a page 2",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: search lists its links",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: search has a page 2",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: post lists its links",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: post has a page 2",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: page lists its links",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: page has a page 2",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: home with an argument lists its links",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: home with an argument has a page 2",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: embed",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: embed has one query",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: tag",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: tag has one query",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: tag feed",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: tag feed has one query",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: category feed",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: category feed has one query",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: author",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: author has one query",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: author feed",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: author feed has one query",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: year",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: year has one query",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: search",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: search has one query",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: comment on page 1",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: comment on page 1 has one query",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: comment on page 3",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: comment on page 3 has one query",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: post",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: post has one query",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: post feed",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: post feed has one query",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: post part 2",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: post part 2 has one query",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: page",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: page has one query",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: page feed",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: page feed has one query",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: page part 2",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: page part 2 has one query",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: child",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: child has one query",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: child feed",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: child feed has one query",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: child part 2",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: child part 2 has one query",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: home, page 2",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: home, page 2 has one query",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: home, list of pages",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: home, list of pages has one query",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: home, list of pages of a theme",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: home, list of pages of a theme has one query",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: tag, page 2",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: tag, page 2 has one query",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: tag, list of pages",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: tag, list of pages has one query",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: tag, list of pages of a theme",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: tag, list of pages of a theme has one query",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: author, page 2",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: author, page 2 has one query",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: author, list of pages",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: author, list of pages has one query",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: author, list of pages of a theme",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: author, list of pages of a theme has one query",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: search, page 2",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: search, page 2 has one query",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: search, list of pages",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: search, list of pages has one query",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: search, list of pages of a theme",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: search, list of pages of a theme has one query",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: post, canonical",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: post, canonical has one query",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: post, comments page 2",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: post, comments page 2 has one query",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: post, list of comment pages",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: post, list of comment pages has one query",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: page, canonical",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: page, canonical has one query",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: page, comments page 2",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: page, comments page 2 has one query",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: page, list of comment pages",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: page, list of comment pages has one query",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: home with an argument, page 2",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: home with an argument, page 2 has one query",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: home with an argument, list of pages",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: home with an argument, list of pages has one query",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: home with an argument, list of pages of a theme",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: home with an argument, list of pages of a theme has one query",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: tag, page 2: canonical",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: tag, page 2: hreflang",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: author, page 2: canonical",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: author, page 2: hreflang",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: argument with special characters, page 2",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: argument with special characters, list of pages",
+      "pass": true
+    },
+    {
+      "case": "/index.php/%postname%/: argument with special characters, list of pages of a theme",
+      "pass": true
+    }
+  ]
+}

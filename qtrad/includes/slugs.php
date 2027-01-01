@@ -132,6 +132,16 @@ function qtrad_slugs_base( $kind, $name, $lang ) {
 	return '' !== $lang && isset( $bases[ $kind . '_' . $name ][ $lang ] ) ? $bases[ $kind . '_' . $name ][ $lang ] : '';
 }
 
+/** Whether a link names its object in the query (?p=1), as plain permalinks do; the language does not count. */
+function qtrad_slugs_is_plain_link( $link ) {
+	global $wp_rewrite;
+	if ( false === strpos( $link, '?' ) ) {
+		return false;
+	}
+	// An address under a translated base has no /index.php/, which these sites may need.
+	return $wp_rewrite->using_index_permalinks() || '' !== qtrad_strip_query_lang( (string) wp_parse_url( $link, PHP_URL_QUERY ) );
+}
+
 /** The address qTranslate-XT builds under a translated base: the base, then the slug path. */
 function qtrad_slugs_based_url( $base, $path, $type = '' ) {
 	return home_url( user_trailingslashit( '/' . $base . '/' . $path, $type ) );
@@ -280,7 +290,7 @@ function qtrad_slugs_filter_post_type_link( $link, $post, $leavename = false, $s
 	$hierarchical = $type && $type->hierarchical;
 	$translated   = $hierarchical ? qtrad_slugs_page_uri( $post, $lang ) : qtrad_slugs_post_name( $post, $lang );
 	$base         = qtrad_slugs_base( 'post_type', $post->post_type, $lang );
-	if ( '' !== $base && is_string( $link ) && false === strpos( $link, '?' ) ) {
+	if ( '' !== $base && is_string( $link ) && ! qtrad_slugs_is_plain_link( $link ) ) {
 		return qtrad_slugs_based_url( $base, $translated );
 	}
 	if ( ( $hierarchical ? get_page_uri( $post ) : $post->post_name ) === $translated ) {
@@ -299,7 +309,7 @@ function qtrad_slugs_filter_term_link( $link, $term ) {
 	$taxonomy     = get_taxonomy( $term->taxonomy );
 	$hierarchical = $taxonomy && ! empty( $taxonomy->rewrite['hierarchical'] );
 	$base         = qtrad_slugs_base( 'taxonomy', $term->taxonomy, $lang );
-	if ( '' !== $base && false === strpos( $link, '?' ) ) {
+	if ( '' !== $base && ! qtrad_slugs_is_plain_link( $link ) ) {
 		return qtrad_slugs_based_url( $base, qtrad_slugs_term_path( $term, $lang, $hierarchical ), 'category' );
 	}
 	return qtrad_slugs_swap_path( $link, qtrad_slugs_term_path( $term, '', $hierarchical ), qtrad_slugs_term_path( $term, $lang, $hierarchical ), true );

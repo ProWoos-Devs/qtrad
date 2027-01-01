@@ -4,9 +4,9 @@
     "failed": [],
     "learndash": "5.3.1",
     "fixtures": {
-        "quiz": 5047,
+        "quiz": 5054,
         "pro_quiz": 1,
-        "course": 5044,
+        "course": 5051,
         "quiz_path": "\/courses\/astronomy\/lessons\/the-sky\/quizzes\/sky-quiz\/",
         "course_path": "\/courses\/astronomy\/",
         "student": "qtrad_ld_student",
@@ -23,38 +23,38 @@
         },
         "certificates": {
             "v1": {
-                "course": 5059,
+                "course": 5066,
                 "course_path": "\/courses\/stars-v1\/",
                 "title": {
                     "en": "Stars v1",
                     "de": "Sterne v1",
                     "es": "Estrellas v1"
                 },
-                "path": "\/certificates\/certificate-v1\/?course_id=5059&cert-nonce=69f31a718f"
+                "path": "\/certificates\/certificate-v1\/?course_id=5066&cert-nonce=8acb5bc6e7"
             },
             "v2": {
-                "course": 5062,
+                "course": 5069,
                 "course_path": "\/courses\/stars-v2\/",
                 "title": {
                     "en": "Stars v2",
                     "de": "Sterne v2",
                     "es": "Estrellas v2"
                 },
-                "path": "\/certificates\/certificate-v2\/?course_id=5062&cert-nonce=fa014be541"
+                "path": "\/certificates\/certificate-v2\/?course_id=5069&cert-nonce=5fbd43cd1d"
             }
         },
         "profile_path": "\/profile\/",
         "editor": "qtrad_ld_editor",
         "editor_password": "qtrad-ld-editor-only",
         "question_posts": {
-            "single": 5048,
-            "multiple": 5049,
-            "free_answer": 5050,
-            "sort_answer": 5051,
-            "matrix_sort_answer": 5052,
-            "cloze_answer": 5053,
-            "assessment_answer": 5054,
-            "essay": 5055
+            "single": 5055,
+            "multiple": 5056,
+            "free_answer": 5057,
+            "sort_answer": 5058,
+            "matrix_sort_answer": 5059,
+            "cloze_answer": 5060,
+            "assessment_answer": 5061,
+            "essay": 5062
         }
     },
     "cases": [

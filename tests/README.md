@@ -82,6 +82,14 @@ The minimum/current cells additionally convert their disposable installation to 
 
 Results go to `tests/results/matrix/<cell>/`. Reports include source/test SHA-256 maps and execution times; HTML/XML URL inventories, bootstrap diagnostics and logs support investigation. Third-party legacy core/plugin deprecations may appear in debug logs; no such libraries are shipped with qTrad. `.github/workflows/compatibility.yml` also runs the JavaScript codec/editor tests and flag-provenance gate, collects results, then verifies the full matrix before allowing a release check to pass.
 
+## Language in the query
+
+Every cell runs `tests/query-urls.php` and `tests/query-urls-http.py` once per kind of permalink (with and without a closing slash, plain, `/index.php/`). They open every link WordPress builds with `?lang=de` and check that it needs no redirect and shows the right object, page and language.
+
+## Complianz
+
+Cells from WordPress 5.9 on activate the free Complianz 7.5.10 and run `tests/complianz.php` (texts for visitors and for the settings screens, options written back, consent path, REST language) and `tests/complianz-http.py` (banner, script settings, policy page and consented content in each language, twice, so that Complianz's own cache is filled by another language). Browser cells also run `tests/complianz-browser.cjs`: a choice made or withdrawn in one language counts in the others, and choices stored under a language path by earlier versions.
+
 ## LearnDash (local only)
 
 LearnDash LMS is a commercial plugin, so it is never committed, packaged or downloaded, and CI does not run these suites. With a licensed copy, name its zip in `QTRAD_LEARNDASH_ZIP` and run a cell:

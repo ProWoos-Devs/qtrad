@@ -208,8 +208,50 @@ $table_prefix = 'qtrad_'; if (!defined('ABSPATH')) define('ABSPATH', __DIR__ . '
             (output / 'woocommerce-http.stderr.log').write_text(result.stderr)
             if result.returncode: raise RuntimeError('WooCommerce HTTP checks failed')
             report['suites']['woocommerce-http'] = json.loads(result.stdout)
+            # Real Complianz; it needs WordPress 5.9.
+            if wp_version >= (5, 9):
+                cmplz_version = '7.5.10'
+                print(f"{cell['id']}: real complianz {cmplz_version}", flush=True)
+                archive = cache / ('complianz-gdpr.' + cmplz_version + '.zip')
+                if not archive.exists(): urllib.request.urlretrieve('https://downloads.wordpress.org/plugin/' + archive.name, archive)
+                with zipfile.ZipFile(archive) as package:
+                    for name in package.namelist():
+                        if not name.startswith('complianz-gdpr/') or '..' in Path(name).parts: raise RuntimeError('Unexpected plugin archive member')
+                    package.extractall(site / 'wp-content/plugins')
+                report['complianz'] = {'version': cmplz_version, 'archive_sha256': hashlib.sha256(archive.read_bytes()).hexdigest()}
+                command(php + ['tests/matrix/select-seo.php', '/site', 'complianz'])
+                result = command(php + ['tests/complianz.php', '/site'], check=False)
+                (output / 'complianz.json').write_text(result.stdout)
+                (output / 'complianz.stderr.log').write_text(result.stderr)
+                if result.returncode: raise RuntimeError('Complianz checks failed')
+                report['suites']['complianz'] = json.loads(result.stdout)
+                result = command(['python3', str(ROOT / 'tests/complianz-http.py'), str(output / 'complianz.json')], check=False)
+                (output / 'complianz-http.json').write_text(result.stdout)
+                (output / 'complianz-http.stderr.log').write_text(result.stderr)
+                if result.returncode: raise RuntimeError('Complianz HTTP checks failed')
+                report['suites']['complianz-http'] = json.loads(result.stdout)
+                if browser and cell.get('browser'):
+                    result = command(['node', str(ROOT / 'tests/complianz-browser.cjs')], check=False)
+                    (output / 'complianz-browser.json').write_text(result.stdout)
+                    (output / 'complianz-browser.stderr.log').write_text(result.stderr)
+                    if result.returncode: raise RuntimeError('Complianz browser checks failed')
+                    report['suites']['complianz-browser'] = json.loads(result.stdout)
+                command(php + ['tests/complianz.php', '/site', '--clean-up'])
             run_learndash(cell, site, php, wp_version, browser)
             command(php + ['tests/matrix/select-seo.php', '/site', 'core'])
+        # The language in the query, with every kind of permalink.
+        cases = []
+        for number, structure in enumerate(('/%postname%/', '/%postname%', '', '/index.php/%postname%/')):
+            print(f"{cell['id']}: query URLs {structure or 'plain'}", flush=True)
+            fixture = output / f'query-urls-{number}.json'
+            fixture.write_text(command(php + ['tests/query-urls.php', '/site', structure]).stdout)
+            result = command(['python3', str(ROOT / 'tests/query-urls-http.py'), str(fixture)], check=False)
+            (output / f'query-urls-http-{number}.json').write_text(result.stdout)
+            (output / f'query-urls-http-{number}.stderr.log').write_text(result.stderr)
+            if result.returncode: raise RuntimeError('Query URL checks failed')
+            cases += json.loads(result.stdout)['cases']
+        report['suites']['query-urls'] = {'passed': len(cases), 'total': len(cases), 'cases': cases}
+        command(php + ['tests/query-urls.php', '/site', '--clean-up'])
         if browser and cell.get('browser'):
             # SEO fixtures deliberately change site options; recreate browser context.
             result = command(php + ['tests/wordpress.php', '/site', '--prepare-browser'])

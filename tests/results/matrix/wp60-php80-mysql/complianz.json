@@ -1,0 +1,177 @@
+{
+    "passed": 21,
+    "total": 21,
+    "fixtures": {
+        "policy": 5043,
+        "area": 5044,
+        "block": 5045,
+        "shortcode": 5046,
+        "default": 5047
+    },
+    "cases": [
+        {
+            "case": "settings screens read the stored banner texts",
+            "pass": true,
+            "expected": "[:en]accept EN[:de]accept DE[:es]accept ES[:]",
+            "actual": "[:en]accept EN[:de]accept DE[:es]accept ES[:]"
+        },
+        {
+            "case": "settings screens read the stored WPML strings",
+            "pass": true,
+            "expected": "[:en]x EN[:de]x DE[:es]x ES[:]",
+            "actual": "[:en]x EN[:de]x DE[:es]x ES[:]"
+        },
+        {
+            "case": "visitors read banner texts in their language",
+            "pass": true,
+            "expected": {
+                "accept": "accept DE",
+                "header": {
+                    "text": "header DE",
+                    "show": 1
+                }
+            },
+            "actual": {
+                "accept": "accept DE",
+                "header": {
+                    "text": "header DE",
+                    "show": 1
+                }
+            }
+        },
+        {
+            "case": "texts sent through the WPML filter",
+            "pass": true,
+            "expected": "x DE",
+            "actual": "x DE"
+        },
+        {
+            "case": "WPML strings of other plugins stay as they are",
+            "pass": true,
+            "expected": "[:en]x EN[:de]x DE[:es]x ES[:]",
+            "actual": "[:en]x EN[:de]x DE[:es]x ES[:]"
+        },
+        {
+            "case": "an address without a translation gets no language name",
+            "pass": true,
+            "expected": "https:\/\/example.com\/",
+            "actual": "https:\/\/example.com\/"
+        },
+        {
+            "case": "options in the language of the visitor",
+            "pass": true,
+            "expected": [
+                "Hotel DE",
+                "Click {category} DE"
+            ],
+            "actual": [
+                "Hotel DE",
+                "Click {category} DE"
+            ]
+        },
+        {
+            "case": "options written back by a visitor page keep every language",
+            "pass": true,
+            "expected": [
+                "[:en]Hotel EN[:de]Hotel DE[:es]Hotel ES[:]",
+                "[:en]Click {category} EN[:de]Click {category} DE[:es]Click {category} ES[:]",
+                180
+            ],
+            "actual": [
+                "[:en]Hotel EN[:de]Hotel DE[:es]Hotel ES[:]",
+                "[:en]Click {category} EN[:de]Click {category} DE[:es]Click {category} ES[:]",
+                180
+            ]
+        },
+        {
+            "case": "options without a translation get no language name",
+            "pass": true,
+            "expected": "Only {category}",
+            "actual": "Only {category}"
+        },
+        {
+            "case": "and written back they stay as stored",
+            "pass": true,
+            "expected": "[:en]Only {category}[:]",
+            "actual": "[:en]Only {category}[:]"
+        },
+        {
+            "case": "the text filter setting may stay on",
+            "pass": true,
+            "expected": [
+                "Hotel DE",
+                "x DE"
+            ],
+            "actual": [
+                "Hotel DE",
+                "x DE"
+            ]
+        },
+        {
+            "case": "consent path without a language",
+            "pass": true,
+            "expected": "\/",
+            "actual": "\/"
+        },
+        {
+            "case": "consent path of a site in a subdirectory",
+            "pass": true,
+            "expected": "\/sub\/",
+            "actual": "\/sub\/"
+        },
+        {
+            "case": "consent for the whole domain stays",
+            "pass": true,
+            "expected": "\/",
+            "actual": "\/"
+        },
+        {
+            "case": "the policy page can ask for its checkboxes",
+            "pass": true,
+            "expected": 200,
+            "actual": 200
+        },
+        {
+            "case": "content that makes REST requests of its own",
+            "pass": true,
+            "expected": "nested DE",
+            "actual": "nested DE"
+        },
+        {
+            "case": "a shortcode in translated consented content runs once",
+            "pass": true,
+            "expected": "DE run 1",
+            "actual": "DE run 1"
+        },
+        {
+            "case": "and shortcodes work afterwards",
+            "pass": true,
+            "expected": "run 2",
+            "actual": "run 2"
+        },
+        {
+            "case": "consented content of a private post is refused",
+            "pass": true,
+            "expected": 403,
+            "actual": 403
+        },
+        {
+            "case": "and shortcodes still work",
+            "pass": true,
+            "expected": "run 3",
+            "actual": "run 3"
+        },
+        {
+            "case": "afterwards the request has its own language and stored values",
+            "pass": true,
+            "expected": [
+                "en",
+                "[:en]x EN[:de]x DE[:es]x ES[:]"
+            ],
+            "actual": [
+                "en",
+                "[:en]x EN[:de]x DE[:es]x ES[:]"
+            ]
+        }
+    ]
+}

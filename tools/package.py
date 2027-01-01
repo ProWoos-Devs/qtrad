@@ -26,11 +26,15 @@ def verify():
         if tested_runtime != runtime: raise RuntimeError('Stale tested source/inventory: ' + cell['id'])
         if report.get('test_sha256') != test_fingerprint(): raise RuntimeError('Stale test harness: ' + cell['id'])
         suites = report['suites']
-        for name in ('codec', 'wordpress', 'readable', 'readable-restore', 'seo', 'seo-http', 'yoast-http', 'rankmath-http'):
+        for name in ('codec', 'wordpress', 'readable', 'readable-restore', 'seo', 'seo-http', 'yoast-http', 'rankmath-http', 'query-urls'):
             if name not in suites: raise RuntimeError('Missing suite: ' + cell['id'] + ' ' + name)
             result = suites[name]
             cases = result if isinstance(result, list) else result.get('cases', [])
             if not cases or not all(case.get('pass') is True for case in cases): raise RuntimeError('Failed assertions: ' + cell['id'] + ' ' + name)
+        if tuple(int(part) for part in cell['wordpress'].split('.')) >= (5, 9):
+            for name in ('complianz', 'complianz-http') + (('complianz-browser',) if cell.get('browser') else ()):
+                cases = suites.get(name, {}).get('cases', [])
+                if not cases or not all(case.get('pass') is True for case in cases): raise RuntimeError('Missing/failing Complianz validation: ' + cell['id'])
         if cell.get('browser'):
             browser = suites.get('browser', {})
             if not browser.get('checks') or browser.get('errors') or not all(check.get('pass') is True for check in browser['checks']): raise RuntimeError('Missing/failing browser validation: ' + cell['id'])

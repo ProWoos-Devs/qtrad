@@ -352,6 +352,73 @@ function qtrad_strip_query_lang( $query ) {
 }
 
 /**
+ * WordPress adds page numbers, feeds and the closing slash to the end of an
+ * address that already carries the language: /page/?lang=de/2/. Move what was
+ * added to its place and the language to the end, where qtrad_url_for_language()
+ * puts it: /page/2/?lang=de. Other addresses come back unchanged.
+ */
+function qtrad_repair_query_url( $url ) {
+	if ( ! is_string( $url ) || false === strpos( $url, 'lang=' ) ) {
+		return $url;
+	}
+	// paginate_links() marks the number with %#%, and turns an escaped ampersand of its base into a fragment.
+	$plain = str_replace( array( '%#%', '&#038;', '#038;', '&amp;' ), array( '__qtrad_number__', '&', '&', '&' ), $url );
+	if ( ! preg_match( '~^([^?#]*)\?((?:[^#]*?&)?)lang=([a-z]{2,3})(?=[/?&]|%2F)([^&#]*)([^#]*)(#.*)?$~is', $plain, $match ) || ! qtrad_is_enabled( strtolower( $match[3] ) ) ) {
+		return $url;
+	}
+	$parts = qtrad_parse_local_url( $match[1] );
+	if ( ! $parts || ! qtrad_is_local_url( $parts ) ) {
+		return $url;
+	}
+	// add_query_arg() has encoded what was added before it ran: a path and at most one argument.
+	$encoded = 0 === stripos( $match[4], '%2F' );
+	$added   = explode( '?', $encoded ? urldecode( $match[4] ) : $match[4], 2 );
+	if ( $encoded ) {
+		$added[0] = str_replace( '%2F', '/', rawurlencode( $added[0] ) );
+		if ( isset( $added[1] ) ) {
+			$added[1] = implode( '=', array_map( 'urlencode', explode( '=', $added[1], 2 ) ) );
+		}
+	}
+	$path  = '' !== $added[0] ? rtrim( $match[1], '/' ) . '/' . ltrim( $added[0], '/' ) : $match[1];
+	$query = array_filter( array( trim( $match[2], '&' ), isset( $added[1] ) ? $added[1] : '', qtrad_strip_query_lang( trim( $match[5], '&' ) ), 'lang=' . $match[3] ), 'strlen' );
+	return str_replace( '__qtrad_number__', '%#%', $path . '?' . implode( '&', $query ) . ( isset( $match[6] ) ? $match[6] : '' ) );
+}
+
+/**
+ * On a site in a subdirectory get_pagenum_link() looks for /blog/de/ in the
+ * request, where the language is already removed, and adds /blog/ again.
+ */
+function qtrad_repair_pagenum_link( $url ) {
+	$home = qtrad_home_parts()['path'];
+	if ( ! is_string( $url ) || '' === $home || QTRAD_URL_PATH !== (int) qtrad_config( 'url_mode' ) ) {
+		return $url;
+	}
+	$doubled = $home . '/' . qtrad_current_language() . $home . '/';
+	$parts   = qtrad_parse_local_url( $url );
+	if ( ! $parts || ! qtrad_is_local_url( $parts ) || 0 !== strpos( $parts['path'] . '/', $doubled ) ) {
+		return $url;
+	}
+	$parts['path'] = $home . '/' . qtrad_current_language() . '/' . (string) substr( $parts['path'], strlen( $doubled ) );
+	return qtrad_assemble_url( $parts );
+}
+
+/** The same for the links between the pages of a post, which WordPress filters as HTML. */
+function qtrad_repair_query_link( $html ) {
+	if ( ! is_string( $html ) || false === strpos( $html, 'lang=' ) ) {
+		return $html;
+	}
+	return preg_replace_callback(
+		'~(\shref=")([^"]*)(")~i',
+		function ( $match ) {
+			$url   = wp_specialchars_decode( str_replace( '&#038;', '&', $match[2] ) );
+			$fixed = qtrad_repair_query_url( $url );
+			return $fixed === $url ? $match[0] : $match[1] . esc_url( $fixed ) . $match[3];
+		},
+		$html
+	);
+}
+
+/**
  * Path URLs need the web server to rewrite. Plain permalinks and /index.php/
  * permalinks (the same test as WP_Rewrite::using_index_permalinks()) work
  * without it, so those sites get query URLs.
@@ -411,6 +478,17 @@ function qtrad_normalize_request() {
 	$uri = qtrad_request_uri();
 	$GLOBALS['qtrad_original_uri'] = $uri;
 	$parts = qtrad_parse_local_url( '' );
+	// Addresses such as /page/?lang=de/2/ were published by earlier versions and are still built by code that extends a permalink.
+	$method = isset( $_SERVER['REQUEST_METHOD'] ) && is_string( $_SERVER['REQUEST_METHOD'] ) ? strtoupper( sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) ) : 'GET';
+	if ( in_array( $method, array( 'GET', 'HEAD' ), true ) && preg_match( '~(?:^|&)lang=([a-z]{2,3})[/?]~i', $parts['query'], $match ) && ! qtrad_is_rest_request() && ! qtrad_is_api_request() && ! qtrad_is_neutral_path( $parts['path'] ) ) {
+		$requested = qtrad_assemble_url( $parts );
+		$repaired  = qtrad_repair_query_url( $requested );
+		if ( $repaired !== $requested ) {
+			add_filter( 'allowed_redirect_hosts', 'qtrad_allowed_redirect_hosts' );
+			wp_safe_redirect( qtrad_convert_url( $repaired, $match[1] ), 302, 'qTrad' );
+			exit;
+		}
+	}
 	$rel = qtrad_relative_path( $parts['path'] );
 	$bare = qtrad_strip_path_language( $rel );
 	$mode = (int) qtrad_config( 'url_mode' );
@@ -445,7 +523,6 @@ function qtrad_normalize_request() {
 	$target = qtrad_url_for_language( '', $lang, ! qtrad_config( 'hide_default_language' ) || $lang !== qtrad_default_language() );
 	global $q_config; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- qTranslate's public configuration global.
 	$q_config['url_info'] = array_merge( $parts, array( 'url' => $target, 'original_url' => qtrad_assemble_url( $parts ), 'wp-path' => $bare, 'language' => $lang, 'doing_front_end' => true ) );
-	$method = isset( $_SERVER['REQUEST_METHOD'] ) && is_string( $_SERVER['REQUEST_METHOD'] ) ? strtoupper( sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) ) : 'GET';
 	$current = ( is_ssl() ? 'https' : 'http' ) . '://' . qtrad_request_host() . $uri;
 	if ( $is_home && ! $explicit ) {
 		// The default-language 200 response is personalized too, not just redirects.
@@ -495,6 +572,16 @@ function qtrad_filter_home_url( $url, $path = '' ) {
 function qtrad_filter_redirect_canonical( $redirect, $requested ) {
 	if ( ! $redirect ) {
 		return $redirect;
+	}
+	$redirect = qtrad_repair_query_url( $redirect );
+	$parts    = qtrad_parse_local_url( $redirect );
+	foreach ( $parts && ! $parts['port'] ? qtrad_allowed_origins() : array() as $origin ) {
+		// Core builds the addresses of numbered pages and feeds without the port of the site.
+		if ( $origin['port'] && $parts['host'] === $origin['host'] ) {
+			$parts['port'] = $origin['port'];
+			$redirect      = qtrad_assemble_url( $parts );
+			break;
+		}
 	}
 	$strip = function ( $url ) {
 		return qtrad_url_for_language( $url, qtrad_default_language(), false );
@@ -667,6 +754,30 @@ function qtrad_register_front_filters() {
 		add_filter( 'option_blogdescription', $title, 0 );
 	}
 	add_filter( 'home_url', 'qtrad_filter_home_url', 0, 2 );
+	foreach (
+		array(
+			'user_trailingslashit',
+			'author_link',
+			'get_pagenum_link',
+			'paginate_links',
+			'get_comments_pagenum_link',
+			'get_comment_link',
+			'get_canonical_url',
+			'post_comments_feed_link',
+			'category_feed_link',
+			'tag_feed_link',
+			'taxonomy_feed_link',
+			'author_feed_link',
+			'post_type_archive_feed_link',
+			'search_feed_link',
+			'post_embed_url',
+			'trackback_url',
+		) as $filter
+	) {
+		add_filter( $filter, 'qtrad_repair_query_url', 0 );
+	}
+	add_filter( 'get_pagenum_link', 'qtrad_repair_pagenum_link', 1 );
+	add_filter( 'wp_link_pages_link', 'qtrad_repair_query_link', 0 );
 	add_filter( 'do_parse_request', 'qtrad_parse_request_start', PHP_INT_MAX );
 	add_action( 'parse_request', 'qtrad_parse_request_end', 0 );
 	add_filter( 'redirect_canonical', 'qtrad_filter_redirect_canonical', 10, 2 );
@@ -784,6 +895,19 @@ function qtrad_front_ajax_language() {
 	if ( $parts && '' !== $admin && 0 === strpos( $parts['path'], $admin ) ) {
 		return;
 	}
+	$lang = qtrad_referring_page_language( $parts );
+	$GLOBALS['qtrad_front_ajax']         = true;
+	$GLOBALS['qtrad_translates_values'] = true;
+	qtrad_set_language( '' !== $lang ? $lang : qtrad_default_language() );
+}
+
+/**
+ * Language of the page a visitor's background request came from.
+ *
+ * @param array|false $parts The referring address on this site, or false without one.
+ * @return string Empty when nothing tells.
+ */
+function qtrad_referring_page_language( $parts ) {
 	$lang = $parts ? qtrad_url_language( qtrad_assemble_url( $parts ) ) : '';
 	if ( '' === $lang ) {
 		// Without a referring address, or with only the site's address (a strict referrer policy sends no more), the
@@ -792,9 +916,7 @@ function qtrad_front_ajax_language() {
 		$bare = ! $parts || rtrim( $parts['path'], '/' ) === $home;
 		$lang = ! $bare && qtrad_config( 'hide_default_language' ) ? qtrad_default_language() : qtrad_cookie_front();
 	}
-	$GLOBALS['qtrad_front_ajax']         = true;
-	$GLOBALS['qtrad_translates_values'] = true;
-	qtrad_set_language( '' !== $lang ? $lang : qtrad_default_language() );
+	return (string) $lang;
 }
 
 /** Whether this request renders for a visitor: a front-end page or a visitor's AJAX request. */

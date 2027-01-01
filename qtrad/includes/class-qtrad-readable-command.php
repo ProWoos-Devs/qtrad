@@ -1,12 +1,12 @@
 <?php
-/** WP-CLI: what a site would look like without qTrad. */
+/** WP-CLI: what a site would look like without qTrad, and the runs of Tools > qTrad for large sites. */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
 /**
- * Shows how posts would read without qTrad. Changes nothing.
+ * Readable content without qTrad.
  */
 class Qtrad_Readable_Command {
 	/**
@@ -77,6 +77,183 @@ class Qtrad_Readable_Command {
 		}
 		if ( $items || 'csv' === $format ) {
 			WP_CLI\Utils\format_items( $format, $items, array( 'post', 'field', 'reason' ) );
+		}
+	}
+
+	/**
+	 * Make the content of this site readable without qTrad: save the originals, write the readable versions, check.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--label=<text>]
+	 * : Heading above the accordions. Default: "Other languages".
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp qtrad readable run
+	 *     wp qtrad readable run --url=example.com/shop --label="Other languages"
+	 */
+	public function run( $args, $assoc_args ) {
+		if ( ! qtrad_readable_available() ) {
+			WP_CLI::error( 'This is not available.' );
+		}
+		if ( ! in_array( qtrad_readable_run_state()['phase'], array( 'save', 'write', 'verify' ), true ) ) {
+			$error = qtrad_readable_begin( isset( $assoc_args['label'] ) ? (string) $assoc_args['label'] : '' );
+			if ( '' !== $error ) {
+				WP_CLI::error( qtrad_readable_say( $error ) );
+			}
+		}
+		$this->loop( 'convert' );
+		$figures = qtrad_readable_report();
+		$figures = isset( $figures['convert'] ) ? $figures['convert'] : array();
+		WP_CLI::line( sprintf( '%d posts have their readable version.', isset( $figures['write'] ) ? $figures['write'] : 0 ) );
+		WP_CLI::line( sprintf( '%d posts still contain language markers.', isset( $figures['left_count'] ) ? $figures['left_count'] : 0 ) );
+		$this->skipped( $figures );
+		WP_CLI::success( 'The content is readable. Deactivate qTrad, or undo with: wp qtrad readable undo' );
+	}
+
+	/**
+	 * Put the originals back, as long as qTrad has not been deactivated. Posts edited since come back with their edits.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp qtrad readable undo
+	 */
+	public function undo() {
+		if ( ! qtrad_readable_available() ) {
+			WP_CLI::error( 'This is not available.' );
+		}
+		if ( 'undo' !== qtrad_readable_run_state()['phase'] ) {
+			$error = qtrad_readable_begin_undo();
+			if ( '' !== $error ) {
+				WP_CLI::error( qtrad_readable_say( $error ) );
+			}
+		}
+		$this->loop( 'undo' );
+		if ( qtrad_readable_is_restoring() ) {
+			$this->loop( 'restore' );
+		}
+		$this->status();
+	}
+
+	/**
+	 * Bring the translations back into content that was made readable, with the edits made since.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp qtrad readable restore
+	 */
+	public function restore() {
+		if ( ! qtrad_originals_table_exists() ) {
+			WP_CLI::success( 'There are no saved originals on this site.' );
+			return;
+		}
+		if ( in_array( qtrad_readable_run_state()['phase'], array( 'save', 'write', 'verify', 'undo' ), true ) ) {
+			WP_CLI::error( qtrad_readable_say( 'phase' ) );
+		}
+		if ( ! qtrad_readable_is_restoring() ) {
+			qtrad_readable_begin_restore();
+		}
+		$this->loop( 'restore' );
+		$figures = qtrad_readable_report();
+		$this->skipped( isset( $figures['restore'] ) ? $figures['restore'] : array() );
+		$this->status();
+	}
+
+	/**
+	 * Where this site is: what is converted, what waits to be restored or decided.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp qtrad readable status
+	 */
+	public function status() {
+		$state = qtrad_readable_run_state();
+		WP_CLI::line( 'Phase: ' . ( '' === $state['phase'] ? 'none' : $state['phase'] ) );
+		if ( ! qtrad_originals_table_exists() ) {
+			WP_CLI::line( 'There are no saved originals on this site.' );
+			return;
+		}
+		$count = qtrad_originals_count();
+		if ( ! $count ) {
+			WP_CLI::error( 'The database could not be read.' );
+		}
+		WP_CLI::line( sprintf( 'Saved originals: %d fields not restored yet, %d entries waiting for a decision (Tools > qTrad), %d damaged, %d no longer needed.', $count['waiting'], $count['questions'], $count['damaged'], $count['other'] ) );
+	}
+
+	/**
+	 * Delete saved originals. Without --all only those nobody needs any more.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--all]
+	 * : Also those of fields that are not restored yet, that wait for a decision or that are damaged. They may be the only copy of translations.
+	 *
+	 * [--yes]
+	 * : Do not ask before deleting with --all.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp qtrad readable delete-originals
+	 *     wp qtrad readable delete-originals --all
+	 *
+	 * @subcommand delete-originals
+	 */
+	public function delete_originals( $args, $assoc_args ) {
+		if ( ! qtrad_originals_table_exists() ) {
+			WP_CLI::success( 'There are no saved originals on this site.' );
+			return;
+		}
+		$count = qtrad_originals_delete( false );
+		if ( ! $count ) {
+			WP_CLI::error( 'The database could not be read.' );
+		}
+		WP_CLI::line( sprintf( '%d saved originals that were no longer needed are deleted.', $count['other'] ) );
+		$needed = $count['waiting'] + $count['questions'] + $count['damaged'];
+		if ( empty( $assoc_args['all'] ) ) {
+			if ( $needed ) {
+				WP_CLI::line( sprintf( 'Kept: %d fields not restored yet, %d entries waiting for a decision, %d damaged. Use --all to delete them too.', $count['waiting'], $count['questions'], $count['damaged'] ) );
+			}
+			qtrad_readable_recount();
+			return;
+		}
+		if ( in_array( qtrad_readable_run_state()['phase'], array( 'save', 'write', 'verify', 'ready', 'undo', 'restore', 'rebuild' ), true ) ) {
+			WP_CLI::error( qtrad_readable_say( 'phase' ) );
+		}
+		if ( $needed ) {
+			WP_CLI::confirm( sprintf( 'This deletes what may be the only copy of translations: %d fields not restored yet, %d entries waiting for a decision, %d damaged. Go on?', $count['waiting'], $count['questions'], $count['damaged'] ), $assoc_args );
+		}
+		if ( false === qtrad_originals_delete( true ) ) {
+			WP_CLI::error( 'The database could not be read.' );
+		}
+		delete_option( 'qtrad_readable_run' );
+		delete_option( 'qtrad_readable_report' );
+		WP_CLI::success( 'All saved originals are deleted.' );
+	}
+
+	private function loop( $what ) {
+		$waits = 0;
+		do {
+			$result = qtrad_readable_advance( $what, 20 );
+			if ( 'busy' === $result['error'] && $waits++ < 30 ) {
+				sleep( 2 );
+				continue;
+			}
+			if ( '' !== $result['error'] ) {
+				WP_CLI::error( qtrad_readable_say( $result['error'] ) . ' Run the command again to go on.' );
+			}
+			WP_CLI::log( qtrad_readable_progress_text( $result['phase'] ) );
+		} while ( ! $result['finished'] );
+	}
+
+	private function skipped( $figures ) {
+		$items = array();
+		foreach ( isset( $figures['skipped'] ) ? $figures['skipped'] : array() as $one ) {
+			$items[] = array( 'post' => $one[0], 'field' => $one[1], 'reason' => $one[2] );
+		}
+		if ( $items ) {
+			WP_CLI::line( sprintf( '%d fields stay as they are.', isset( $figures['skipped_count'] ) ? $figures['skipped_count'] : count( $items ) ) );
+			WP_CLI\Utils\format_items( 'table', $items, array( 'post', 'field', 'reason' ) );
 		}
 	}
 

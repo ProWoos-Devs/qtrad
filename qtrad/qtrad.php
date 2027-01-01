@@ -75,6 +75,8 @@ require_once QTRAD_DIR . 'includes/readable.php';
 require_once QTRAD_DIR . 'includes/readable-store.php';
 require_once QTRAD_DIR . 'includes/readable-merge.php';
 require_once QTRAD_DIR . 'includes/readable-restore.php';
+require_once QTRAD_DIR . 'includes/readable-admin.php';
+require_once QTRAD_DIR . 'includes/readable-page.php';
 if ( defined( 'WP_CLI' ) && WP_CLI && class_exists( 'WP_CLI' ) ) {
 	require_once QTRAD_DIR . 'includes/class-qtrad-readable-command.php';
 	WP_CLI::add_command( 'qtrad readable', 'Qtrad_Readable_Command' );
@@ -122,6 +124,7 @@ function qtrad_boot() {
 	qtrad_register_slug_hooks();
 	qtrad_register_slug_index_hooks();
 	qtrad_register_slug_admin_hooks();
+	qtrad_register_readable_admin_hooks();
 	add_action( 'init', 'qtrad_refresh_admin_language', 0 );
 	add_action( 'switch_blog', 'qtrad_switch_blog', 0, 3 );
 	add_action( 'init', 'qtrad_register_shortcodes' );
@@ -181,6 +184,8 @@ function qtrad_activate( $network_wide = false ) {
 	delete_option( 'qtrad_slugs_present' );
 	require_once QTRAD_DIR . 'includes/language-index.php';
 	qtrad_language_index_reset( $network_wide );
+	// Content made readable before qTrad was turned off gets its languages back.
+	qtrad_readable_on_activation( $network_wide );
 }
 
 function qtrad_deactivate() {

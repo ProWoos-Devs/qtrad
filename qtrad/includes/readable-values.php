@@ -1163,3 +1163,56 @@ function qtrad_readable_values_count( $delete = false ) {
 	} while ( $rows );
 	return $count;
 }
+
+/**
+ * What has language markers and is not made readable: revisions, and the tables of other plugins.
+ * For the report before converting. Changes nothing.
+ *
+ * @return array[]|false List of array( what, rows ): 'revisions', or the name of a table. Rows is null for a
+ *                       table that is too large to be looked through here.
+ */
+function qtrad_readable_unchanged() {
+	global $wpdb;
+	$list = array();
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- A count for the report.
+	$revisions = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = 'revision' AND ( INSTR(post_title, '[:') OR INSTR(post_title, '{:') OR INSTR(post_title, '<!--:') OR INSTR(post_content, '[:') OR INSTR(post_content, '{:') OR INSTR(post_content, '<!--:') OR INSTR(post_excerpt, '[:') OR INSTR(post_excerpt, '{:') OR INSTR(post_excerpt, '<!--:') )" );
+	if ( '' !== $wpdb->last_error ) {
+		return false;
+	}
+	if ( $revisions ) {
+		$list[] = array( 'revisions', $revisions );
+	}
+	$known = array_merge( array_values( $wpdb->tables( 'all' ) ), array( $wpdb->prefix . 'qtrad_originals', $wpdb->prefix . 'qtrad_missing_translations', $wpdb->prefix . 'qtrad_slugs' ) );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The tables of this site.
+	$tables = $wpdb->get_results( $wpdb->prepare( 'SHOW TABLE STATUS LIKE %s', $wpdb->esc_like( $wpdb->prefix ) . '%' ), ARRAY_A );
+	if ( '' !== $wpdb->last_error ) {
+		return false;
+	}
+	foreach ( $tables as $table ) {
+		$name = (string) $table['Name'];
+		if ( in_array( $name, $known, true ) || ! preg_match( '/^[A-Za-z0-9_]+$/D', $name ) || ( is_multisite() && preg_match( '/^' . preg_quote( $wpdb->base_prefix, '/' ) . '\d+_/', $name ) && 0 !== strpos( $name, $wpdb->prefix ) ) ) {
+			continue;
+		}
+		$where = array();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- A table name from the database, letters, digits and underscores only.
+		foreach ( (array) $wpdb->get_results( "SHOW COLUMNS FROM `$name`", ARRAY_A ) as $column ) {
+			if ( preg_match( '/char|text/i', (string) $column['Type'] ) && preg_match( '/^[A-Za-z0-9_]+$/D', (string) $column['Field'] ) ) {
+				$field   = '`' . $column['Field'] . '`';
+				$where[] = "INSTR($field, '[:') OR INSTR($field, '{:') OR INSTR($field, '<!--:')";
+			}
+		}
+		if ( ! $where ) {
+			continue;
+		}
+		if ( (int) $table['Rows'] > 500000 ) {
+			$list[] = array( $name, null );
+			continue;
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Names from the database, checked above.
+		$rows = (int) $wpdb->get_var( "SELECT COUNT(*) FROM `$name` WHERE " . implode( ' OR ', $where ) );
+		if ( $rows ) {
+			$list[] = array( $name, $rows );
+		}
+	}
+	return $list;
+}

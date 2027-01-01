@@ -148,6 +148,7 @@ $ids['attributes'] = meta_id('postmeta', 'post_id', $post, '_product_attributes'
 foreach (array('audit_field' => 'postmeta', 'audit_array' => 'array', '_elementor_data' => 'json', '_yoast_wpseo_title' => 'seo', '_qtrad_own' => 'own', 'audit_api_key' => 'secret') as $key => $name) { $ids[$name] = meta_id('postmeta', 'post_id', $post, $key); }
 $revision = wp_insert_post(array('post_type' => 'revision', 'post_status' => 'inherit', 'post_parent' => $post, 'post_title' => 'Audit values', 'post_content' => 'Plain', 'post_name' => $post . '-revision-v1'));
 add_metadata('post', $revision, 'audit_field', wp_slash(T('Old field', 'Altes Feld')));
+$wpdb->update($wpdb->posts, array('post_title' => T('Audit values', 'Audit Werte')), array('ID' => $revision));
 $ids['revisionmeta'] = meta_id('postmeta', 'post_id', $revision, 'audit_field');
 $user = wp_insert_user(array('user_login' => 'audit_values_user', 'user_pass' => wp_generate_password(), 'user_email' => 'audit-values@example.org'));
 update_user_meta($user, 'description', wp_slash(T('Bio', 'Biografie')));
@@ -368,6 +369,13 @@ update_option('qtranslate_enabled_languages', array('en', 'de')); qtrad_reset_co
 $restored = everything('qtrad_readable_values_restore');
 check('M20 and M23: a new value is not touched, and a language disabled since is restored and stays stored', array('Written without qTrad', T('Field', 'Feld', 'Campo'), 0), array(get_post_meta($post, 'audit_new', true), value('postmeta', $field), (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}qtrad_originals")));
 update_option('qtranslate_enabled_languages', array('en', 'de', 'es')); qtrad_reset_config();
+
+// What is not made readable is named.
+$wpdb->query("CREATE TABLE {$wpdb->prefix}audit_other (id int NOT NULL AUTO_INCREMENT, title varchar(100) NOT NULL, body longtext NOT NULL, n int NOT NULL, PRIMARY KEY (id))");
+$wpdb->query("INSERT INTO {$wpdb->prefix}audit_other (title, body, n) VALUES ('plain', 'plain', 1), ('" . T('Quiz', 'Test') . "', 'x', 2), ('y', '<!--:en-->a<!--:--><!--:de-->b<!--:-->', 3)");
+$unchanged = array_column(qtrad_readable_unchanged(), 1, 0);
+check('The report names the revisions and the tables of other plugins that keep their markers', array(true, 2, false), array(isset($unchanged['revisions']) && $unchanged['revisions'] >= 1, $unchanged[$wpdb->prefix . 'audit_other'] ?? null, isset($unchanged[$wpdb->posts]) || isset($unchanged[$wpdb->prefix . 'qtrad_originals'])));
+$wpdb->query("DROP TABLE {$wpdb->prefix}audit_other");
 
 /* Clean up. */
 $wpdb->query("DROP TABLE {$wpdb->prefix}qtrad_originals");

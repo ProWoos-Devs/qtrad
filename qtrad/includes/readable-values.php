@@ -69,7 +69,7 @@ function qtrad_readable_value_is_raw( $kind, $row ) {
 		// The name and the tagline of the site are raw for the option filters, because qTrad translates them by itself.
 		$raw = ! in_array( $name, array( 'blogname', 'blogdescription' ), true ) && qtrad_option_is_raw( $name );
 	} else {
-		$raw = '' !== $name && ( 0 === strpos( $name, '_qtrad_' ) || 0 === strpos( $name, 'qtrad_' ) || (bool) preg_match( '/(?:api_key|apikey|secret|token|password|credential)/i', $name ) );		// WooCommerce finds the attributes of a variation by their names and values as they are stored.
+		$raw = '' !== $name && ( 0 === strpos( $name, '_qtrad_' ) || 'qtrad_language' === $name || (bool) preg_match( '/(?:api_key|apikey|secret|token|password|credential)/i', $name ) );		// WooCommerce finds the attributes of a variation by their names and values as they are stored.
 		$raw = $raw || ( 'postmeta' === $kind && ( '_product_attributes' === $name || ( 0 === strpos( $name, 'attribute_' ) && 'product_variation' === get_post_type( (int) $row['post_id'] ) ) ) );
 	}
 	/**

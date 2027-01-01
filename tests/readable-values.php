@@ -143,6 +143,8 @@ add_post_meta($post, '_yoast_wpseo_title', wp_slash(T('SEO title', 'SEO-Titel'))
 add_post_meta($post, '_qtrad_own', wp_slash(T('own', 'eigen')));
 add_post_meta($post, 'audit_api_key', wp_slash(T('k1', 'k2')));
 add_post_meta($post, 'audit_plain', 'No markers');
+add_post_meta($post, '_product_attributes', wp_slash(array('x' => array('name' => T('Size', 'Größe'), 'value' => T('Small', 'Klein'), 'is_variation' => 1))));
+$ids['attributes'] = meta_id('postmeta', 'post_id', $post, '_product_attributes');
 foreach (array('audit_field' => 'postmeta', 'audit_array' => 'array', '_elementor_data' => 'json', '_yoast_wpseo_title' => 'seo', '_qtrad_own' => 'own', 'audit_api_key' => 'secret') as $key => $name) { $ids[$name] = meta_id('postmeta', 'post_id', $post, $key); }
 $revision = wp_insert_post(array('post_type' => 'revision', 'post_status' => 'inherit', 'post_parent' => $post, 'post_title' => 'Audit values', 'post_content' => 'Plain', 'post_name' => $post . '-revision-v1'));
 add_metadata('post', $revision, 'audit_field', wp_slash(T('Old field', 'Altes Feld')));
@@ -171,7 +173,7 @@ foreach (array('updated_option', 'updated_postmeta', 'updated_post_meta', 'edite
 
 $preview = everything('qtrad_readable_values_preview');
 check('Preview: what changes, by kind', array('term' => 1, 'taxonomy' => 1, 'termmeta' => 1, 'postmeta' => 4, 'usermeta' => 1, 'option' => 3, 'posttitle' => 2, 'postexcerpt' => 1, 'postcontent' => 2, 'switcher' => 1), $more(array_map(function($report) { return $report['values']; }, $preview)));
-check('Preview: credentials are listed and stay, qTrad\'s own values and those of revisions are not touched (C10)', array(array(array($ids['secret'], 'audit_api_key', 'raw')), array(array($ids['option:audit_values_api_key'], 'audit_values_api_key', 'raw'))), array($preview['postmeta']['skipped'], $preview['option']['skipped']));
+check('Preview: credentials and the attributes of products are listed and stay, qTrad\'s own values and those of revisions are not touched (C10)', array(array(array($ids['secret'], 'audit_api_key', 'raw'), array($ids['attributes'], '_product_attributes', 'raw')), array(array($ids['option:audit_values_api_key'], 'audit_values_api_key', 'raw'))), array($preview['postmeta']['skipped'], $preview['option']['skipped']));
 check('Preview: nothing changed', array($start, 0), array(dump(), (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}qtrad_originals")));
 
 $saved = everything('qtrad_readable_values_save');

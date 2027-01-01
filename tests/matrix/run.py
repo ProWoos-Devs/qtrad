@@ -131,7 +131,8 @@ $table_prefix = 'qtrad_'; if (!defined('ABSPATH')) define('ABSPATH', __DIR__ . '
         command(php + ['tests/matrix/install.php', '/site'])
         for suite, args in [('codec', ['tests/codec.php']), ('wordpress', ['tests/wordpress.php', '/site', '--prepare-browser']),
                             ('readable', ['tests/readable.php', '/site']),
-                            ('readable-restore', ['tests/readable-restore.php', '/site']), ('seo', ['tests/seo.php', '/site'])]:
+                            ('readable-restore', ['tests/readable-restore.php', '/site']),
+                            ('readable-values', ['tests/readable-values.php', '/site']), ('seo', ['tests/seo.php', '/site'])]:
             if not (ROOT / args[0]).exists(): raise RuntimeError('Required suite is missing: ' + args[0])
             print(f"{cell['id']}: {suite}", flush=True)
             result = command(php + args, check=False)

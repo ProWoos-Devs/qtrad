@@ -1,0 +1,380 @@
+<?php
+/**
+ * Readable content without qTrad, single values: terms, custom fields, options, menu
+ * items and the language switcher in a menu. Conversion, round trip, merge, undo,
+ * interruptions and damaged copies.
+ * Run only against a disposable WordPress installation:
+ * php tests/readable-values.php /path/to/disposable/wordpress
+ */
+if (empty($argv[1]) || !is_file($argv[1] . '/wp-load.php')) {
+    fwrite(STDERR, "Supply a disposable WordPress installation path.\n");
+    exit(2);
+}
+define('WP_CLI', true);
+define('WP_PLUGIN_DIR', __DIR__ . '/unloaded-plugins');
+$_SERVER['HTTP_HOST'] = '127.0.0.1:8931';
+$_SERVER['REQUEST_URI'] = '/';
+require $argv[1] . '/wp-load.php';
+require_once dirname(__DIR__) . '/qtrad/qtrad.php';
+add_filter('pre_wp_mail', function() { $GLOBALS['mails'] = ($GLOBALS['mails'] ?? 0) + 1; return true; });
+global $wpdb;
+$results = array();
+function check($name, $expected, $actual) {
+    $GLOBALS['results'][] = array('case' => $name, 'pass' => $expected === $actual, 'expected' => $expected, 'actual' => $actual);
+}
+$options = array('qtranslate_enabled_languages' => array('en', 'de', 'es'), 'qtranslate_default_language' => 'en', 'qtranslate_language_names' => array(), 'qtranslate_locales' => array(), 'qtranslate_term_name' => array());
+$before = array();
+foreach ($options as $name => $value) { $before[$name] = get_option($name); update_option($name, $value); }
+qtrad_reset_config();
+qtrad_originals_create_table();
+$wpdb->query("DELETE FROM {$wpdb->prefix}qtrad_originals");
+$en = array('en', 'de', 'es');
+function T($en, $de, $es = null) { return '[:en]' . $en . '[:de]' . $de . (null === $es ? '' : '[:es]' . $es) . '[:]'; }
+
+/* Pure functions. */
+
+check('Text: the default language', array('text' => 'Hello', 'language' => 'en'), qtrad_readable_value_text(T('Hello', 'Hallo', 'Hola'), 'en', $en));
+check('Text: shared parts stay', array('text' => 'Price: ten €', 'language' => 'en'), qtrad_readable_value_text('Price: [:en]ten[:de]zehn[:] €', 'en', $en));
+check('Text: without the default language the first enabled one with text', array('text' => 'Hallo', 'language' => 'de'), qtrad_readable_value_text('[:de]Hallo[:es]Hola[:]', 'en', $en));
+check('Text: comment markers', array('text' => 'Hello', 'language' => 'en'), qtrad_readable_value_text('<!--:en-->Hello<!--:--><!--:de-->Hallo<!--:-->', 'en', $en));
+check('Text: swirly markers', array('text' => 'Hello', 'language' => 'en'), qtrad_readable_value_text('{:en}Hello{:de}Hallo{:}', 'en', $en));
+check('Text: a disabled language is never shown', array('text' => '', 'language' => 'en'), qtrad_readable_value_text('[:fr]Bonjour[:]', 'en', $en));
+check('Text: broken encoding stays', 'encoding', qtrad_readable_value_text("[:en]a\xff[:de]b[:]", 'en', $en));
+
+$plain = function($value) use ($en) { try { return qtrad_readable_value_plain($value, 'en', $en); } catch (Qtrad_Readable_Stop $stop) { return array($stop->getMessage()); } };
+$array = array('title' => T('Hello', 'Hallo'), 'n' => 5, 'deep' => array('text' => T("It's \"quoted\" \\ 😀", 'Zitat'), 'flag' => true, 'none' => null), 'list' => array(T('One', 'Eins'), 'plain'));
+check('Serialized: text by text, other values identical', serialize(array('title' => 'Hello', 'n' => 5, 'deep' => array('text' => "It's \"quoted\" \\ 😀", 'flag' => true, 'none' => null), 'list' => array('One', 'plain'))), $plain(serialize($array)));
+check('Serialized inside serialized', serialize(array('inner' => serialize(array('a' => 'Hello')))), $plain(serialize(array('inner' => serialize(array('a' => T('Hello', 'Hallo')))))));
+check('Serialized with an object stays', array('structured'), $plain(serialize(array('o' => (object) array('a' => T('Hello', 'Hallo'))))));
+check('Serialized that cannot be read stays', array('structured'), $plain('a:1:{s:1:"a";s:99:"' . T('Hello', 'Hallo') . '";}'));
+foreach (array(0, JSON_UNESCAPED_SLASHES, JSON_UNESCAPED_UNICODE, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) as $flags) {
+    $data = array(array('id' => 'a1', 'settings' => array('title' => T('Grüße / "Hi" 😀', 'Hallo'), 'empty' => new stdClass(), 'list' => array(), 'url' => 'https://example.org/a/b'), 'elements' => array(array('id' => 'b2', 'text' => T('<p>One</p>', '<p>Eins</p>')))));
+    $want = $data; $want[0]['settings']['title'] = 'Grüße / "Hi" 😀'; $want[0]['elements'][0]['text'] = '<p>One</p>';
+    check("JSON with flags $flags: text by text, empty objects and lists, slashes and emoji as they were", json_encode($want, $flags), $plain(json_encode($data, $flags)));
+}
+check('JSON with spaces that cannot be written back the same stays', array('structured'), $plain('{ "a": "' . T('Hello', 'Hallo') . '" }'));
+check('Square brackets that are no JSON are a text', 'Hello', $plain('[:en]Hello[:de]Hallo[:]'));
+check('A text in quotes that is JSON stays', array('structured'), $plain('"' . T('Hello', 'Hallo') . '"'));
+check('Markers joined by taking others out stay', 'markers', qtrad_readable_value('option', array('id' => 1, 'option_name' => 'x', 'value' => '[:[:de]y[:]en]z')));
+
+check('Put: one part, every other byte stays', '[:en]New[:de]Hallo[:es]Hola[:]', qtrad_readable_value_put(T('Hello', 'Hallo', 'Hola'), 'en', 'New'));
+check('Put: comment markers', '<!--:en-->New<!--:--><!--:de-->Hallo<!--:-->', qtrad_readable_value_put('<!--:en-->Hello<!--:--><!--:de-->Hallo<!--:-->', 'en', 'New'));
+check('Put: the second language', '[:de]Neu[:es]Hola[:]', qtrad_readable_value_put('[:de]Hallo[:es]Hola[:]', 'de', 'Neu'));
+$put = qtrad_readable_value_put('Price: [:en]ten[:de]zehn[:] €', 'en', 'Cost: 11 €');
+check('Put: with shared parts, every language reads as it should', array('Cost: 11 €', 'Price: zehn €'), array(qtrad_use_language($put, 'en'), qtrad_use_language($put, 'de')));
+$put = qtrad_readable_value_put('[:en]Hello[:de]Hallo[:fr]Bonjour[:]', 'en', 'New');
+check('Put: a disabled language stays stored', '[:en]New[:de]Hallo[:fr]Bonjour[:]', $put);
+check('Put: a text with a marker in it is refused', null, qtrad_readable_value_put(T('Hello', 'Hallo'), 'en', 'a [:] b'));
+$put = qtrad_readable_value_put(T('Hello', 'Hallo'), 'en', '');
+check('Put: emptied', array('', 'Hallo'), array(qtrad_readable_text(qtrad_language_blocks($put), 'en')['text'], qtrad_use_language($put, 'de')));
+
+$merge = function($original, $current) use ($plain, $en) { return qtrad_readable_value_merge($original, $plain($original), $current, 'en', $en); };
+check('M1: untouched', array('value' => T('Hello', 'Hallo'), 'asked' => false), $merge(T('Hello', 'Hallo'), 'Hello'));
+check('M17: an edited text goes to the language that was shown', array('value' => T('Hi', 'Hallo'), 'asked' => false), $merge(T('Hello', 'Hallo'), 'Hi'));
+check('M3: a value with markers is asked about', array('value' => T('Hello', 'Hallo'), 'asked' => true), $merge(T('Hello', 'Hallo'), T('A', 'B')));
+$old = serialize($array);
+$now = $array; $now['title'] = 'Hi'; $now['n'] = 6; $now['new'] = 'added'; unset($now['deep']['flag']); $now['deep']['text'] = 'Edited';
+foreach (array('title', 'list') as $key) { $now[$key] = 'title' === $key ? 'Hi' : array('One', 'plain'); }
+$want = $array; $want['title'] = T('Hi', 'Hallo'); $want['n'] = 6; $want['new'] = 'added'; unset($want['deep']['flag']); $want['deep']['text'] = T('Edited', 'Zitat');
+check('M18: by key, added and removed items stay so', array('value' => serialize($want), 'asked' => false), $merge($old, serialize($now)));
+$list = array('items' => array(T('One', 'Eins'), T('Two', 'Zwei'), T('Three', 'Drei')));
+check('M18: a list with one item removed and the others in another order', array('value' => serialize(array('items' => array(T('Three', 'Drei'), T('One', 'Eins')))), 'asked' => false), $merge(serialize($list), serialize(array('items' => array('Three', 'One')))));
+check('M18: a new item in a list whose others are unchanged', array('value' => serialize(array('items' => array(T('One', 'Eins'), 'New', T('Two', 'Zwei'), T('Three', 'Drei')))), 'asked' => false), $merge(serialize($list), serialize(array('items' => array('One', 'New', 'Two', 'Three')))));
+check('M18: an edited item of a list without keys is asked about', array('value' => serialize($list), 'asked' => true), $merge(serialize($list), serialize(array('items' => array('One', 'Zwo', 'Three')))));
+$twins = array('items' => array(T('Same', 'Eins'), T('Same', 'Zwei')));
+check('M18: two items that read the same are asked about when one is gone', array('value' => serialize($twins), 'asked' => true), $merge(serialize($twins), serialize(array('items' => array('Same')))));
+$named = array(array('id' => 'a', 'text' => T('One', 'Eins')), array('id' => 'b', 'text' => T('Two', 'Zwei')));
+check('M18: items that say which one they are', array('value' => json_encode(array(array('id' => 'b', 'text' => T('Zwo', 'Zwei')), array('id' => 'c', 'text' => 'New'), array('id' => 'a', 'text' => T('One', 'Eins')))), 'asked' => false), $merge(json_encode($named), json_encode(array(array('id' => 'b', 'text' => 'Zwo'), array('id' => 'c', 'text' => 'New'), array('id' => 'a', 'text' => 'One')))));
+check('M18: JSON that became a text is asked about', array('value' => json_encode($named), 'asked' => true), $merge(json_encode($named), 'plain'));
+check('M22: the language recorded counts, not the default of today', array('value' => T('Hello', 'Hallo!'), 'asked' => false), qtrad_readable_value_merge(T('Hello', 'Hallo'), 'Hallo', 'Hallo!', 'de', $en));
+
+/* On the database. */
+
+function dump() {
+    global $wpdb;
+    $out = array();
+    foreach (array(array($wpdb->terms, 'term_id'), array($wpdb->term_taxonomy, 'term_taxonomy_id'), array($wpdb->termmeta, 'meta_id'), array($wpdb->postmeta, 'meta_id'), array($wpdb->usermeta, 'umeta_id'), array($wpdb->posts, 'ID')) as $table) {
+        $out[$table[0]] = hash('sha256', serialize($wpdb->get_results("SELECT * FROM {$table[0]} ORDER BY {$table[1]}", ARRAY_A)));
+    }
+    foreach ($wpdb->get_results("SELECT option_name, option_value FROM {$wpdb->options} WHERE option_name NOT LIKE '\\_transient%' AND option_name NOT LIKE '\\_site\\_transient%' AND option_name NOT IN ('cron', 'qtrad_marked_options') ORDER BY option_name", ARRAY_A) as $option) { $out['option ' . $option['option_name']] = substr(hash('sha256', $option['option_value']), 0, 8); }
+    return $out;
+}
+function value($kind, $id) { $row = qtrad_readable_value_stored(qtrad_readable_value_kind($kind), $id); return $row ? $row['value'] : null; }
+function copyrow($kind, $id) { $rows = qtrad_originals_rows($kind, $id); return $rows ? reset($rows) : null; }
+function all($function, $kind) {
+    $report = array(); $after = 0;
+    do { $part = call_user_func($function, $kind, $after, 3); if (false === $part) return false; foreach ($part as $key => $item) { if ('next' !== $key) $report[$key] = is_array($item) ? array_merge($report[$key] ?? array(), $item) : ($report[$key] ?? 0) + $item; } $after = $part['next']; } while ($after);
+    return $report;
+}
+function everything($function) { $out = array(); foreach (array_keys(qtrad_readable_value_kinds()) as $kind) { $out[$kind] = all($function, $kind); if (false === $out[$kind]) return false; } return $out; }
+function meta_id($table, $column, $owner, $key) { global $wpdb; return (int) $wpdb->get_var($wpdb->prepare("SELECT " . ('usermeta' === $table ? 'umeta_id' : 'meta_id') . " FROM {$wpdb->$table} WHERE $column = %d AND meta_key = %s", $owner, $key)); }
+
+register_post_type('audit_hidden', array('public' => false));
+function clean_up() {
+    global $wpdb;
+    require_once ABSPATH . 'wp-admin/includes/user.php';
+    foreach ($wpdb->get_col("SELECT ID FROM {$wpdb->posts} WHERE post_title = 'Audit values' OR post_type = 'audit_hidden'") as $id) wp_delete_post((int) $id, true);
+    $menu = get_term_by('name', 'Audit values menu', 'nav_menu');
+    if ($menu) wp_delete_nav_menu($menu->term_id);
+    $term = get_term_by('slug', 'audit-values-news', 'category');
+    if ($term) wp_delete_term($term->term_id, 'category');
+    $user = get_user_by('login', 'audit_values_user');
+    if ($user) wp_delete_user($user->ID);
+    $wpdb->query("DELETE FROM {$wpdb->options} WHERE option_name IN ('audit_values_option', 'widget_audit_values', 'audit_values_api_key', 'qtrad_audit_own', 'audit_values_list')");
+    wp_cache_flush();
+}
+clean_up();
+if (qtrad_has_lang_tags($wpdb->get_var("SELECT option_value FROM {$wpdb->options} WHERE option_name = 'blogname'"))) { $wpdb->update($wpdb->options, array('option_value' => 'Test site'), array('option_name' => 'blogname')); wp_cache_flush(); }
+// What the site has already, from other suites.
+$base = array();
+foreach (array_keys(qtrad_readable_value_kinds()) as $kind) { $base[$kind] = 0; $after = 0; do { $part = qtrad_readable_values_preview($kind, $after, 50); $base[$kind] += $part['values']; $after = $part['next']; } while ($after); }
+$total = array_sum($base) + 17;
+$more = function($counts) use ($base) { foreach ($counts as $kind => $count) $counts[$kind] -= $base[$kind]; return $counts; };
+$ids = array();
+$term = wp_insert_term(T('News', 'Nachrichten', 'Noticias'), 'category', array('description' => T('About news', 'Über Nachrichten'), 'slug' => 'audit-values-news'));
+$ids['term'] = (int) $term['term_id']; $ids['taxonomy'] = (int) $term['term_taxonomy_id'];
+add_term_meta($ids['term'], 'audit_term_field', T('Term field', 'Begriffsfeld'));
+$ids['termmeta'] = meta_id('termmeta', 'term_id', $ids['term'], 'audit_term_field');
+$post = wp_insert_post(array('post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Audit values', 'post_content' => 'Plain'));
+add_post_meta($post, 'audit_field', wp_slash(T('Field', 'Feld', 'Campo')));
+add_post_meta($post, 'audit_array', wp_slash($array));
+add_post_meta($post, '_elementor_data', wp_slash(json_encode($named)));
+add_post_meta($post, '_yoast_wpseo_title', wp_slash(T('SEO title', 'SEO-Titel')));
+add_post_meta($post, '_qtrad_own', wp_slash(T('own', 'eigen')));
+add_post_meta($post, 'audit_api_key', wp_slash(T('k1', 'k2')));
+add_post_meta($post, 'audit_plain', 'No markers');
+foreach (array('audit_field' => 'postmeta', 'audit_array' => 'array', '_elementor_data' => 'json', '_yoast_wpseo_title' => 'seo', '_qtrad_own' => 'own', 'audit_api_key' => 'secret') as $key => $name) { $ids[$name] = meta_id('postmeta', 'post_id', $post, $key); }
+$revision = wp_insert_post(array('post_type' => 'revision', 'post_status' => 'inherit', 'post_parent' => $post, 'post_title' => 'Audit values', 'post_content' => 'Plain', 'post_name' => $post . '-revision-v1'));
+add_metadata('post', $revision, 'audit_field', wp_slash(T('Old field', 'Altes Feld')));
+$ids['revisionmeta'] = meta_id('postmeta', 'post_id', $revision, 'audit_field');
+$user = wp_insert_user(array('user_login' => 'audit_values_user', 'user_pass' => wp_generate_password(), 'user_email' => 'audit-values@example.org'));
+update_user_meta($user, 'description', wp_slash(T('Bio', 'Biografie')));
+$ids['usermeta'] = meta_id('usermeta', 'user_id', $user, 'description');
+$names = array('blogname' => T('Site', 'Seite', 'Sitio'), 'audit_values_option' => T('Option', 'Einstellung'), 'widget_audit_values' => array(2 => array('title' => T('Widget', 'Kasten'), 'text' => T('Text', 'Text DE')), '_multiwidget' => 1), 'audit_values_api_key' => T('k1', 'k2'), 'qtrad_audit_own' => T('own', 'eigen'));
+$oldname = get_option('blogname');
+$GLOBALS['qtrad_raw_options'] = true;
+foreach ($names as $name => $text) { update_option($name, $text, 'audit_values_option' === $name ? false : true); $ids['option:' . $name] = (int) $wpdb->get_var($wpdb->prepare("SELECT option_id FROM {$wpdb->options} WHERE option_name = %s", $name)); }
+$GLOBALS['qtrad_raw_options'] = false;
+$menu = wp_create_nav_menu('Audit values menu');
+$ids['item'] = wp_update_nav_menu_item($menu, 0, array('menu-item-title' => T('Home', 'Start', 'Inicio'), 'menu-item-url' => 'https://example.org/', 'menu-item-status' => 'publish', 'menu-item-type' => 'custom', 'menu-item-attr-title' => T('Go home', 'Zur Startseite'), 'menu-item-description' => T('The front page', 'Die Startseite')));
+$ids['switcher'] = wp_update_nav_menu_item($menu, 0, array('menu-item-title' => 'Language', 'menu-item-url' => '#qtransLangSwLM', 'menu-item-status' => 'publish', 'menu-item-type' => 'custom'));
+$wpdb->update($wpdb->posts, array('post_title' => T('Home', 'Start', 'Inicio'), 'post_excerpt' => T('Go home', 'Zur Startseite'), 'post_content' => T('The front page', 'Die Startseite')), array('ID' => $ids['item']));
+$ids['hidden'] = wp_insert_post(array('post_type' => 'audit_hidden', 'post_status' => 'publish', 'post_title' => 'x', 'post_content' => 'x'));
+$wpdb->update($wpdb->posts, array('post_title' => T('Hidden', 'Versteckt'), 'post_content' => T('Hidden text', 'Versteckter Text')), array('ID' => $ids['hidden']));
+clean_post_cache($ids['item']); clean_post_cache($ids['hidden']);
+$modified = $wpdb->get_var($wpdb->prepare("SELECT post_modified FROM {$wpdb->posts} WHERE ID = %d", $ids['item']));
+wp_cache_flush();
+
+$start = dump();
+$fired = 0;
+foreach (array('updated_option', 'updated_postmeta', 'updated_post_meta', 'edited_term', 'edited_terms', 'save_post', 'post_updated', 'updated_term_meta', 'updated_user_meta', 'wp_update_nav_menu_item') as $hook) { add_action($hook, function() use (&$fired) { $fired++; }); }
+
+$preview = everything('qtrad_readable_values_preview');
+check('Preview: what changes, by kind', array('term' => 1, 'taxonomy' => 1, 'termmeta' => 1, 'postmeta' => 4, 'usermeta' => 1, 'option' => 3, 'posttitle' => 2, 'postexcerpt' => 1, 'postcontent' => 2, 'switcher' => 1), $more(array_map(function($report) { return $report['values']; }, $preview)));
+check('Preview: credentials are listed and stay, qTrad\'s own values and those of revisions are not touched (C10)', array(array(array($ids['secret'], 'audit_api_key', 'raw')), array(array($ids['option:audit_values_api_key'], 'audit_values_api_key', 'raw'))), array($preview['postmeta']['skipped'], $preview['option']['skipped']));
+check('Preview: nothing changed', array($start, 0), array(dump(), (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}qtrad_originals")));
+
+$saved = everything('qtrad_readable_values_save');
+check('Saving the originals: as many as the preview said, and the site is as before', array(array_map(function($report) { return $report['values']; }, $preview), $start, 17), array(array_map(function($report) { return $report['values']; }, $saved), dump(), (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}qtrad_originals WHERE state = 'saved'") - array_sum($base)));
+$row = copyrow('postmeta', $ids['postmeta']);
+check('A copy: original, readable version, language, name and languages, with its checksums', array(T('Field', 'Feld', 'Campo'), 'Field', 'en', 'audit_field', $en, true), array($row['original'], $row['written'], $row['language'], json_decode($row['map'], true)['name'], json_decode($row['map'], true)['languages'], qtrad_original_is_intact($row)));
+check('Saving again replaces nothing that is the same and adds nothing', array($total, $total), array(array_sum(array_map(function($report) { return $report['values']; }, everything('qtrad_readable_values_save'))), (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}qtrad_originals")));
+
+// Edited between saving and writing (I2): the edit wins, and its original is the new one.
+$wpdb->update($wpdb->postmeta, array('meta_value' => T('SEO title 2', 'SEO-Titel 2')), array('meta_id' => $ids['seo']));
+$written = everything('qtrad_readable_values_write');
+check('Writing: every value', array($total, array()), array(array_sum(array_map(function($report) { return $report['written']; }, $written)), array_merge(...array_values(array_map(function($report) { return $report['skipped']; }, $written)))));
+check('I2: a value edited after its original was saved is written from the edit', array('SEO title 2', T('SEO title 2', 'SEO-Titel 2')), array(value('postmeta', $ids['seo']), copyrow('postmeta', $ids['seo'])['original']));
+wp_cache_flush();
+$GLOBALS['qtrad_raw_options'] = true; $GLOBALS['qtrad_raw_meta'] = true;
+$readable = array(
+    'term' => get_term($ids['term'])->name, 'description' => value('taxonomy', $ids['taxonomy']), 'termmeta' => value('termmeta', $ids['termmeta']),
+    'field' => value('postmeta', $ids['postmeta']), 'array' => unserialize(value('postmeta', $ids['array'])), 'json' => json_decode(value('postmeta', $ids['json']), true),
+    'own' => value('postmeta', $ids['own']), 'secret' => value('postmeta', $ids['secret']), 'revision' => value('postmeta', $ids['revisionmeta']), 'bio' => value('usermeta', $ids['usermeta']),
+    'blogname' => value('option', $ids['option:blogname']), 'option' => value('option', $ids['option:audit_values_option']), 'widget' => unserialize(value('option', $ids['option:widget_audit_values'])),
+    'key' => value('option', $ids['option:audit_values_api_key']), 'qtrad' => value('option', $ids['option:qtrad_audit_own']),
+    'item' => array(value('posttitle', $ids['item']), value('postexcerpt', $ids['item']), value('postcontent', $ids['item'])), 'hidden' => array(value('posttitle', $ids['hidden']), value('postcontent', $ids['hidden'])),
+    'switcher' => value('switcher', $ids['switcher']),
+);
+$GLOBALS['qtrad_raw_options'] = false; $GLOBALS['qtrad_raw_meta'] = false;
+check('C8, C9, C10: the readable values', array(
+    'term' => 'News', 'description' => 'About news', 'termmeta' => 'Term field', 'field' => 'Field',
+    'array' => array('title' => 'Hello', 'n' => 5, 'deep' => array('text' => "It's \"quoted\" \\ 😀", 'flag' => true, 'none' => null), 'list' => array('One', 'plain')),
+    'json' => array(array('id' => 'a', 'text' => 'One'), array('id' => 'b', 'text' => 'Two')),
+    'own' => T('own', 'eigen'), 'secret' => T('k1', 'k2'), 'revision' => T('Old field', 'Altes Feld'), 'bio' => 'Bio', 'blogname' => 'Site', 'option' => 'Option',
+    'widget' => array(2 => array('title' => 'Widget', 'text' => 'Text'), '_multiwidget' => 1), 'key' => T('k1', 'k2'), 'qtrad' => T('own', 'eigen'),
+    'item' => array('Home', 'Go home', 'The front page'), 'hidden' => array('Hidden', 'Hidden text'), 'switcher' => 'draft',
+), $readable);
+check('C11: no save hooks, no mail, no new modified date', array(0, 0, $modified), array($fired, $GLOBALS['mails'] ?? 0, $wpdb->get_var($wpdb->prepare("SELECT post_modified FROM {$wpdb->posts} WHERE ID = %d", $ids['item']))));
+check('The caches show the new values', array('Option', 'Field', 'News', 'Home'), array(get_option('audit_values_option'), get_post_meta($post, 'audit_field', true), get_term($ids['term'])->name, get_post($ids['item'])->post_title));
+check('The switcher is out of the menu, the other item stays', array(array('Home')), array(array_map(function($item) { return $item->title; }, wp_get_nav_menu_items($menu))));
+check('Writing again: nothing left to do', 0, array_sum(array_map(function($report) { return $report['written'] + count($report['skipped']); }, everything('qtrad_readable_values_write'))));
+check('Saving again while the copies wait: nothing is replaced', array($total, 'written'), array((int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}qtrad_originals"), copyrow('term', $ids['term'])['state']));
+$converted = dump();
+
+// Undo (R1 by way of undo).
+$wpdb->update($wpdb->postmeta, array('meta_value' => T('SEO title', 'SEO-Titel')), array('meta_id' => $ids['seo']));
+$wpdb->query($wpdb->prepare("UPDATE {$wpdb->prefix}qtrad_originals SET original = %s, original_hash = %s WHERE object_type = 'postmeta' AND object_id = %d", T('SEO title', 'SEO-Titel'), hash('sha256', T('SEO title', 'SEO-Titel')), $ids['seo']));
+$wpdb->update($wpdb->postmeta, array('meta_value' => 'SEO title 2'), array('meta_id' => $ids['seo']));
+$undone = everything('qtrad_readable_values_undo');
+wp_cache_flush();
+check('Undo: every table as at the start, no copy left', array($start, 0, $total), array(dump(), (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}qtrad_originals"), array_sum(array_map(function($report) { return $report['written']; }, $undone))));
+
+// R1 and R3: convert, restore without edits, convert again.
+$run = function() { everything('qtrad_readable_values_save'); return everything('qtrad_readable_values_write'); };
+$run();
+check('R3: the same readable version the second time', $converted, array_merge(dump(), array($wpdb->postmeta => $converted[$wpdb->postmeta])));
+$restored = everything('qtrad_readable_values_restore');
+wp_cache_flush();
+check('R1: restored without edits, every table is as at the start and no copy is left', array($start, 0, $total, 0), array(dump(), (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}qtrad_originals"), array_sum(array_map(function($report) { return $report['restored']; }, $restored)), array_sum(array_map(function($report) { return $report['review'] + count($report['skipped']); }, $restored))));
+check('Restored: the caches show the languages', array(T('Option', 'Einstellung'), T('News', 'Nachrichten', 'Noticias')), array(qtrad_raw_option('audit_values_option'), $wpdb->get_var($wpdb->prepare("SELECT name FROM {$wpdb->terms} WHERE term_id = %d", $ids['term']))));
+
+// R2 and R4: edits without qTrad, then back.
+$run();
+$set = function($kind, $id, $value) { global $wpdb; $def = qtrad_readable_value_kind($kind); $wpdb->update($def['table'], array($def['column'] => $value), array($def['id'] => $id)); };
+$set('term', $ids['term'], 'Latest news');
+$set('postmeta', $ids['postmeta'], 'Field, edited');
+$now = unserialize(value('postmeta', $ids['array'])); $now['title'] = 'Hello there'; $now['added'] = 'x'; $set('postmeta', $ids['array'], serialize($now));
+$set('postmeta', $ids['json'], json_encode(array(array('id' => 'b', 'text' => 'Two!'), array('id' => 'a', 'text' => 'One'))));
+$widget = unserialize(value('option', $ids['option:widget_audit_values'])); $widget[2]['title'] = 'Box'; $widget[3] = array('title' => 'New widget', 'text' => ''); $set('option', $ids['option:widget_audit_values'], serialize($widget));
+$set('option', $ids['option:blogname'], 'My site');
+$set('posttitle', $ids['item'], 'Homepage');
+$set('usermeta', $ids['usermeta'], T('Bio 2', 'Biografie 2'));
+$set('termmeta', $ids['termmeta'], '');
+wp_delete_post($ids['hidden'], true);
+$set('switcher', $ids['switcher'], 'trash');
+$restored = everything('qtrad_readable_values_restore');
+wp_cache_flush();
+$GLOBALS['qtrad_raw_options'] = true;
+check('M4, M17, M18: each edit is in the language that was shown, the others as before', array(
+    'term' => T('Latest news', 'Nachrichten', 'Noticias'), 'description' => T('About news', 'Über Nachrichten'), 'field' => T('Field, edited', 'Feld', 'Campo'),
+    'array' => array('title' => T('Hello there', 'Hallo'), 'n' => 5, 'deep' => $array['deep'], 'list' => $array['list'], 'added' => 'x'),
+    'json' => array(array('id' => 'b', 'text' => T('Two!', 'Zwei')), array('id' => 'a', 'text' => T('One', 'Eins'))),
+    'widget' => array(2 => array('title' => T('Box', 'Kasten'), 'text' => T('Text', 'Text DE')), '_multiwidget' => 1, 3 => array('title' => 'New widget', 'text' => '')),
+    'blogname' => T('My site', 'Seite', 'Sitio'), 'item' => array(T('Homepage', 'Start', 'Inicio'), T('Go home', 'Zur Startseite'), T('The front page', 'Die Startseite')),
+), array(
+    'term' => value('term', $ids['term']), 'description' => value('taxonomy', $ids['taxonomy']), 'field' => value('postmeta', $ids['postmeta']),
+    'array' => unserialize(value('postmeta', $ids['array'])), 'json' => json_decode(value('postmeta', $ids['json']), true), 'widget' => unserialize(value('option', $ids['option:widget_audit_values'])),
+    'blogname' => value('option', $ids['option:blogname']), 'item' => array(value('posttitle', $ids['item']), value('postexcerpt', $ids['item']), value('postcontent', $ids['item'])),
+));
+$GLOBALS['qtrad_raw_options'] = false;
+check('An emptied value is empty in its language, and the other one is still there', array('', 'Begriffsfeld'), array(qtrad_readable_text(qtrad_language_blocks(value('termmeta', $ids['termmeta'])), 'en')['text'], qtrad_use_language(value('termmeta', $ids['termmeta']), 'de')));
+check('M3: a value that got markers stays, with its original in the review list', array(T('Bio 2', 'Biografie 2'), 'review', array(array('marked', T('Bio 2', 'Biografie 2'), T('Bio', 'Biografie'), array('replace', 'discard'), ''))), array(value('usermeta', $ids['usermeta']), copyrow('usermeta', $ids['usermeta'])['state'], array_map(function($question) { return array($question['reason'], $question['old'], $question['new'], $question['answers'], $question['answer']); }, qtrad_readable_value_questions('usermeta', $ids['usermeta']))));
+check('M19: the copies of a deleted post stay and are listed', array(array(array($ids['hidden'], '', 'deleted')), array(array($ids['hidden'], '', 'deleted')), 2), array($restored['posttitle']['skipped'], $restored['postcontent']['skipped'], (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}qtrad_originals WHERE object_id = %d AND object_type IN ('posttitle', 'postcontent')", $ids['hidden']))));
+check('A switcher somebody moved to the trash stays there, and its copy is gone', array('trash', null), array(value('switcher', $ids['switcher']), copyrow('switcher', $ids['switcher'])));
+check('The count before deleting the originals: one question, two copies nobody needs (R7)', array('waiting' => 0, 'questions' => 1, 'damaged' => 0, 'other' => 2), qtrad_readable_values_count());
+check('Answer: an unknown one is refused', 'invalid', qtrad_readable_value_answer('usermeta', $ids['usermeta'], 'nothing', 'replace'));
+$key = qtrad_readable_value_questions('usermeta', $ids['usermeta'])[0]['key'];
+check('Answer "discard": what is there stays, and the copy is gone', array('done', T('Bio 2', 'Biografie 2'), null), array(qtrad_readable_value_answer('usermeta', $ids['usermeta'], $key, 'discard'), value('usermeta', $ids['usermeta']), copyrow('usermeta', $ids['usermeta'])));
+qtrad_readable_values_count(true);
+check('Removing the copies nobody needs', 0, (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}qtrad_originals"));
+
+// Questions: a list edited without keys, both answers, and an edit while the question is open.
+$GLOBALS['qtrad_raw_options'] = true;
+update_option('audit_values_list', array('items' => array(T('One', 'Eins'), T('Two', 'Zwei'))));
+$GLOBALS['qtrad_raw_options'] = false;
+$list = (int) $wpdb->get_var("SELECT option_id FROM {$wpdb->options} WHERE option_name = 'audit_values_list'");
+$original = value('option', $list);
+$ask = function() use ($run, $set, $list) { $run(); $set('option', $list, serialize(array('items' => array('One', 'Zwo')))); return all('qtrad_readable_values_restore', 'option'); };
+$report = $ask();
+$question = qtrad_readable_value_questions('option', $list)[0];
+check('R9: nothing is assigned before the answer, the original is back and the edit is in the review list', array(1, $original, 'value', $original, serialize(array('items' => array('One', 'Zwo')))), array($report['review'], value('option', $list), $question['reason'], $question['old'], $question['new']));
+check('R9: a later run leaves the question alone', array(0, 'review'), array(all('qtrad_readable_values_restore', 'option')['review'] + all('qtrad_readable_values_restore', 'option')['restored'], copyrow('option', $list)['state']));
+check('R9: "discard" keeps the original', array('done', $original, null), array(qtrad_readable_value_answer('option', $list, $question['key'], 'discard'), value('option', $list), copyrow('option', $list)));
+$ask();
+$question = qtrad_readable_value_questions('option', $list)[0];
+check('R9: "replace" puts the edited value there', array('done', serialize(array('items' => array('One', 'Zwo'))), null), array(qtrad_readable_value_answer('option', $list, $question['key'], 'replace'), value('option', $list), copyrow('option', $list)));
+$set('option', $list, $original);
+$ask();
+$question = qtrad_readable_value_questions('option', $list)[0];
+$set('option', $list, serialize(array('items' => array(T('Uno', 'Eins'), T('Two', 'Zwei')))));
+check('R9: an answer for a value edited since is refused, the edit and the question stay', array('edited', serialize(array('items' => array(T('Uno', 'Eins'), T('Two', 'Zwei')))), 'review', 'done'), array(qtrad_readable_value_answer('option', $list, $question['key'], 'replace'), value('option', $list), copyrow('option', $list)['state'], qtrad_readable_value_answer('option', $list, $question['key'], 'discard')));
+$set('option', $list, $original);
+
+// R6: damaged copies.
+$run();
+$damage = array(
+    'one byte' => array($ids['postmeta'], "original = CONCAT('X', SUBSTRING(original, 2))"),
+    'cut off' => array($ids['seo'], 'original = LEFT(original, 5)'),
+    'no checksum' => array($ids['array'], "original_hash = ''"),
+    'another readable version' => array($ids['json'], "written = 'x'"),
+    'another map' => array($ids['own'] ? $ids['termmeta'] : 0, "map = '{}'"),
+);
+foreach ($damage as $what) { $wpdb->query("UPDATE {$wpdb->prefix}qtrad_originals SET {$what[1]} WHERE object_id = " . (int) $what[0] . " AND object_type IN ('postmeta', 'termmeta')"); }
+$kept = array(value('postmeta', $ids['postmeta']), value('postmeta', $ids['seo']), value('postmeta', $ids['array']), value('postmeta', $ids['json']), value('termmeta', $ids['termmeta']));
+$restored = everything('qtrad_readable_values_restore');
+check('R6: damaged copies are not written back and not deleted, each is listed', array(array(array($ids['termmeta'], '', 'damaged')), 4, $kept, 5), array($restored['termmeta']['skipped'], count(array_filter($restored['postmeta']['skipped'], function($skip) { return 'damaged' === $skip[2]; })), array(value('postmeta', $ids['postmeta']), value('postmeta', $ids['seo']), value('postmeta', $ids['array']), value('postmeta', $ids['json']), value('termmeta', $ids['termmeta'])), (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}qtrad_originals")));
+check('R6: everything else is restored', array(T('Latest news', 'Nachrichten', 'Noticias'), T('Homepage', 'Start', 'Inicio')), array(value('term', $ids['term']), value('posttitle', $ids['item'])));
+check('R6 and R7: the count names them', 5, qtrad_readable_values_count()['damaged']);
+check('Undo and writing refuse a damaged copy', array('damaged', 'damaged'), array(qtrad_readable_value_undo('postmeta', $ids['postmeta']), qtrad_readable_value_write('postmeta', $ids['postmeta'])));
+$wpdb->query("DELETE FROM {$wpdb->prefix}qtrad_originals");
+$set('postmeta', $ids['postmeta'], T('Field', 'Feld', 'Campo')); $set('postmeta', $ids['seo'], T('SEO title', 'SEO-Titel')); $set('postmeta', $ids['array'], serialize($array)); $set('postmeta', $ids['json'], json_encode($named)); $set('termmeta', $ids['termmeta'], T('Term field', 'Begriffsfeld'));
+
+// I1: stop after every statement that changes something, then go on.
+$steps = function($function, $then) use ($wpdb, $ids, $set) {
+    $bad = array();
+    for ($stop = 1; $stop < 12; $stop++) {
+        $wpdb->query("DELETE FROM {$wpdb->prefix}qtrad_originals");
+        $set('postmeta', $ids['postmeta'], T('Field', 'Feld', 'Campo'));
+        $count = 0; $done = true;
+        $fail = function($query) use (&$count, $stop, &$done) { if (preg_match('/^\s*(?:INSERT|UPDATE|DELETE)/i', $query) && ++$count === $stop) { $done = false; return 'SELECT nothing FROM nowhere_at_all'; } return $query; };
+        $prepare = $function['before'];
+        $prepare();
+        add_filter('query', $fail); $wpdb->suppress_errors(true);
+        try { call_user_func($function['run']); } catch (Qtrad_Readable_Stop $stopped) { $done = false; }
+        remove_filter('query', $fail); $wpdb->suppress_errors(false);
+        $finish = $function['after'];
+        $finish();
+        $result = $then();
+        if (true !== $result) { $bad[] = array($stop, $result); }
+        if ($done) { break; }
+    }
+    return array($bad, $stop > 1);
+};
+$one = function($kind, $id) { $row = qtrad_readable_value_stored(qtrad_readable_value_kind($kind), $id); return qtrad_readable_value_save($kind, $row); };
+$field = $ids['postmeta'];
+check('I1: converting stopped at every step and continued gives the readable value and a written copy', array(array(), true), $steps(array('before' => function() {}, 'run' => function() use ($one, $field) { $one('postmeta', $field); qtrad_readable_value_write('postmeta', $field); }, 'after' => function() use ($one, $field) { try { $one('postmeta', $field); } catch (Qtrad_Readable_Stop $stop) {} qtrad_readable_value_write('postmeta', $field); }), function() use ($field) { $row = copyrow('postmeta', $field); return array('Field', 'written') === array(value('postmeta', $field), $row ? $row['state'] : null) ? true : array(value('postmeta', $field), $row ? $row['state'] : null); }));
+check('I1: converting stopped at every step and undone gives the original and no copy', array(array(), true), $steps(array('before' => function() {}, 'run' => function() use ($one, $field) { $one('postmeta', $field); qtrad_readable_value_write('postmeta', $field); }, 'after' => function() use ($field) { if (copyrow('postmeta', $field)) qtrad_readable_value_undo('postmeta', $field); }), function() use ($field) { return array(T('Field', 'Feld', 'Campo'), null) === array(value('postmeta', $field), copyrow('postmeta', $field)) ? true : array(value('postmeta', $field), copyrow('postmeta', $field)); }));
+check('I1 and I4: restoring an edited value stopped at every step and continued gives the merged value and no copy', array(array(), true), $steps(array('before' => function() use ($one, $field, $set) { $one('postmeta', $field); qtrad_readable_value_write('postmeta', $field); $set('postmeta', $field, 'Edited'); }, 'run' => function() use ($field) { qtrad_readable_value_try_restore('postmeta', $field); }, 'after' => function() use ($field) { qtrad_readable_value_restore('postmeta', $field); }), function() use ($field) { return array(T('Edited', 'Feld', 'Campo'), null) === array(value('postmeta', $field), copyrow('postmeta', $field)) ? true : array(value('postmeta', $field), copyrow('postmeta', $field)); }));
+$wpdb->query("DELETE FROM {$wpdb->prefix}qtrad_originals");
+$set('postmeta', $field, T('Field', 'Feld', 'Campo'));
+
+// A value saved by somebody at the moment it is written: the save wins.
+$one('postmeta', $field);
+$race = function($query) use ($wpdb, $field, &$race) { if (0 === strpos($query, "UPDATE {$wpdb->postmeta} SET meta_value")) { remove_filter('query', $race); $wpdb->query($wpdb->prepare("UPDATE {$wpdb->postmeta} SET meta_value = %s WHERE meta_id = %d", T('Raced', 'Gerannt'), $field)); } return $query; };
+add_filter('query', $race);
+$state = qtrad_readable_value_write('postmeta', $field);
+check('A value saved at the moment it is written: the save wins and is converted with its own original', array('', 'Raced', T('Raced', 'Gerannt')), array($state, value('postmeta', $field), copyrow('postmeta', $field)['original']));
+$race = function($query) use ($wpdb, $field, &$race) { if (0 === strpos($query, "UPDATE {$wpdb->postmeta} SET meta_value")) { remove_filter('query', $race); $wpdb->query($wpdb->prepare("UPDATE {$wpdb->postmeta} SET meta_value = %s WHERE meta_id = %d", 'Raced again', $field)); } return $query; };
+add_filter('query', $race);
+$state = qtrad_readable_value_restore('postmeta', $field);
+check('A value saved at the moment it is restored: the save is merged, not overwritten', array(array('state' => 'done'), T('Raced again', 'Gerannt')), array($state, value('postmeta', $field)));
+
+// Two runs at the same value: the one that was overtaken changes nothing.
+$set('postmeta', $field, T('Field', 'Feld', 'Campo'));
+$one('postmeta', $field);
+$mine = qtrad_readable_value_claim('postmeta', $field);
+qtrad_readable_value_claim('postmeta', $field);
+$changed = qtrad_readable_value_replace('postmeta', qtrad_readable_value_kind('postmeta'), $field, $mine['original'], $mine['written'], $mine['token']);
+check('A run that was overtaken cannot write', array(0, T('Field', 'Feld', 'Campo')), array($changed, value('postmeta', $field)));
+$wpdb->query("DELETE FROM {$wpdb->prefix}qtrad_originals");
+
+// M20 and M23.
+$run();
+add_post_meta($post, 'audit_new', 'Written without qTrad');
+update_option('qtranslate_enabled_languages', array('en', 'de')); qtrad_reset_config();
+$restored = everything('qtrad_readable_values_restore');
+check('M20 and M23: a new value is not touched, and a language disabled since is restored and stays stored', array('Written without qTrad', T('Field', 'Feld', 'Campo'), 0), array(get_post_meta($post, 'audit_new', true), value('postmeta', $field), (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}qtrad_originals")));
+update_option('qtranslate_enabled_languages', array('en', 'de', 'es')); qtrad_reset_config();
+
+/* Clean up. */
+$wpdb->query("DROP TABLE {$wpdb->prefix}qtrad_originals");
+clean_up();
+$GLOBALS['qtrad_raw_options'] = true;
+update_option('blogname', $oldname);
+$GLOBALS['qtrad_raw_options'] = false;
+foreach ($before as $name => $value) false === $value ? delete_option($name) : update_option($name, $value);
+
+$failed = array_filter($results, function($r) { return !$r['pass']; });
+echo json_encode(array('environment' => array('wordpress' => get_bloginfo('version'), 'php' => PHP_VERSION), 'passed' => count($results) - count($failed), 'total' => count($results), 'cases' => $results), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) . "\n";
+exit($failed ? 1 : 0);

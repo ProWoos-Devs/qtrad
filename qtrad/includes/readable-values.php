@@ -1,0 +1,1164 @@
+<?php
+/**
+ * Readable content without qTrad, for everything that is a single value: names and
+ * descriptions of terms, custom fields of posts, terms and users, options, the texts of
+ * posts that get no accordions (menu items and post types that are not public), and the
+ * language switcher in a menu.
+ *
+ * Such a value keeps its main language, and the others stay in the originals. Arrays and
+ * JSON are converted text by text. On the way back a value that was not touched gets its
+ * original exactly; an edited text becomes the text of the language that was shown, and
+ * the other languages come from the original.
+ *
+ * Every object has one row in the table of originals, with the kind as the object type.
+ * The states and the token are those of readable-store.php.
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * The kinds of values, in the order they are worked on.
+ *
+ * @return array[] By kind: table, id and column; more: further columns that are read; where: a
+ *                 condition for candidates; markers: false where the value is found without them.
+ */
+function qtrad_readable_value_kinds() {
+	global $wpdb;
+	$types = array_merge( qtrad_readable_post_types(), array( 'revision' ) );
+	$types = "post_type NOT IN ('" . implode( "','", array_map( 'esc_sql', $types ) ) . "') AND post_status <> 'auto-draft'";
+	$kinds = array(
+		'term'        => array( 'table' => $wpdb->terms, 'id' => 'term_id', 'column' => 'name', 'more' => '', 'where' => '' ),
+		'taxonomy'    => array( 'table' => $wpdb->term_taxonomy, 'id' => 'term_taxonomy_id', 'column' => 'description', 'more' => 'term_id, taxonomy', 'where' => '' ),
+		'termmeta'    => array( 'table' => $wpdb->termmeta, 'id' => 'meta_id', 'column' => 'meta_value', 'more' => 'term_id, meta_key', 'where' => '' ),
+		'postmeta'    => array( 'table' => $wpdb->postmeta, 'id' => 'meta_id', 'column' => 'meta_value', 'more' => 'post_id, meta_key', 'where' => "NOT EXISTS (SELECT 1 FROM {$wpdb->posts} owner WHERE owner.ID = post_id AND owner.post_type = 'revision')" ),
+		'usermeta'    => array( 'table' => $wpdb->usermeta, 'id' => 'umeta_id', 'column' => 'meta_value', 'more' => 'user_id, meta_key', 'where' => '' ),
+		'option'      => array( 'table' => $wpdb->options, 'id' => 'option_id', 'column' => 'option_value', 'more' => 'option_name', 'where' => '' ),
+		'posttitle'   => array( 'table' => $wpdb->posts, 'id' => 'ID', 'column' => 'post_title', 'more' => 'post_type', 'where' => $types ),
+		'postexcerpt' => array( 'table' => $wpdb->posts, 'id' => 'ID', 'column' => 'post_excerpt', 'more' => 'post_type', 'where' => $types ),
+		'postcontent' => array( 'table' => $wpdb->posts, 'id' => 'ID', 'column' => 'post_content', 'more' => 'post_type', 'where' => $types ),
+		'switcher'    => array( 'table' => $wpdb->posts, 'id' => 'ID', 'column' => 'post_status', 'more' => 'post_type', 'markers' => false, 'where' => "post_type = 'nav_menu_item' AND post_status = 'publish' AND EXISTS (SELECT 1 FROM {$wpdb->postmeta} link WHERE link.post_id = ID AND link.meta_key = '_menu_item_url' AND link.meta_value LIKE '%qtransLangSw%')" ),
+	);
+	if ( is_multisite() ) {
+		// The users and their fields belong to every site of the network.
+		unset( $kinds['usermeta'] );
+	}
+	return $kinds;
+}
+
+/** The name a value goes by: the key of a custom field, the name of an option. Empty for the others. */
+function qtrad_readable_value_name( $row ) {
+	foreach ( array( 'meta_key', 'option_name' ) as $column ) {
+		if ( isset( $row[ $column ] ) ) {
+			return (string) $row[ $column ];
+		}
+	}
+	return '';
+}
+
+/**
+ * Values qTrad keeps for itself, credentials, and what is no content.
+ *
+ * @param string $kind Kind of value.
+ * @param array  $row  The stored row.
+ */
+function qtrad_readable_value_is_raw( $kind, $row ) {
+	$name = qtrad_readable_value_name( $row );
+	if ( 'option' === $kind ) {
+		// The name and the tagline of the site are raw for the option filters, because qTrad translates them by itself.
+		$raw = ! in_array( $name, array( 'blogname', 'blogdescription' ), true ) && qtrad_option_is_raw( $name );
+	} else {
+		$raw = '' !== $name && ( 0 === strpos( $name, '_qtrad_' ) || 0 === strpos( $name, 'qtrad_' ) || (bool) preg_match( '/(?:api_key|apikey|secret|token|password|credential)/i', $name ) );
+	}
+	/**
+	 * Whether a value keeps its language markers when the content is made readable.
+	 *
+	 * @param bool   $raw  Whether it stays as it is.
+	 * @param string $kind term, taxonomy, termmeta, postmeta, usermeta, option, posttitle, postexcerpt, postcontent or switcher.
+	 * @param array  $row  The stored row with its ID, value and name.
+	 */
+	return (bool) apply_filters( 'qtrad_readable_value_is_raw', $raw, $kind, $row );
+}
+
+/**
+ * The text of the language that is shown without qTrad.
+ *
+ * @param string   $value   One text with markers.
+ * @param string   $default Default language.
+ * @param string[] $enabled Enabled languages.
+ * @return array|string text and language, or the reason why it stays as it is.
+ */
+function qtrad_readable_value_text( $value, $default, $enabled ) {
+	if ( 1 !== preg_match( '//u', $value ) ) {
+		return 'encoding';
+	}
+	$blocks = qtrad_language_blocks( $value );
+	$found  = array();
+	qtrad_split_blocks( $blocks, $enabled, $found, false );
+	$found = array_values( array_intersect( $enabled, array_keys( array_filter( $found ) ) ) );
+	$main  = $found && ! in_array( $default, $found, true ) ? $found[0] : $default;
+	return array( 'text' => qtrad_readable_text( $blocks, $main )['text'], 'language' => $main );
+}
+
+/**
+ * How a value is stored.
+ *
+ * @return array|string|null format ('', 'serialized' or 'json' with its flags) and data; the reason when it cannot be
+ *                           read and written back exactly; null for a text.
+ */
+function qtrad_readable_value_decode( $value ) {
+	if ( is_serialized( $value ) ) {
+		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize, WordPress.PHP.NoSilencedErrors.Discouraged -- Stored by WordPress in this form. No object is built.
+		$data = @unserialize( $value, array( 'allowed_classes' => false ) );
+		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- To compare with what is stored.
+		if ( ( false === $data && 'b:0;' !== $value ) || qtrad_readable_value_has_object( $data ) || serialize( $data ) !== $value ) {
+			return 'structured';
+		}
+		return is_array( $data ) || is_string( $data ) ? array( 'format' => 'serialized', 'data' => $data ) : 'structured';
+	}
+	$start = substr( ltrim( $value ), 0, 1 );
+	if ( '{' === $start || '[' === $start ) {
+		$data = json_decode( $value );
+		if ( null === $data ) {
+			// Square brackets that are no JSON: a text.
+			return null;
+		}
+		foreach ( array( 0, JSON_UNESCAPED_SLASHES, JSON_UNESCAPED_UNICODE, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) as $flags ) {
+			if ( wp_json_encode( $data, $flags ) === $value ) {
+				return array( 'format' => 'json' . $flags, 'data' => $data );
+			}
+		}
+		return 'structured';
+	}
+	if ( '"' === $start && null !== json_decode( $value ) ) {
+		return 'structured';
+	}
+	return null;
+}
+
+function qtrad_readable_value_encode( $data, $format ) {
+	// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- The form WordPress stores.
+	return 'serialized' === $format ? serialize( $data ) : (string) wp_json_encode( $data, (int) substr( $format, 4 ) );
+}
+
+/** Whether data from a serialized value holds an object, which cannot be written back as it was. */
+function qtrad_readable_value_has_object( $data ) {
+	if ( is_object( $data ) ) {
+		return true;
+	}
+	foreach ( is_array( $data ) ? $data : array() as $item ) {
+		if ( qtrad_readable_value_has_object( $item ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
+ * A value in its main language.
+ *
+ * @param string   $value   The stored value.
+ * @param string   $default Default language.
+ * @param string[] $enabled Enabled languages.
+ * @param int      $depth   How deep inside other values this one is.
+ * @return string The readable value.
+ * @throws Qtrad_Readable_Stop With the reason, when the value has to stay as it is.
+ */
+function qtrad_readable_value_plain( $value, $default, $enabled, $depth = 0 ) {
+	if ( ! qtrad_has_lang_tags( $value ) ) {
+		return $value;
+	}
+	$decoded = $depth < 5 ? qtrad_readable_value_decode( $value ) : null;
+	if ( is_string( $decoded ) ) {
+		throw new Qtrad_Readable_Stop( $decoded );
+	}
+	if ( null === $decoded ) {
+		$text = qtrad_readable_value_text( $value, $default, $enabled );
+		if ( is_string( $text ) ) {
+			throw new Qtrad_Readable_Stop( $text );
+		}
+		return $text['text'];
+	}
+	$walk = function ( $data ) use ( &$walk, $default, $enabled, $depth ) {
+		if ( is_string( $data ) ) {
+			return qtrad_readable_value_plain( $data, $default, $enabled, $depth + 1 );
+		}
+		if ( is_array( $data ) || $data instanceof stdClass ) {
+			foreach ( $data as $key => $item ) {
+				$item = $walk( $item );
+				if ( is_array( $data ) ) {
+					$data[ $key ] = $item;
+				} else {
+					$data->$key = $item;
+				}
+			}
+		}
+		return $data;
+	};
+	return qtrad_readable_value_encode( $walk( $decoded['data'] ), $decoded['format'] );
+}
+
+/**
+ * The readable version of a stored value.
+ *
+ * @param string $kind Kind of value.
+ * @param array  $row  The stored row, its value under 'value'.
+ * @return array|string|null value, language and map; the reason why it stays as it is; null when there is nothing to do.
+ */
+function qtrad_readable_value( $kind, $row ) {
+	$default = qtrad_default_language();
+	$enabled = array_values( qtrad_enabled_languages() );
+	$map     = array( 'languages' => $enabled, 'name' => qtrad_readable_value_name( $row ) );
+	if ( 'switcher' === $kind ) {
+		return 'publish' === $row['value'] ? array( 'value' => 'draft', 'language' => $default, 'map' => $map ) : null;
+	}
+	$value = (string) $row['value'];
+	if ( ! qtrad_has_lang_tags( $value ) ) {
+		return null;
+	}
+	if ( qtrad_readable_value_is_raw( $kind, $row ) ) {
+		// qTrad's own values and temporary ones are not worth a line in the report.
+		return preg_match( '/^(?:_?qtrad_|qtranslate_|_transient_|_site_transient_)/', $map['name'] ) ? null : 'raw';
+	}
+	try {
+		$plain = qtrad_readable_value_plain( $value, $default, $enabled );
+	} catch ( Qtrad_Readable_Stop $stop ) {
+		return $stop->getMessage();
+	}
+	if ( qtrad_has_lang_tags( $plain ) ) {
+		// Taking the markers out can join what was left and right of them to a new one.
+		return 'markers';
+	}
+	return $plain === $value ? null : array( 'value' => $plain, 'language' => $default, 'map' => $map );
+}
+
+/* Reading and writing one value. */
+
+/** The definition of a kind, null for an unknown one. */
+function qtrad_readable_value_kind( $kind ) {
+	$kinds = qtrad_readable_value_kinds();
+	return isset( $kinds[ $kind ] ) ? $kinds[ $kind ] : null;
+}
+
+/** Columns of a kind as read: id, value, and the further ones. */
+function qtrad_readable_value_columns( $def ) {
+	return "{$def['id']} AS id, {$def['column']} AS value" . ( '' === $def['more'] ? '' : ', ' . $def['more'] );
+}
+
+/**
+ * Stored values with language markers, in ID order.
+ *
+ * @return array[]|false
+ */
+function qtrad_readable_value_candidates( $kind, $after, $limit ) {
+	global $wpdb;
+	$def = qtrad_readable_value_kind( $kind );
+	if ( ! $def ) {
+		return array();
+	}
+	$column = $def['column'];
+	$where  = isset( $def['markers'] ) && ! $def['markers'] ? '' : " AND ( INSTR($column, '[:') OR INSTR($column, '{:') OR INSTR($column, '<!--:') )";
+	$where .= '' === $def['where'] ? '' : ' AND ' . $def['where'];
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Reads the stored, unfiltered values. Table, columns and condition come from qtrad_readable_value_kinds().
+	$rows = $wpdb->get_results( 'SELECT ' . qtrad_readable_value_columns( $def ) . " FROM {$def['table']} WHERE " . $wpdb->prepare( "{$def['id']} > %d", $after ) . $where . $wpdb->prepare( " ORDER BY {$def['id']} LIMIT %d", $limit ), ARRAY_A );
+	return '' === $wpdb->last_error ? $rows : false;
+}
+
+/**
+ * One stored value, past every cache and filter. Null without one.
+ *
+ * @throws Qtrad_Readable_Stop When it cannot be read.
+ */
+function qtrad_readable_value_stored( $def, $id ) {
+	global $wpdb;
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table and columns come from qtrad_readable_value_kinds().
+	$row = $wpdb->get_row( 'SELECT ' . qtrad_readable_value_columns( $def ) . " FROM {$def['table']} WHERE " . $wpdb->prepare( "{$def['id']} = %d", $id ), ARRAY_A );
+	if ( '' !== $wpdb->last_error ) {
+		throw new Qtrad_Readable_Stop( 'database' );
+	}
+	if ( $row ) {
+		$row['value'] = (string) $row['value'];
+	}
+	return $row;
+}
+
+/** Condition that a value is still exactly this text. */
+function qtrad_readable_value_where( $def, $text ) {
+	global $wpdb;
+	$charset = preg_match( '/^[a-z0-9]+$/D', (string) $wpdb->charset ) ? $wpdb->charset : 'utf8mb4';
+	// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- A column from qtrad_readable_value_kinds() and the name of a character set.
+	return $wpdb->prepare( " AND CAST(CONVERT({$def['column']} USING $charset) AS BINARY) = CAST(%s AS BINARY)", $text );
+}
+
+/** Whether every character of a value gets through the connection, which can have a smaller character set than the table. */
+function qtrad_readable_value_can_read( $def, $id ) {
+	global $wpdb;
+	$charset = (string) $wpdb->charset;
+	if ( 'utf8mb4' === $charset || ! preg_match( '/^[a-z0-9]+$/D', $charset ) ) {
+		return true;
+	}
+	$column = $def['column'];
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table and column come from qtrad_readable_value_kinds(), with the name of a character set.
+	$same = $wpdb->get_var( "SELECT CAST(CONVERT(CONVERT($column USING $charset) USING utf8mb4) AS BINARY) = CAST(CONVERT($column USING utf8mb4) AS BINARY) FROM {$def['table']} WHERE " . $wpdb->prepare( "{$def['id']} = %d", $id ) );
+	if ( '' !== $wpdb->last_error ) {
+		throw new Qtrad_Readable_Stop( 'database' );
+	}
+	return '1' === (string) $same;
+}
+
+/**
+ * Replace a value in one statement, only if it is still what it was and the row with the
+ * original still belongs to this run. No hooks, no new modified date.
+ *
+ * @return int 0 or 1. After a lost connection it can be 0 although the value was written.
+ */
+function qtrad_readable_value_replace( $kind, $def, $id, $old, $new, $token ) {
+	global $wpdb;
+	// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table and columns come from qtrad_readable_value_kinds().
+	$changed = qtrad_originals_query( $wpdb->prepare( "UPDATE {$def['table']} SET {$def['column']} = %s WHERE {$def['id']} = %d", $new, $id ) . qtrad_readable_value_where( $def, $old ) . $wpdb->prepare( " AND EXISTS (SELECT 1 FROM {$wpdb->prefix}qtrad_originals copies WHERE copies.object_type = %s AND copies.object_id = %d AND copies.token = %s LOCK IN SHARE MODE)", $kind, $id, $token ) );
+	if ( $changed ) {
+		qtrad_readable_value_clean( $kind, $def, $id );
+	}
+	return $changed;
+}
+
+/** After a value was written past WordPress: nothing may go on showing the old one. */
+function qtrad_readable_value_clean( $kind, $def, $id ) {
+	$row = null;
+	try {
+		$row = qtrad_readable_value_stored( $def, $id );
+	} catch ( Qtrad_Readable_Stop $stop ) {
+		// Without the row only the caches that need no name are cleared.
+		$row = null;
+	}
+	switch ( $kind ) {
+		case 'term':
+			clean_term_cache( $id );
+			break;
+		case 'taxonomy':
+			if ( $row ) {
+				clean_term_cache( (int) $row['term_id'], $row['taxonomy'] );
+			}
+			break;
+		case 'termmeta':
+		case 'postmeta':
+		case 'usermeta':
+			$type  = substr( $kind, 0, 4 );
+			$owner = $type . '_id';
+			if ( $row ) {
+				wp_cache_delete( (int) $row[ $owner ], $type . '_meta' );
+				if ( 'user' !== $type ) {
+					wp_cache_set( 'last_changed', microtime(), $type . 's' );
+				}
+			}
+			break;
+		case 'option':
+			if ( $row ) {
+				wp_cache_delete( $row['option_name'], 'options' );
+			}
+			wp_cache_delete( 'alloptions', 'options' );
+			wp_cache_delete( 'notoptions', 'options' );
+			break;
+		default:
+			clean_post_cache( $id );
+	}
+}
+
+/**
+ * Remove the copy of a value, as long as it belongs to this run.
+ *
+ * @param string|false|null $text What the value must be at this moment; false: it must be gone; null: no condition.
+ * @throws Qtrad_Readable_Stop 'edited' when it is not so.
+ */
+function qtrad_readable_value_forget( $def, $row, $text ) {
+	global $wpdb;
+	$only = '';
+	if ( null !== $text ) {
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table and column come from qtrad_readable_value_kinds().
+		$only = ' AND ' . ( false === $text ? 'NOT ' : '' ) . "EXISTS (SELECT 1 FROM {$def['table']} WHERE " . $wpdb->prepare( "{$def['id']} = %d", $row['object_id'] ) . ( false === $text ? '' : qtrad_readable_value_where( $def, $text ) ) . ' LOCK IN SHARE MODE)';
+	}
+	if ( ! qtrad_originals_query( $wpdb->prepare( "DELETE FROM {$wpdb->prefix}qtrad_originals WHERE id = %d AND token = %s", $row['id'], $row['token'] ) . $only ) && qtrad_originals_check( array( $row ) ) ) {
+		throw new Qtrad_Readable_Stop( 'edited' );
+	}
+}
+
+/** The row of a value after this run has taken it over, null without one. */
+function qtrad_readable_value_claim( $kind, $id ) {
+	$rows = qtrad_originals_claim( $kind, $id );
+	return $rows ? reset( $rows ) : null;
+}
+
+/* Converting. */
+
+/**
+ * Save the original of a value and read it back. The site does not change.
+ *
+ * @param string $kind Kind of value.
+ * @param array  $row  The stored row, as qtrad_readable_value_candidates() gives it.
+ * @return string Empty when saved; 'none' when there is nothing to do; else the reason why the value stays as it is.
+ * @throws Qtrad_Readable_Stop When another run takes over, or on a database error.
+ */
+function qtrad_readable_value_save( $kind, $row ) {
+	$def = qtrad_readable_value_kind( $kind );
+	$id  = (int) $row['id'];
+	$new = qtrad_readable_value( $kind, $row );
+	if ( ! is_array( $new ) ) {
+		return null === $new ? 'none' : $new;
+	}
+	$old = qtrad_readable_value_claim( $kind, $id );
+	if ( $old && ( 'saved' !== $old['state'] || $row['value'] === $old['written'] ) ) {
+		// An older original waits to be restored.
+		return 'pending';
+	}
+	if ( ! qtrad_readable_fits( array( $row['value'], $new['value'], $new['value'] ), 1.5 ) ) {
+		return 'large';
+	}
+	if ( ! qtrad_readable_value_can_read( $def, $id ) ) {
+		return 'charset';
+	}
+	$token = bin2hex( random_bytes( 16 ) );
+	if ( $old ) {
+		$token = $old['token'];
+		qtrad_readable_value_forget( $def, $old, null );
+	}
+	$field = $def['column'];
+	qtrad_originals_insert( $kind, $id, array( $field => $row['value'] ) + ( isset( $row['post_type'] ) ? array( 'post_type' => $row['post_type'] ) : array() ), array( $field => array( 'value' => $new['value'], 'language' => $new['language'] ) ), array( $field => $new['map'] ), 'saved', $token );
+	$rows = qtrad_originals_rows( $kind, $id );
+	$copy = isset( $rows[ $field ] ) ? $rows[ $field ] : null;
+	if ( $copy && $copy['token'] !== $token ) {
+		return 'busy';
+	}
+	return $copy && 1 === count( $rows ) && $copy['original'] === $row['value'] && $copy['written'] === $new['value'] && qtrad_original_is_intact( $copy ) ? '' : 'damaged';
+}
+
+/**
+ * Write the readable version of a value.
+ *
+ * @return string Empty when written, the reason when not.
+ * @throws Qtrad_Readable_Stop When another run takes over, or on a database error.
+ */
+function qtrad_readable_value_write( $kind, $id ) {
+	$def = qtrad_readable_value_kind( $kind );
+	for ( $try = 0; $try < 3; $try++ ) {
+		$row = qtrad_readable_value_claim( $kind, $id );
+		if ( ! $row ) {
+			return 'unmarked';
+		}
+		if ( ! qtrad_original_is_intact( $row ) ) {
+			return 'damaged';
+		}
+		if ( ! in_array( $row['state'], array( 'saved', 'writing', 'written' ), true ) ) {
+			return 'pending';
+		}
+		$stored = qtrad_readable_value_stored( $def, $id );
+		if ( ! $stored ) {
+			return 'deleted';
+		}
+		if ( $stored['value'] === $row['written'] ) {
+			// Written by a run that was stopped, perhaps before it could clear the cache.
+			qtrad_readable_value_clean( $kind, $def, $id );
+			qtrad_originals_set_state( array( $row['field'] => $row ), 'written' );
+			return '';
+		}
+		if ( 'written' === $row['state'] ) {
+			return 'pending';
+		}
+		if ( $stored['value'] === $row['original'] ) {
+			$rows = qtrad_originals_set_state( array( $row['field'] => $row ), 'writing' );
+			if ( qtrad_readable_value_replace( $kind, $def, $id, $row['original'], $row['written'], $row['token'] ) ) {
+				qtrad_originals_set_state( $rows, 'written' );
+				return '';
+			}
+			// Somebody was faster, or it was written before the connection was lost. Only if that was an edit of the value
+			// with its languages, and nothing may have been written before it, can the copy be replaced.
+			$stored = qtrad_readable_value_stored( $def, $id );
+			if ( 'saved' === $row['state'] && $stored && $stored['value'] !== $row['written'] && ( 'switcher' === $kind || qtrad_has_lang_tags( $stored['value'] ) ) ) {
+				qtrad_originals_set_state( $rows, 'saved' );
+			}
+			continue;
+		}
+		if ( 'writing' === $row['state'] ) {
+			// It may have been written before the interruption and edited after it.
+			return 'edited';
+		}
+		// Edited since its original was saved: that one is replaced.
+		$reason = qtrad_readable_value_save( $kind, $stored );
+		if ( '' !== $reason ) {
+			if ( 'none' === $reason ) {
+				// It has no languages any more.
+				$row = qtrad_readable_value_claim( $kind, $id );
+				if ( $row ) {
+					qtrad_readable_value_forget( $def, $row, $stored['value'] );
+				}
+				return 'edited';
+			}
+			return $reason;
+		}
+	}
+	return 'edited';
+}
+
+/** Put the original of a value back where nothing was edited since. Returns and throws as qtrad_readable_value_write(). */
+function qtrad_readable_value_undo( $kind, $id ) {
+	$def = qtrad_readable_value_kind( $kind );
+	$row = qtrad_readable_value_claim( $kind, $id );
+	if ( ! $row ) {
+		return 'unmarked';
+	}
+	if ( ! qtrad_original_is_intact( $row ) ) {
+		return 'damaged';
+	}
+	if ( ! in_array( $row['state'], array( 'saved', 'writing', 'written' ), true ) ) {
+		return 'pending';
+	}
+	$stored = qtrad_readable_value_stored( $def, $id );
+	if ( ! $stored ) {
+		return 'deleted';
+	}
+	$goal = $row['original'];
+	if ( $stored['value'] === $row['written'] ) {
+		qtrad_readable_value_replace( $kind, $def, $id, $row['written'], $row['original'], $row['token'] );
+		$stored = qtrad_readable_value_stored( $def, $id );
+	} elseif ( 'saved' === $row['state'] && $stored ) {
+		// Never written, only edited since.
+		$goal = $stored['value'];
+	}
+	if ( ! $stored || $stored['value'] !== $goal ) {
+		return 'edited';
+	}
+	qtrad_readable_value_clean( $kind, $def, $id );
+	qtrad_readable_value_forget( $def, $row, $goal );
+	return '';
+}
+
+/* Coming back. */
+
+/**
+ * Whether a list has its items in a row, without keys of their own.
+ *
+ * @param array $data An array.
+ */
+function qtrad_readable_value_is_list( $data ) {
+	return array() === $data || array_keys( $data ) === range( 0, count( $data ) - 1 );
+}
+
+/** A text of its own to tell two items of a list apart, null without one. */
+function qtrad_readable_value_item_id( $item ) {
+	$item = $item instanceof stdClass ? get_object_vars( $item ) : $item;
+	foreach ( is_array( $item ) ? array( 'id', '_id', 'ID', 'key', 'uid', 'slug', 'name' ) : array() as $key ) {
+		if ( isset( $item[ $key ] ) && ( is_string( $item[ $key ] ) || is_int( $item[ $key ] ) ) && '' !== (string) $item[ $key ] ) {
+			return $key . ':' . $item[ $key ];
+		}
+	}
+	return null;
+}
+
+/**
+ * Put a new text for one language into a value with markers. Every other language reads as before.
+ *
+ * @return string|null Null when that cannot be done safely.
+ */
+function qtrad_readable_value_put( $original, $lang, $text ) {
+	if ( preg_match( '/<!--:(?:[a-z]{2,3})?-->|\[:(?:[a-z]{2,3})?\]|\{:(?:[a-z]{2,3})?\}/i', $text ) ) {
+		return null;
+	}
+	$blocks = qtrad_language_blocks( $original );
+	$found  = array();
+	$texts  = qtrad_split_blocks( $blocks, array(), $found, false );
+	$before = array();
+	foreach ( array_keys( $texts ) as $code ) {
+		$before[ $code ] = qtrad_readable_text( $blocks, $code )['text'];
+	}
+	$mine   = qtrad_readable_text( $blocks, $lang );
+	$result = null;
+	if ( 1 === count( $mine['own'] ) && array( 0, strlen( $mine['text'] ) ) === $mine['own'][0] && '' !== $text ) {
+		// One part and nothing shared: only this part changes, and every other byte stays.
+		$current = '';
+		foreach ( $blocks as $index => $block ) {
+			if ( preg_match( '/^(?:<!--:|\[:|\{:)([a-z]{2,3})?(?:-->|\]|\})$/iD', $block, $match ) ) {
+				$current = isset( $match[1] ) ? strtolower( $match[1] ) : '';
+			} elseif ( $current === $lang ) {
+				$blocks[ $index ] = $text;
+				$result           = implode( '', $blocks );
+				break;
+			}
+		}
+	}
+	if ( null === $result ) {
+		$all          = $before;
+		$all[ $lang ] = $text;
+		$format       = qtrad_detect_format( $original );
+		$result       = qtrad_join( $all, $format ? $format : 'bracket', array_keys( $all ), true );
+	}
+	// Read it as qTrad will: the new text for this language, and for every other one what it had.
+	$blocks = qtrad_language_blocks( $result );
+	if ( qtrad_readable_text( $blocks, $lang )['text'] !== $text ) {
+		return null;
+	}
+	foreach ( $before as $code => $was ) {
+		if ( $code !== $lang && qtrad_readable_text( $blocks, $code )['text'] !== $was ) {
+			return null;
+		}
+	}
+	return $result;
+}
+
+/**
+ * Merge an edit made without qTrad into the original of a value.
+ *
+ * @param string   $original The value before it was made readable.
+ * @param string   $written  Its readable version.
+ * @param string   $current  What is stored now.
+ * @param string   $default  Default language when it was made readable.
+ * @param string[] $enabled  Enabled languages then.
+ * @return array value; asked: whether somebody has to decide, the value being the original then.
+ */
+function qtrad_readable_value_merge( $original, $written, $current, $default, $enabled ) {
+	if ( $current === $written ) {
+		return array( 'value' => $original, 'asked' => false );
+	}
+	try {
+		return array( 'value' => qtrad_readable_value_merged( $original, $written, $current, $default, $enabled, 0 ), 'asked' => false );
+	} catch ( Qtrad_Readable_Stop $stop ) {
+		return array( 'value' => $original, 'asked' => true );
+	}
+}
+
+/**
+ * The same for one text, or for a value inside another.
+ *
+ * @throws Qtrad_Readable_Stop When the language of an edit is not certain.
+ */
+function qtrad_readable_value_merged( $original, $written, $current, $default, $enabled, $depth ) {
+	if ( $current === $written ) {
+		return $original;
+	}
+	if ( ! qtrad_has_lang_tags( $original ) ) {
+		return $current;
+	}
+	if ( qtrad_has_lang_tags( $current ) ) {
+		// An import, or an older version put back. Which one counts is not certain.
+		throw new Qtrad_Readable_Stop( 'marked' );
+	}
+	$decoded = $depth < 5 ? qtrad_readable_value_decode( $original ) : null;
+	if ( null === $decoded ) {
+		$text   = qtrad_readable_value_text( $original, $default, $enabled );
+		$result = is_array( $text ) ? qtrad_readable_value_put( $original, $text['language'], $current ) : null;
+		if ( null === $result ) {
+			throw new Qtrad_Readable_Stop( 'asked' );
+		}
+		return $result;
+	}
+	$now = qtrad_readable_value_decode( $current );
+	$was = qtrad_readable_value_decode( $written );
+	if ( ! is_array( $decoded ) || ! is_array( $now ) || ! is_array( $was ) || $now['format'] !== $decoded['format'] || $was['format'] !== $decoded['format'] ) {
+		throw new Qtrad_Readable_Stop( 'asked' );
+	}
+	return qtrad_readable_value_encode( qtrad_readable_value_merged_data( $decoded['data'], $was['data'], $now['data'], $default, $enabled, $depth ), $decoded['format'] );
+}
+
+/** Whether data holds a text with markers. */
+function qtrad_readable_value_data_is_marked( $data ) {
+	if ( is_string( $data ) ) {
+		return qtrad_has_lang_tags( $data );
+	}
+	foreach ( is_array( $data ) || $data instanceof stdClass ? $data : array() as $item ) {
+		if ( qtrad_readable_value_data_is_marked( $item ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
+ * Merge decoded data, text by text, matched by its key.
+ *
+ * @throws Qtrad_Readable_Stop When the language of an edit is not certain.
+ */
+function qtrad_readable_value_merged_data( $original, $written, $current, $default, $enabled, $depth ) {
+	// Loosely, because two objects of JSON data with the same content are the same here.
+	// phpcs:ignore Universal.Operators.StrictComparisons.LooseEqual, WordPress.PHP.StrictComparisons.LooseComparison
+	if ( $current === $written || ( is_object( $current ) && is_object( $written ) && $current == $written ) ) {
+		return $original;
+	}
+	if ( ! qtrad_readable_value_data_is_marked( $original ) ) {
+		return $current;
+	}
+	if ( is_string( $original ) ) {
+		if ( ! is_string( $current ) || ! is_string( $written ) ) {
+			throw new Qtrad_Readable_Stop( 'asked' );
+		}
+		return qtrad_readable_value_merged( $original, $written, $current, $default, $enabled, $depth + 1 );
+	}
+	$is_object = $original instanceof stdClass;
+	if ( $is_object !== ( $current instanceof stdClass ) || $is_object !== ( $written instanceof stdClass ) || ( ! $is_object && ( ! is_array( $current ) || ! is_array( $written ) ) ) ) {
+		throw new Qtrad_Readable_Stop( 'asked' );
+	}
+	$old = $is_object ? get_object_vars( $original ) : $original;
+	$was = $is_object ? get_object_vars( $written ) : $written;
+	$now = $is_object ? get_object_vars( $current ) : $current;
+	if ( ! $is_object && qtrad_readable_value_is_list( $old ) && qtrad_readable_value_is_list( $now ) ) {
+		$result = qtrad_readable_value_merged_list( $old, $was, $now, $default, $enabled, $depth );
+	} else {
+		// By key. What was added without qTrad stays, and what was removed stays away.
+		$result = array();
+		foreach ( $now as $key => $item ) {
+			$result[ $key ] = array_key_exists( $key, $old ) && array_key_exists( $key, $was ) ? qtrad_readable_value_merged_data( $old[ $key ], $was[ $key ], $item, $default, $enabled, $depth ) : $item;
+		}
+	}
+	return $is_object ? (object) $result : $result;
+}
+
+/**
+ * Merge a list without keys. An item is the one it was when it is unchanged and there is only one like it, or
+ * when it says by itself which one it is. Position alone is not enough.
+ *
+ * @throws Qtrad_Readable_Stop When an item with translations cannot be found again.
+ */
+function qtrad_readable_value_merged_list( $old, $was, $now, $default, $enabled, $depth ) {
+	$same = function ( $one, $two ) {
+		// phpcs:ignore Universal.Operators.StrictComparisons.LooseEqual, WordPress.PHP.StrictComparisons.LooseComparison -- Two objects of JSON data with the same content.
+		return $one === $two || ( is_object( $one ) && is_object( $two ) && $one == $two );
+	};
+	$result = array();
+	$taken  = array();
+	$open   = array();
+	foreach ( $now as $index => $item ) {
+		$like = array();
+		foreach ( $was as $place => $candidate ) {
+			if ( $same( $item, $candidate ) ) {
+				$like[] = $place;
+			}
+		}
+		$twins = 0;
+		foreach ( $now as $other ) {
+			$twins += $same( $item, $other ) ? 1 : 0;
+		}
+		if ( 1 === count( $like ) && 1 === $twins && array_key_exists( $like[0], $old ) ) {
+			$result[ $index ]  = $old[ $like[0] ];
+			$taken[ $like[0] ] = true;
+		} else {
+			$open[] = $index;
+		}
+	}
+	$left = array_diff_key( $old, $taken );
+	if ( $open && qtrad_readable_value_data_is_marked( $left ) ) {
+		// Edited or new items, and items with translations that were not found: by what they call themselves.
+		$names = array();
+		foreach ( $left as $place => $item ) {
+			$name = qtrad_readable_value_item_id( $item );
+			if ( null === $name || isset( $names[ $name ] ) ) {
+				if ( qtrad_readable_value_data_is_marked( $item ) ) {
+					throw new Qtrad_Readable_Stop( 'asked' );
+				}
+				continue;
+			}
+			$names[ $name ] = $place;
+		}
+		$seen = array();
+		foreach ( $open as $index ) {
+			$name = qtrad_readable_value_item_id( $now[ $index ] );
+			if ( null !== $name && isset( $seen[ $name ] ) ) {
+				throw new Qtrad_Readable_Stop( 'asked' );
+			}
+			$seen[ (string) $name ] = true;
+			if ( null !== $name && isset( $names[ $name ] ) && array_key_exists( $names[ $name ], $was ) ) {
+				$result[ $index ] = qtrad_readable_value_merged_data( $old[ $names[ $name ] ], $was[ $names[ $name ] ], $now[ $index ], $default, $enabled, $depth );
+				unset( $left[ $names[ $name ] ] );
+			} elseif ( null === $name ) {
+				// It could be an edited item that had translations.
+				throw new Qtrad_Readable_Stop( 'asked' );
+			} else {
+				$result[ $index ] = $now[ $index ];
+			}
+		}
+	} else {
+		foreach ( $open as $index ) {
+			$result[ $index ] = $now[ $index ];
+		}
+	}
+	ksort( $result );
+	return array_values( $result );
+}
+
+/** The question about a value, as the review list keeps it. */
+function qtrad_readable_value_question( $row, $reason, $old, $new ) {
+	return array( 'key' => substr( hash( 'sha256', $row['object_type'] . ',' . $row['object_id'] . ',' . $reason . ',' . $old . ',' . $new ), 0, 16 ), 'field' => $row['field'], 'reason' => $reason, 'language' => '', 'old' => $old, 'new' => $new, 'answers' => array( 'replace', 'discard' ), 'answer' => '', 'site' => array( 'home' => get_option( 'home' ), 'siteurl' => get_option( 'siteurl' ) ) );
+}
+
+/**
+ * Restore one value.
+ *
+ * @return array|false state: 'done', 'review' (a question waits), 'unmarked', 'damaged', 'deleted', 'large', 'edited' or 'busy'. False on a database error.
+ */
+function qtrad_readable_value_restore( $kind, $id ) {
+	try {
+		return array( 'state' => qtrad_readable_value_try_restore( $kind, $id ) );
+	} catch ( Qtrad_Readable_Stop $stop ) {
+		return 'database' === $stop->getMessage() ? false : array( 'state' => $stop->getMessage() );
+	}
+}
+
+function qtrad_readable_value_try_restore( $kind, $id ) {
+	$def = qtrad_readable_value_kind( $kind );
+	if ( ! $def ) {
+		// A kind this site does not have any more, the custom fields of users in a network for example.
+		return 'unmarked';
+	}
+	for ( $try = 0; $try < 3; $try++ ) {
+		$row = qtrad_readable_value_claim( $kind, $id );
+		if ( ! $row ) {
+			return 'unmarked';
+		}
+		if ( ! qtrad_original_is_intact( $row ) ) {
+			return 'damaged';
+		}
+		$stored = qtrad_readable_value_stored( $def, $id );
+		if ( ! $stored ) {
+			// Perhaps it is only being imported. The copy goes with "Delete originals".
+			return 'deleted';
+		}
+		$current = $stored['value'];
+		if ( ( 'saved' === $row['state'] && $current !== $row['written'] ) || ( $current === $row['original'] && in_array( $row['state'], array( 'saved', 'writing', 'written' ), true ) ) ) {
+			// Never changed, or the original is there already.
+			qtrad_readable_value_forget( $def, $row, $current );
+			return 'done';
+		}
+		if ( 'review' === $row['state'] ) {
+			return 'review';
+		}
+		if ( 'answering' === $row['state'] ) {
+			// Stopped while an answer was written: it is finished now.
+			foreach ( (array) json_decode( $row['questions'], true ) as $question ) {
+				if ( '' !== $question['answer'] ) {
+					$state = qtrad_readable_value_answer( $kind, $id, $question['key'], $question['answer'] );
+					if ( false === $state ) {
+						throw new Qtrad_Readable_Stop( 'database' );
+					}
+					return 'edited' === $state ? 'review' : $state;
+				}
+			}
+			return 'review';
+		}
+		if ( 'restoring' === $row['state'] ) {
+			if ( $current === $row['restored'] || ( $current !== $row['edited'] && qtrad_has_lang_tags( $row['restored'] ) && qtrad_has_lang_tags( $current ) ) ) {
+				// Written before the run was stopped, and perhaps edited since with its languages.
+				return qtrad_readable_value_finish( $kind, $def, $row, $current );
+			}
+		}
+		if ( ! qtrad_readable_fits( array( $row['original'], $row['written'], $current ) ) ) {
+			return 'large';
+		}
+		$map     = json_decode( $row['map'], true );
+		$enabled = isset( $map['languages'] ) && is_array( $map['languages'] ) ? array_values( array_filter( $map['languages'], 'is_string' ) ) : array_values( qtrad_enabled_languages() );
+		if ( 'switcher' === $kind ) {
+			// Put back only where nobody has changed the item since.
+			$merged = array( 'value' => $current === $row['written'] ? $row['original'] : $current, 'asked' => false );
+		} else {
+			$merged = qtrad_readable_value_merge( $row['original'], $row['written'], $current, $row['language'], $enabled );
+		}
+		$questions = array();
+		if ( $merged['asked'] ) {
+			if ( qtrad_has_lang_tags( $current ) ) {
+				// What is there has languages of its own. It stays, and the original waits beside it.
+				$merged['value'] = $current;
+				$questions[]     = qtrad_readable_value_question( $row, 'marked', $current, $row['original'] );
+			} else {
+				$questions[] = qtrad_readable_value_question( $row, 'value', $row['original'], $current );
+			}
+		}
+		$row = array( 'edited' => $current, 'restored' => $merged['value'], 'questions' => qtrad_readable_json( $questions ), 'state' => 'restoring' ) + $row;
+		qtrad_originals_save_review( $row );
+		if ( $merged['value'] === $current || qtrad_readable_value_replace( $kind, $def, $id, $current, $merged['value'], $row['token'] ) ) {
+			return qtrad_readable_value_finish( $kind, $def, $row, $merged['value'] );
+		}
+		// Somebody saved it at this moment, and that value is merged instead.
+	}
+	return 'edited';
+}
+
+/** After a value was restored: its copy goes, or stays with its question. */
+function qtrad_readable_value_finish( $kind, $def, $row, $value ) {
+	qtrad_readable_value_clean( $kind, $def, (int) $row['object_id'] );
+	$questions = json_decode( $row['questions'], true );
+	if ( is_array( $questions ) && array_filter( $questions, function ( $question ) { return '' === $question['answer']; } ) ) {
+		qtrad_originals_save_review( array( 'state' => 'review' ) + $row );
+		return 'review';
+	}
+	qtrad_readable_value_forget( $def, $row, $value );
+	return 'done';
+}
+
+/** @return array[]|false The questions about a value, answered ones included. */
+function qtrad_readable_value_questions( $kind, $id ) {
+	try {
+		$rows = qtrad_originals_rows( $kind, $id );
+	} catch ( Qtrad_Readable_Stop $stop ) {
+		return false;
+	}
+	$list = array();
+	foreach ( array_filter( $rows, 'qtrad_original_is_intact' ) as $row ) {
+		$questions = 'saved' === $row['state'] ? null : json_decode( $row['questions'], true );
+		$list      = array_merge( $list, is_array( $questions ) ? $questions : array() );
+	}
+	return $list;
+}
+
+/**
+ * Answer the question about a value.
+ *
+ * @param string $kind   Kind of value.
+ * @param int    $id     ID of the value.
+ * @param string $key    Key of the question.
+ * @param string $answer 'replace': the text under 'new' takes the place of the one under 'old'; 'discard': it is dropped.
+ * @return string|false 'done'; 'invalid', 'damaged', 'busy', 'deleted', or 'edited' when the value has been changed since,
+ *                      which leaves the question open. False on a database error.
+ */
+function qtrad_readable_value_answer( $kind, $id, $key, $answer ) {
+	try {
+		$def = qtrad_readable_value_kind( $kind );
+		$row = $def ? qtrad_readable_value_claim( $kind, $id ) : null;
+		if ( ! $row || ! in_array( $answer, array( 'replace', 'discard' ), true ) ) {
+			return 'invalid';
+		}
+		if ( ! qtrad_original_is_intact( $row ) ) {
+			return 'damaged';
+		}
+		$questions = json_decode( $row['questions'], true );
+		$question  = null;
+		foreach ( is_array( $questions ) ? $questions : array() as $index => $one ) {
+			if ( $one['key'] === $key && ( '' === $one['answer'] || $one['answer'] === $answer ) ) {
+				$question = $index;
+			}
+		}
+		if ( null === $question || ! in_array( $row['state'], array( 'review', 'answering' ), true ) ) {
+			return 'invalid';
+		}
+		$stored = qtrad_readable_value_stored( $def, $id );
+		if ( ! $stored ) {
+			return 'deleted';
+		}
+		$old  = $questions[ $question ]['old'];
+		$new  = $questions[ $question ]['new'];
+		// "Discard" keeps what is there, whatever it is by now.
+		$goal = 'replace' === $answer ? $new : $stored['value'];
+		// The answer first, so that a run that is stopped here can finish it.
+		$questions[ $question ]['answer'] = $answer;
+		$row                              = array( 'questions' => qtrad_readable_json( $questions ), 'state' => 'answering' ) + $row;
+		if ( $stored['value'] !== $goal ) {
+			if ( $stored['value'] !== $old ) {
+				return 'edited';
+			}
+			qtrad_originals_save_review( $row );
+			if ( ! qtrad_readable_value_replace( $kind, $def, $id, $old, $goal, $row['token'] ) ) {
+				$questions[ $question ]['answer'] = '';
+				qtrad_originals_save_review( array( 'questions' => qtrad_readable_json( $questions ), 'state' => 'review' ) + $row );
+				return 'edited';
+			}
+		} else {
+			qtrad_originals_save_review( $row );
+		}
+		qtrad_readable_value_clean( $kind, $def, $id );
+		qtrad_readable_value_forget( $def, $row, $goal );
+		return 'done';
+	} catch ( Qtrad_Readable_Stop $stop ) {
+		return 'database' === $stop->getMessage() ? false : $stop->getMessage();
+	}
+}
+
+/* Batches. */
+
+/**
+ * What a conversion of the values of one kind would do. Changes nothing.
+ *
+ * @return array|false next: ID to go on after, 0 at the end; values: how many change; skipped: list of array( ID, name, reason ).
+ */
+function qtrad_readable_values_preview( $kind, $after = 0, $limit = 50 ) {
+	return qtrad_readable_values_first( $kind, $after, $limit, false );
+}
+
+/**
+ * First pass: save the originals of a batch of values. The site does not change.
+ *
+ * @return array|false As qtrad_readable_values_preview(), with the values saved.
+ */
+function qtrad_readable_values_save( $kind, $after = 0, $limit = 50 ) {
+	return qtrad_readable_values_first( $kind, $after, $limit, true );
+}
+
+function qtrad_readable_values_first( $kind, $after, $limit, $save ) {
+	$rows = qtrad_readable_value_candidates( $kind, $after, $limit );
+	if ( false === $rows ) {
+		return false;
+	}
+	$report = array( 'next' => 0, 'values' => 0, 'skipped' => array() );
+	foreach ( $rows as $row ) {
+		$row['value'] = (string) $row['value'];
+		try {
+			if ( $save ) {
+				$reason = qtrad_readable_value_save( $kind, $row );
+			} else {
+				$new    = qtrad_readable_value( $kind, $row );
+				$reason = is_array( $new ) ? ( qtrad_readable_fits( array( $row['value'], $new['value'], $new['value'] ), 1.5 ) ? '' : 'large' ) : ( null === $new ? 'none' : $new );
+			}
+		} catch ( Qtrad_Readable_Stop $stop ) {
+			$reason = $stop->getMessage();
+			if ( 'database' === $reason && ! qtrad_readable_goes_on() ) {
+				return false;
+			}
+		}
+		if ( '' === $reason ) {
+			++$report['values'];
+		} elseif ( 'none' !== $reason ) {
+			$report['skipped'][] = array( (int) $row['id'], qtrad_readable_value_name( $row ), $reason );
+		}
+	}
+	$report['next'] = count( $rows ) === (int) $limit ? (int) $row['id'] : 0;
+	return $report;
+}
+
+/**
+ * IDs of the values of one kind with a copy.
+ *
+ * @param string[]|false $states In one of these states; false: all.
+ * @return int[]|false
+ */
+function qtrad_readable_values_with_copies( $kind, $states, $after, $limit ) {
+	global $wpdb;
+	$in = '';
+	foreach ( $states ? $states : array() as $state ) {
+		$in .= ( '' === $in ? '' : ',' ) . $wpdb->prepare( '%s', $state );
+	}
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- The plugin's own table. The states are prepared above.
+	$ids = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT object_id FROM {$wpdb->prefix}qtrad_originals WHERE object_type = %s AND object_id > %d", $kind, $after ) . ( false === $states ? '' : " AND state IN ($in)" ) . $wpdb->prepare( ' ORDER BY object_id LIMIT %d', $limit ) );
+	return '' === $wpdb->last_error ? array_map( 'intval', $ids ) : false;
+}
+
+/**
+ * Second pass: write the readable versions of a batch of values, or go on after an interruption.
+ *
+ * @return array|false next; written; skipped: list of array( ID, '', reason ).
+ */
+function qtrad_readable_values_write( $kind, $after = 0, $limit = 50 ) {
+	return qtrad_readable_values_batch( $kind, array( 'saved', 'writing' ), 'qtrad_readable_value_write', $after, $limit );
+}
+
+/** Put the originals of a batch of values back where nothing was edited since. */
+function qtrad_readable_values_undo( $kind, $after = 0, $limit = 50 ) {
+	return qtrad_readable_values_batch( $kind, array( 'saved', 'writing', 'written' ), 'qtrad_readable_value_undo', $after, $limit );
+}
+
+function qtrad_readable_values_batch( $kind, $states, $callback, $after, $limit ) {
+	$ids = qtrad_readable_values_with_copies( $kind, $states, $after, $limit );
+	if ( false === $ids ) {
+		return false;
+	}
+	$report = array( 'next' => 0, 'written' => 0, 'skipped' => array() );
+	foreach ( $ids as $id ) {
+		try {
+			$reason = call_user_func( $callback, $kind, $id );
+		} catch ( Qtrad_Readable_Stop $stop ) {
+			$reason = $stop->getMessage();
+		}
+		if ( 'database' === $reason && ! qtrad_readable_goes_on() ) {
+			return false;
+		}
+		if ( '' === $reason ) {
+			++$report['written'];
+		} else {
+			$report['skipped'][] = array( $id, '', $reason );
+		}
+	}
+	$report['next'] = count( $ids ) === (int) $limit ? $id : 0;
+	return $report;
+}
+
+/**
+ * Restore a batch of values.
+ *
+ * @return array|false next; restored; review: values with a question; skipped: list of array( ID, '', state ).
+ */
+function qtrad_readable_values_restore( $kind, $after = 0, $limit = 50 ) {
+	$ids = qtrad_readable_values_with_copies( $kind, array( 'saved', 'writing', 'written', 'restoring', 'answering' ), $after, $limit );
+	if ( false === $ids ) {
+		return false;
+	}
+	$report = array( 'next' => 0, 'restored' => 0, 'review' => 0, 'skipped' => array() );
+	foreach ( $ids as $id ) {
+		$result = qtrad_readable_value_restore( $kind, $id );
+		if ( false === $result ) {
+			if ( ! qtrad_readable_goes_on() ) {
+				return false;
+			}
+			$result = array( 'state' => 'database' );
+		}
+		if ( 'done' === $result['state'] ) {
+			++$report['restored'];
+		} elseif ( 'review' === $result['state'] ) {
+			++$report['review'];
+		} else {
+			$report['skipped'][] = array( $id, '', $result['state'] );
+		}
+	}
+	$report['next'] = count( $ids ) === (int) $limit ? $id : 0;
+	return $report;
+}
+
+/**
+ * What would be lost with the copies of the values.
+ *
+ * @param bool $delete Whether to remove the copies nobody needs.
+ * @return array|false waiting: values not restored yet; questions: open ones; damaged; other: copies nobody needs any more.
+ */
+function qtrad_readable_values_count( $delete = false ) {
+	global $wpdb;
+	$count = array( 'waiting' => 0, 'questions' => 0, 'damaged' => 0, 'other' => 0 );
+	$after = 0;
+	do {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The plugin's own table.
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}qtrad_originals WHERE object_type <> 'post' AND id > %d ORDER BY id LIMIT 50", $after ), ARRAY_A );
+		if ( '' !== $wpdb->last_error ) {
+			return false;
+		}
+		foreach ( $rows as $row ) {
+			$after = (int) $row['id'];
+			$def   = qtrad_readable_value_kind( $row['object_type'] );
+			if ( ! qtrad_original_is_intact( $row ) ) {
+				++$count['damaged'];
+				continue;
+			}
+			try {
+				$stored = $def ? qtrad_readable_value_stored( $def, (int) $row['object_id'] ) : null;
+			} catch ( Qtrad_Readable_Stop $stop ) {
+				return false;
+			}
+			if ( ! $stored || ( 'saved' === $row['state'] && $stored['value'] !== $row['written'] ) ) {
+				++$count['other'];
+				if ( $delete ) {
+					try {
+						$mine = qtrad_originals_claim( $row['object_type'], (int) $row['object_id'] );
+						$mine = $mine ? reset( $mine ) : null;
+						if ( $mine && $def ) {
+							qtrad_readable_value_forget( $def, $mine, $stored ? $stored['value'] : false );
+						}
+					} catch ( Qtrad_Readable_Stop $stop ) {
+						if ( 'database' === $stop->getMessage() ) {
+							return false;
+						}
+						// Edited or taken over at this moment: the copy stays.
+						--$count['other'];
+						++$count['waiting'];
+					}
+				}
+			} elseif ( in_array( $row['state'], array( 'review', 'answering' ), true ) ) {
+				$questions           = json_decode( $row['questions'], true );
+				$count['questions'] += is_array( $questions ) ? count( array_filter( $questions, function ( $question ) { return '' === $question['answer']; } ) ) : 0;
+				$count['waiting']   += 'answering' === $row['state'] ? 1 : 0;
+			} else {
+				++$count['waiting'];
+			}
+		}
+	} while ( $rows );
+	return $count;
+}

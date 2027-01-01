@@ -1853,6 +1853,13 @@ function qtrad_originals_sweep( $delete ) {
 			}
 		}
 	} while ( $ids );
+	$values = qtrad_readable_values_count( $delete );
+	if ( false === $values ) {
+		return false;
+	}
+	foreach ( $values as $what => $number ) {
+		$count[ $what ] += $number;
+	}
 	return $count;
 }
 

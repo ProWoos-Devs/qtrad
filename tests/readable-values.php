@@ -456,6 +456,61 @@ $r35_steps[] = $r35_one('term', (int) $r35_cat['term_id'], array('restore')); $r
 check('A category made readable and restored: the caches follow, and the option with the hierarchy keeps its row', array(array(array('', ''), array('', ''), array('done'), array('done')), array('Cat', 'About'), true, T('Cat', 'Katze')), array($r35_steps, $r35_name, null !== $r35_option && $r35_option === $wpdb->get_row("SELECT option_id, option_value FROM {$wpdb->options} WHERE option_name = 'category_children'", ARRAY_A), value('term', (int) $r35_cat['term_id'])));
 wp_delete_term((int) $r35_cat['term_id'], 'category');
 
+// After review 36 of the single values.
+$r36_json = '{"sku":"007","zip":"01234","limit":null,"show":"1","title":"[:en]Hello[:de]Hallo[:]"}';
+check('JSON: "007" made 7, null made 0 and "1" made true are edits', array('value' => '{"sku":"7","zip":"1234","limit":0,"show":true,"title":"[:en]Hello[:de]Hallo[:]"}', 'asked' => false), $merge($r36_json, '{"sku":"7","zip":"1234","limit":0,"show":true,"title":"Hello"}'));
+check('JSON: the same content with its names in another order is no edit', array('value' => $r36_json, 'asked' => false), $merge($r36_json, '{"title":"Hello","sku":"007","zip":"01234","limit":null,"show":"1"}'));
+check('JSON: a row of a list with "10" made "010"', array('value' => '[{"name":"a","qty":"010","text":"[:en]Hello[:de]Hallo[:]"}]', 'asked' => false), $merge('[{"name":"a","qty":"10","text":"[:en]Hello[:de]Hallo[:]"}]', '[{"name":"a","qty":"010","text":"Hello"}]'));
+$r36_ids = array(12 => T('Sale', 'Angebot'), 15 => T('New', 'Neu'));
+check('M18: numbers with gaps are IDs: one text edited and one item added', array('value' => serialize(array(12 => T('Sale now', 'Angebot'), 15 => T('New', 'Neu'), 20 => 'Extra')), 'asked' => false), $merge(serialize($r36_ids), serialize(array(12 => 'Sale now', 15 => 'New', 20 => 'Extra'))));
+check('M18: IDs with the texts exchanged, or one under a new ID: each text keeps its own languages', array(array('value' => serialize(array(15 => T('Sale', 'Angebot'), 12 => T('New', 'Neu'))), 'asked' => false), array('value' => serialize(array(12 => T('New', 'Neu'), 20 => T('Sale', 'Angebot'))), 'asked' => false)), array($merge(serialize($r36_ids), serialize(array(15 => 'Sale', 12 => 'New'))), $merge(serialize($r36_ids), serialize(array(12 => 'New', 20 => 'Sale')))));
+// A save between the write and the look at what was written.
+$r36_race = function($to) use ($wpdb, $field, &$r36_filter) { $seen = false; $r36_filter = function($query) use ($wpdb, $field, $to, &$seen, &$r36_filter) { if (0 === strpos($query, "UPDATE {$wpdb->postmeta} SET meta_value")) { $seen = true; } elseif ($seen && 0 === strpos($query, 'SELECT')) { remove_filter('query', $r36_filter); $wpdb->query($wpdb->prepare("UPDATE {$wpdb->postmeta} SET meta_value = %s WHERE meta_id = %d", $to, $field)); } return $query; }; add_filter('query', $r36_filter); };
+$wpdb->query("DELETE FROM {$wpdb->prefix}qtrad_originals");
+$set('postmeta', $field, T('Field', 'Feld', 'Campo'));
+$one('postmeta', $field);
+$r36_race(T('Field 2', 'Feld 2'));
+$state = qtrad_readable_value_write('postmeta', $field);
+remove_filter('query', $r36_filter);
+check('A value saved right after it was written: the save stays and is converted with its own original', array('', 'Field 2', T('Field 2', 'Feld 2')), array($state, value('postmeta', $field), copyrow('postmeta', $field)['original'] ?? null));
+$set('postmeta', $field, 'Field 2 edited');
+$r36_race('Saved by an editor at this moment');
+$state = qtrad_readable_value_restore('postmeta', $field);
+remove_filter('query', $r36_filter);
+check('A value saved right after it was restored: the save stays and is merged', array(array('state' => 'done'), T('Saved by an editor at this moment', 'Feld 2'), null), array($state, value('postmeta', $field), copyrow('postmeta', $field)));
+$set('postmeta', $field, T('Field', 'Feld', 'Campo'));
+check('What the server makes of a text it cannot hold: its beginning, or question marks; anything else is an edit', array(true, true, false, false), array(qtrad_readable_value_is_cut('abc', 'abcdef'), qtrad_readable_value_is_cut('a?c', 'aäc'), qtrad_readable_value_is_cut('abd', 'abcdef'), qtrad_readable_value_is_cut('Saved', 'Short')));
+// A name too long for its column, and the run stopped before it could look.
+$r36_long = '[:en]' . str_repeat('a', 60) . '[:de]' . str_repeat('b', 60) . '[:es]' . str_repeat('c', 60) . '[:]';
+$r36_term = wp_insert_term('audit values long two', 'post_tag', array('slug' => 'audit-values-long-two'));
+$r36_term = (int) $r36_term['term_id'];
+$wpdb->update($wpdb->terms, array('name' => $r36_long), array('term_id' => $r36_term));
+$r35_one('term', $r36_term, array('save', 'write'));
+$wpdb->update($wpdb->terms, array('name' => str_repeat('a', 60) . ' and ten more'), array('term_id' => $r36_term));
+$r36_stop = function($query) use (&$r36_stop, &$r36_seen, $wpdb) { if (0 === strpos($query, "UPDATE {$wpdb->terms} SET name")) { $r36_seen = true; } elseif (!empty($r36_seen) && 0 === strpos($query, 'SELECT')) { remove_filter('query', $r36_stop); throw new Exception('stopped'); } return $query; };
+add_filter('query', $r36_stop);
+try { qtrad_readable_value_try_restore('term', $r36_term); $r36_state = 'not stopped'; } catch (Exception $stopped) { $r36_state = $stopped->getMessage(); }
+remove_filter('query', $r36_stop);
+$r36_cut = strlen((string) value('term', $r36_term));
+check('A name too long, the run stopped before it could look: the next run puts the edited name back and keeps the copy', array('stopped', 200, array('large'), str_repeat('a', 60) . ' and ten more', $r36_long), array($r36_state, $r36_cut, $r35_one('term', $r36_term, array('restore')), value('term', $r36_term), copyrow('term', $r36_term)['original'] ?? null));
+$wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->prefix}qtrad_originals WHERE object_type = 'term' AND object_id = %d", $r36_term));
+wp_delete_term($r36_term, 'post_tag');
+// The same key twice on one post.
+$r36_post = (int) wp_insert_post(array('post_type' => 'post', 'post_status' => 'publish', 'post_title' => 'Audit values two'));
+$r36_add = function($key, $value) use ($wpdb, $r36_post) { add_post_meta($r36_post, $key, wp_slash($value)); return (int) $wpdb->insert_id; };
+$r36_a = $r36_add('audit_two', T('Fast', 'Schnell')); $r36_b = $r36_add('audit_two', T('Fast', 'Flink'));
+$r35_one('postmeta', $r36_a, array('save', 'write')); $r35_one('postmeta', $r36_b, array('save', 'write'));
+delete_post_meta($r36_post, 'audit_two'); add_post_meta($r36_post, 'audit_two', 'Fast'); add_post_meta($r36_post, 'audit_two', 'Fast');
+$r36_count = qtrad_readable_values_count(true);
+check('Two values with one name and one readable text, both deleted and added again: nobody can say which is which, and "Delete originals" leaves both copies', array(0, 2, array('deleted'), 2), array($r36_count['other'], $r36_count['waiting'], $r35_one('postmeta', $r36_a, array('restore')), (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}qtrad_originals WHERE object_type = 'postmeta' AND object_id IN (%d, %d)", $r36_a, $r36_b))));
+$wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->prefix}qtrad_originals WHERE object_type = 'postmeta' AND object_id IN (%d, %d)", $r36_a, $r36_b));
+$r36_a = $r36_add('audit_sibling', T('Quick', 'Rasch')); $r36_b = $r36_add('audit_sibling', 'Quick');
+$r35_one('postmeta', $r36_a, array('save', 'write'));
+$wpdb->delete($wpdb->postmeta, array('meta_id' => $r36_a));
+check('A value deleted on purpose beside one with the same text that never had languages: that one stays as it is', array(array('deleted'), 'Quick'), array($r35_one('postmeta', $r36_a, array('restore')), value('postmeta', $r36_b)));
+$wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->prefix}qtrad_originals WHERE object_type = 'postmeta' AND object_id = %d", $r36_a));
+wp_delete_post($r36_post, true);
+
 // What is not made readable is named.
 $wpdb->query("CREATE TABLE {$wpdb->prefix}audit_other (id int NOT NULL AUTO_INCREMENT, title varchar(100) NOT NULL, body longtext NOT NULL, n int NOT NULL, PRIMARY KEY (id))");
 $wpdb->query("INSERT INTO {$wpdb->prefix}audit_other (title, body, n) VALUES ('plain', 'plain', 1), ('" . T('Quiz', 'Test') . "', 'x', 2), ('y', '<!--:en-->a<!--:--><!--:de-->b<!--:-->', 3)");

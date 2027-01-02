@@ -331,6 +331,11 @@ function qtrad_readable_value_replace( $kind, $def, $id, $old, $new, $token ) {
 	if ( $changed ) {
 		$stored = qtrad_readable_value_stored( $def, $id );
 		if ( $stored && $stored['value'] !== $new && 'switcher' !== $kind ) {
+			if ( ! qtrad_readable_value_is_cut( $stored['value'], $new ) ) {
+				// Saved by somebody at this very moment. That is an edit, and it stays.
+				qtrad_readable_value_clean( $kind, $def, $id );
+				return 0;
+			}
 			// The column is too short for it, or cannot hold one of its characters, and the server has cut it. Back to what was there.
 			qtrad_originals_query( $wpdb->prepare( "UPDATE {$def['table']} SET {$def['column']} = %s WHERE {$def['id']} = %d", $old, $id ) . qtrad_readable_value_where( $def, $stored['value'] ) );
 			qtrad_readable_value_clean( $kind, $def, $id );
@@ -339,6 +344,56 @@ function qtrad_readable_value_replace( $kind, $def, $id, $old, $new, $token ) {
 		qtrad_readable_value_clean( $kind, $def, $id );
 	}
 	return $changed;
+}
+
+/** Whether a text is what the server makes of another it cannot hold: its beginning, or with "?" for characters. */
+function qtrad_readable_value_is_cut( $stored, $sent ) {
+	if ( strlen( $stored ) < strlen( $sent ) && 0 === strpos( $sent, $stored ) ) {
+		return true;
+	}
+	$one = preg_split( '//u', $stored, -1, PREG_SPLIT_NO_EMPTY );
+	$two = preg_split( '//u', $sent, -1, PREG_SPLIT_NO_EMPTY );
+	if ( ! is_array( $one ) || ! is_array( $two ) || count( $one ) !== count( $two ) ) {
+		return false;
+	}
+	foreach ( $one as $index => $character ) {
+		if ( $character !== $two[ $index ] && '?' !== $character ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+/**
+ * Whether two pieces of decoded data are the same. Objects of JSON data by their content, in any order of their
+ * names; everything else exactly, so that "007" is not 7 and null is not 0.
+ */
+function qtrad_readable_value_same( $one, $two ) {
+	if ( $one instanceof stdClass && $two instanceof stdClass ) {
+		$one = get_object_vars( $one );
+		$two = get_object_vars( $two );
+		if ( count( $one ) !== count( $two ) ) {
+			return false;
+		}
+		foreach ( $one as $key => $item ) {
+			if ( ! array_key_exists( $key, $two ) || ! qtrad_readable_value_same( $item, $two[ $key ] ) ) {
+				return false;
+			}
+		}
+		return true;
+	}
+	if ( is_array( $one ) && is_array( $two ) ) {
+		if ( array_keys( $one ) !== array_keys( $two ) ) {
+			return false;
+		}
+		foreach ( $one as $key => $item ) {
+			if ( ! qtrad_readable_value_same( $item, $two[ $key ] ) ) {
+				return false;
+			}
+		}
+		return true;
+	}
+	return $one === $two;
 }
 
 /**
@@ -350,20 +405,33 @@ function qtrad_readable_value_replace( $kind, $def, $id, $old, $new, $token ) {
  * @throws Qtrad_Readable_Stop When the database cannot be read.
  */
 function qtrad_readable_value_successor( $kind, $def, $row ) {
+	$ids = qtrad_readable_value_successors( $kind, $def, $row );
+	return 1 === count( $ids ) ? $ids[0] : 0;
+}
+
+/**
+ * The rows that can have taken the place of a value: up to two. With two, nobody can say which one it is.
+ *
+ * @return int[]
+ * @throws Qtrad_Readable_Stop When the database cannot be read.
+ */
+function qtrad_readable_value_successors( $kind, $def, $row ) {
 	global $wpdb;
 	$map  = json_decode( $row['map'], true );
 	$name = is_array( $map ) && isset( $map['name'] ) ? (string) $map['name'] : '';
 	if ( '' === $name || ! in_array( $kind, array( 'option', 'postmeta', 'termmeta', 'usermeta' ), true ) || ( 'option' !== $kind && empty( $map['owner'] ) ) ) {
-		return 0;
+		return array();
 	}
+	// Only a row added since: one that was there already, with the same text, never had these languages.
+	$top   = isset( $map['top'] ) ? (int) $map['top'] : (int) $row['object_id'];
 	$owner = array( 'postmeta' => 'post_id', 'termmeta' => 'term_id', 'usermeta' => 'user_id' );
 	$where = 'option' === $kind ? $wpdb->prepare( 'option_name = %s', $name ) : $wpdb->prepare( "meta_key = %s AND {$owner[ $kind ]} = %d", $name, $map['owner'] );
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table and columns come from qtrad_readable_value_kinds().
-	$ids = $wpdb->get_col( "SELECT {$def['id']} FROM {$def['table']} WHERE $where" . qtrad_readable_value_where( $def, $row['written'] ) . $wpdb->prepare( " AND NOT EXISTS (SELECT 1 FROM {$wpdb->prefix}qtrad_originals copies WHERE copies.object_type = %s AND copies.object_id = {$def['id']}) LIMIT 2", $kind ) );
+	$ids = $wpdb->get_col( "SELECT {$def['id']} FROM {$def['table']} WHERE $where" . $wpdb->prepare( " AND {$def['id']} > %d", $top ) . qtrad_readable_value_where( $def, $row['written'] ) . $wpdb->prepare( " AND NOT EXISTS (SELECT 1 FROM {$wpdb->prefix}qtrad_originals copies WHERE copies.object_type = %s AND copies.object_id = {$def['id']}) LIMIT 2", $kind ) );
 	if ( '' !== $wpdb->last_error ) {
 		throw new Qtrad_Readable_Stop( 'database' );
 	}
-	return 1 === count( $ids ) ? (int) $ids[0] : 0;
+	return array_map( 'intval', $ids );
 }
 
 /**
@@ -416,9 +484,7 @@ function qtrad_readable_value_clean( $kind, $def, $id ) {
 			$owner = $type . '_id';
 			if ( $row ) {
 				wp_cache_delete( (int) $row[ $owner ], $type . '_meta' );
-				if ( 'user' !== $type ) {
-					wp_cache_set( 'last_changed', microtime(), $type . 's' );
-				}
+				wp_cache_set( 'last_changed', microtime(), $type . 's' );
 			}
 			break;
 		case 'option':
@@ -468,6 +534,7 @@ function qtrad_readable_value_claim( $kind, $id ) {
  * @throws Qtrad_Readable_Stop When another run takes over, or on a database error.
  */
 function qtrad_readable_value_save( $kind, $row ) {
+	global $wpdb;
 	$def = qtrad_readable_value_kind( $kind );
 	$id  = (int) $row['id'];
 	$new = qtrad_readable_value( $kind, $row );
@@ -491,6 +558,14 @@ function qtrad_readable_value_save( $kind, $row ) {
 		qtrad_readable_value_forget( $def, $old, null );
 	}
 	$field = $def['column'];
+	if ( isset( $new['map']['owner'] ) || 'option' === $kind ) {
+		// The newest row at this moment: what takes the place of this value later has a higher ID.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table and column come from qtrad_readable_value_kinds().
+		$new['map']['top'] = (int) $wpdb->get_var( "SELECT MAX({$def['id']}) FROM {$def['table']}" );
+		if ( '' !== $wpdb->last_error ) {
+			throw new Qtrad_Readable_Stop( 'database' );
+		}
+	}
 	qtrad_originals_insert( $kind, $id, array( $field => $row['value'] ) + ( isset( $row['post_type'] ) ? array( 'post_type' => $row['post_type'] ) : array() ), array( $field => array( 'value' => $new['value'], 'language' => $new['language'] ) ), array( $field => $new['map'] ), 'saved', $token );
 	$rows = qtrad_originals_rows( $kind, $id );
 	$copy = isset( $rows[ $field ] ) ? $rows[ $field ] : null;
@@ -747,9 +822,7 @@ function qtrad_readable_value_data_is_marked( $data ) {
  * @throws Qtrad_Readable_Stop When the language of an edit is not certain.
  */
 function qtrad_readable_value_merged_data( $original, $written, $current, $default, $enabled, $depth ) {
-	// Loosely, because two objects of JSON data with the same content are the same here.
-	// phpcs:ignore Universal.Operators.StrictComparisons.LooseEqual, WordPress.PHP.StrictComparisons.LooseComparison
-	if ( $current === $written || ( is_object( $current ) && is_object( $written ) && $current == $written ) ) {
+	if ( qtrad_readable_value_same( $current, $written ) ) {
 		return $original;
 	}
 	if ( ! qtrad_readable_value_data_is_marked( $original ) ) {
@@ -769,10 +842,22 @@ function qtrad_readable_value_merged_data( $original, $written, $current, $defau
 	$was = $is_object ? get_object_vars( $written ) : $written;
 	$now = $is_object ? get_object_vars( $current ) : $current;
 	$numbered = function ( $data ) { return ! array_filter( array_keys( $data ), 'is_string' ); };
+	$moved    = function ( $was, $now ) {
+		foreach ( $now as $key => $item ) {
+			foreach ( $was as $place => $candidate ) {
+				if ( $place !== $key && qtrad_readable_value_same( $item, $candidate ) && ! ( array_key_exists( $key, $was ) && qtrad_readable_value_same( $item, $was[ $key ] ) ) ) {
+					return true;
+				}
+			}
+		}
+		return false;
+	};
 	if ( ! $is_object && qtrad_readable_value_is_list( $old ) && qtrad_readable_value_is_list( $now ) ) {
 		$result = qtrad_readable_value_merged_list( $old, $was, $now, $default, $enabled, $depth );
-	} elseif ( ! $is_object && $old && $now && $numbered( $old ) && $numbered( $now ) && array_keys( $old ) === array_keys( $was ) && array_keys( $old ) !== array_keys( $now ) ) {
-		// Numbers that are not the same ones any more: a list that was counted again. Its items are found as in a list.
+	} elseif ( ! $is_object && $old && $now && $numbered( $old ) && $numbered( $now ) && array_keys( $old ) === array_keys( $was ) && array_keys( $old ) !== array_keys( $now ) && ( qtrad_readable_value_is_list( $now ) || max( array_keys( $old ) ) - min( array_keys( $old ) ) + 1 === count( $old ) || $moved( $was, $now ) ) ) {
+		// Numbers in a row that are not the same ones any more: a list that was counted again. Its items are found as in
+		// a list. Numbers with gaps that do not come back from zero are IDs, and those stay with their items, unless an
+		// item that was not edited is under another number now.
 		$result = array_combine( array_keys( $now ), qtrad_readable_value_merged_list( array_values( $old ), array_values( $was ), array_values( $now ), $default, $enabled, $depth ) );
 	} else {
 		// By key. What was added without qTrad stays, and what was removed stays away.
@@ -791,10 +876,7 @@ function qtrad_readable_value_merged_data( $original, $written, $current, $defau
  * @throws Qtrad_Readable_Stop When an item with translations cannot be found again.
  */
 function qtrad_readable_value_merged_list( $old, $was, $now, $default, $enabled, $depth ) {
-	$same = function ( $one, $two ) {
-		// phpcs:ignore Universal.Operators.StrictComparisons.LooseEqual, WordPress.PHP.StrictComparisons.LooseComparison -- Two objects of JSON data with the same content.
-		return $one === $two || ( is_object( $one ) && is_object( $two ) && $one == $two );
-	};
+	$same = 'qtrad_readable_value_same';
 	$result = array();
 	$taken  = array();
 	$open   = array();
@@ -881,6 +963,7 @@ function qtrad_readable_value_restore( $kind, $id ) {
 }
 
 function qtrad_readable_value_try_restore( $kind, $id ) {
+	global $wpdb;
 	$def = qtrad_readable_value_kind( $kind );
 	if ( ! $def ) {
 		// A kind this site does not have any more, the custom fields of users in a network for example.
@@ -929,6 +1012,12 @@ function qtrad_readable_value_try_restore( $kind, $id ) {
 		if ( 'restoring' === $row['state'] ) {
 			// Not the beginning of it only: a column that was too short for it.
 			$cut = strlen( $current ) < strlen( $row['restored'] ) && 0 === strpos( $row['restored'], $current );
+			if ( $cut && 'switcher' !== $kind ) {
+				// Stopped between writing it and reading it back. What was there comes back, as it would have then.
+				qtrad_originals_query( $wpdb->prepare( "UPDATE {$def['table']} SET {$def['column']} = %s WHERE {$def['id']} = %d", $row['edited'], $id ) . qtrad_readable_value_where( $def, $current ) );
+				qtrad_readable_value_clean( $kind, $def, $id );
+				throw new Qtrad_Readable_Stop( 'large' );
+			}
 			if ( $current === $row['restored'] || ( $current !== $row['edited'] && ! $cut && qtrad_has_lang_tags( $row['restored'] ) && qtrad_has_lang_tags( $current ) ) ) {
 				// Written before the run was stopped, and perhaps edited since with its languages.
 				return qtrad_readable_value_finish( $kind, $def, $row, $current );
@@ -1221,7 +1310,7 @@ function qtrad_readable_values_count( $delete = false ) {
 				return false;
 			}
 			try {
-				$moved = ! $stored && $def && qtrad_readable_value_successor( $row['object_type'], $def, $row );
+				$moved = ! $stored && $def && qtrad_readable_value_successors( $row['object_type'], $def, $row );
 			} catch ( Qtrad_Readable_Stop $stop ) {
 				return false;
 			}

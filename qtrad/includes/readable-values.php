@@ -872,6 +872,15 @@ function qtrad_readable_value_merged_data( $original, $written, $current, $defau
 		$result = array_combine( array_keys( $now ), qtrad_readable_value_merged_list( array_values( $old ), array_values( $was ), array_values( $now ), $default, $enabled, $depth ) );
 	} else {
 		// By key. What was added without qTrad stays, and what was removed stays away.
+		foreach ( $now as $key => $item ) {
+			foreach ( $was as $place => $candidate ) {
+				// A text that stood under another key and stands here now: exchanged, or typed again by chance. Nobody can
+				// tell whose translations those are, so the original stays and somebody is asked.
+				if ( $place !== $key && qtrad_readable_value_same( $item, $candidate ) && ! ( array_key_exists( $key, $was ) && qtrad_readable_value_same( $item, $was[ $key ] ) ) && ( ( array_key_exists( $place, $old ) && qtrad_readable_value_data_is_marked( $old[ $place ] ) ) || ( array_key_exists( $key, $old ) && qtrad_readable_value_data_is_marked( $old[ $key ] ) ) ) ) {
+					throw new Qtrad_Readable_Stop( 'asked' );
+				}
+			}
+		}
 		$result = array();
 		foreach ( $now as $key => $item ) {
 			$result[ $key ] = array_key_exists( $key, $old ) && array_key_exists( $key, $was ) ? qtrad_readable_value_merged_data( $old[ $key ], $was[ $key ], $item, $default, $enabled, $depth ) : $item;

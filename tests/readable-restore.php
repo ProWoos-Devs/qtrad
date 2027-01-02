@@ -657,6 +657,18 @@ foreach (array('a synced pattern' => '<!-- wp:block {"ref":112} /-->', 'a separa
 }
 $r40_m = $r40_trip($r35_lamp, $r40_sw("Handgefertigte Messinglampe\n\nDie Lampe ist aus Messing.", "die Lampe ist aus Messing.\n\nHandgefertigte Messinglampe"));
 check('  a line moved above the short description in its accordion, with a small letter now: the post stays as it was, one entry', true, policy($r40_m));
+// Cross-check of the failures reported before the rule, 2027-01-02: those that had no test of their own under it.
+$x_block = row(whole(p('The lamp is made of brass.') . "\n\n" . p('It weighs two kilos.'), p('Die Lampe ist aus Messing.') . "\n\n" . p('Sie wiegt zwei Kilo.'), p('La lámpara es de latón.') . "\n\n" . p('Pesa dos kilos.')), whole('Lamp', 'Lampe', 'Lámpara'), whole('Handmade brass lamp', 'Handgefertigte Messinglampe', 'Lámpara de latón hecha a mano'), 'product');
+$x_m = $r40_trip($x_block, function(&$now) { $at = strpos($now['post_content'], 'Handgefertigte Messinglampe'); if (false === $at) throw new Exception('Not in the text'); $from = strrpos(substr($now['post_content'], 0, $at), '<!-- wp:'); $to = strpos($now['post_content'], '-->', strpos($now['post_content'], '<!-- /wp:', $at)) + 3; $block = substr($now['post_content'], $from, $to - $from); $now['post_content'] = $block . "\n\n" . substr($now['post_content'], 0, $from) . ltrim(substr($now['post_content'], $to)); });
+check('Review 34 (b): the German short description of a product in blocks dragged to the top: both stay as they were, one entry', true, policy($x_m));
+$x_words = row(whole("The lamp is made of brass.\n\nIt weighs two kilos.", "Die Lampe ist aus Messing und kommt mit drei Jahren Garantie zu Ihnen.\n\nSie wiegt zwei Kilo.", "La lámpara es de latón.\n\nPesa dos kilos."));
+$x_m = $r40_trip($x_words, $r40_sw(array(' und kommt mit drei Jahren Garantie zu Ihnen', 'The lamp is made of brass.'), array('', "drei Jahren Garantie\n\nThe lamp is made of brass.")));
+check('Review 34 (e): three words cut out of a longer German paragraph and pasted on top: the post stays as it was, one entry', true, policy($x_m));
+$x_m = $r40_trip($x_words, $r40_sw(array('Messing und', 'The lamp is made of brass.'), array('und', 'The lamp is made of brass. Messing')));
+check('  one word cut out of a sentence and typed into another one is an edit in both, as decided: merged, nothing asked', array(array(), false, true), array($r40_why($x_m), false !== strpos(qtrad_use_language($x_m['fields']['post_content'], 'de'), 'Messing'), false !== strpos(qtrad_use_language($x_m['fields']['post_content'], 'en'), 'brass. Messing')));
+$x_common = row(whole('The lamp is made of brass.', "Die Lampe ist aus Messing.\n\nSie wiegt zwei Kilo.", 'La lámpara es de latón.') . "\n\nCall 555 0199 for a quote", whole('Lamp', 'Lampe', 'Lámpara'), whole('Handmade brass lamp', 'Handgefertigte Messinglampe', 'Lámpara de latón hecha a mano'), 'product');
+$x_m = $r40_trip($x_common, function(&$now) use ($r34_cut) { $now['post_content'] = str_replace('Die Lampe ist aus Messing.', "Die Lampe ist aus Messing.\n\nNeu bei uns im Laden.", $r34_cut($r34_cut($now['post_content'], "\n\nSie wiegt zwei Kilo."), "\n\nCall 555 0199 for a quote")); $now['post_excerpt'] .= "\n\nSie wiegt drei Kilo.\n\nCall 555 0199 for a quote"; });
+check('Review 35 (2): a German paragraph moved into the short description and changed, a new German paragraph typed, and the common paragraph moved there too: both stay as they were, one entry', true, policy($x_m));
 // A short description without languages, which qTrad never wrote.
 $r40_plain = row(whole("Handmade brass lamp with a linen shade\n\nIt weighs two kilos.", "Die Lampe ist aus Messing.\n\nSie wiegt zwei Kilo.", "La lámpara es de latón.\n\nPesa dos kilos."), whole('Lamp', 'Lampe', 'Lámpara'), 'Handmade brass lamp with a linen shade', 'product');
 $r40_m = $r40_trip($r40_plain, $r40_sw('Handmade brass lamp with a linen shade', 'A lamp for your desk'), $r40_plain['post_excerpt']);
@@ -2700,6 +2712,27 @@ $d_key = qtrad_readable_questions($d['revised'])[0]['key'];
 check('  the page closed: done, the text as it was, and the revision with the version saved without qTrad is still there', array('done', $d_page['post_content'], 1, array()), array(qtrad_readable_answer($d['revised'], $d_key, 'discard'), get($d['revised']), $d_rev($d['revised'], $d_edited['revised'][0]), $d_copies($d['revised'])));
 foreach (array('bare', 'border') as $d_name) qtrad_readable_answer($d[$d_name], qtrad_readable_questions($d[$d_name])[0]['key'], 'discard');
 check('  all closed: no copies left, and nothing to restore', array(array(), array('next' => 0, 'written' => 0, 'review' => array(), 'skipped' => array())), array(originals(), qtrad_readable_restore(0, 50)));
+
+// A long post whose merge once ended the whole request (time limit, memory limit): decided 2027-01-02, the way back
+// must get past it. It keeps its original, one entry holds the edited version, and the posts after it come back.
+$wpdb->query("DELETE FROM {$wpdb->prefix}qtrad_originals"); $wpdb->query("DELETE FROM {$wpdb->posts} WHERE ID > $first");
+$s_lines = function($lang) { $list = array(); for ($i = 0; $i < 400; $i++) $list[] = "$lang line number $i of the long page."; return implode("\n\n", $list); };
+$s_long = row(whole($s_lines('English'), $s_lines('Deutsch'), $s_lines('Español')), whole('Long', 'Lang', 'Largo'), '', 'page');
+$s = array('long' => $d_add($s_long), 'after' => $d_add($d_page), 'fine' => $d_add($s_long));
+qtrad_readable_save(min($s) - 1, 50); qtrad_readable_write(0, 50);
+foreach (array('long', 'fine') as $s_name) edit($s[$s_name], 'Deutsch line number 7 of', 'Deutsch line number seven of');
+edit($s['after'], 'Sie wiegt zwei Kilo.', 'Sie wiegt drei Kilo.');
+$s_edited = get($s['long']);
+// As a request leaves it that died in the merge of this post.
+update_option('qtrad_readable_slow', array($s['long'] => time()), false);
+$s_report = qtrad_readable_restore(0, 50);
+check('A long post that once ended the request: it waits with one entry, the post after it and another long one are merged, nothing is skipped', array(array($s['long']), 3, array(), str_replace('zwei Kilo', 'drei Kilo', $d_page['post_content']), str_replace('Deutsch line number 7 of', 'Deutsch line number seven of', $s_long['post_content'])), array($s_report['review'], $s_report['written'], $s_report['skipped'], get($s['after']), get($s['fine'])));
+$s_q = qtrad_readable_questions($s['long']);
+check('  it has its original, the entry can only be closed, and the edited version is kept with it and in a revision', array($s_long['post_content'], array('slow'), array('discard'), array('post_content'), $s_edited, 1), array(get($s['long']), array_column($s_q, 'reason'), $s_q[0]['answers'], $s_q[0]['fields'], $wpdb->get_var($wpdb->prepare("SELECT edited FROM {$wpdb->prefix}qtrad_originals WHERE object_id = %d AND field = 'post_content'", $s['long'])), $d_rev($s['long'], $s_edited)));
+check('  the note about the request that died is gone', false, get_option('qtrad_readable_slow'));
+ob_start(); qtrad_readable_page_review(array(), 0, ''); $s_html = ob_get_clean();
+check('  the page says why, shows the line that differs and both versions', array(true, true, true), array(false !== strpos($s_html, 'too long to merge by itself'), false !== strpos($s_html, 'Deutsch line number seven of the long page.'), false !== strpos($s_html, 'As qTrad had written it')));
+check('  another run leaves it as it is, and closing it ends it: done, the original stays, no copies', array(array($s['long']), 'done', $s_long['post_content'], array()), array(qtrad_readable_restore(0, 50)['review'], qtrad_readable_answer($s['long'], $s_q[0]['key'], 'discard'), get($s['long']), originals()));
 
 $wpdb->query("DROP TABLE {$wpdb->prefix}qtrad_originals");
 $wpdb->query("DELETE FROM {$wpdb->postmeta} WHERE post_id > $first");

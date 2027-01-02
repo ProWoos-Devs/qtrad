@@ -203,6 +203,8 @@ function qtrad_readable_question_words( $question ) {
 			return array( __( 'An edit was not taken over', 'qtrad' ), sprintf( __( 'It could not be given to %s safely, so that text is as it was. Left is the text before, right is the edit. If you need the edit, make it in the post by hand.', 'qtrad' ), $name ) );
 		case 'dragged':
 			return array( __( 'Text was moved between languages, or between text and short description', 'qtrad' ), __( 'Nobody can tell for certain which language such text belongs to now, so nothing of this edit was applied to the fields below. Their translations are as they were before. On the right is the version that was saved without qTrad. Copy what you need from it into the post by hand, language by language, and close this entry when you are done. Closing it removes the saved version from this page.', 'qtrad' ) );
+		case 'slow':
+			return array( __( 'This post is too long to merge by itself', 'qtrad' ), __( 'Merging the edit took longer than the server allows and stopped the run, so nothing of this edit was applied to the fields below. Their translations are as they were before. On the right is the version that was saved without qTrad. Copy what you need from it into the post by hand, language by language, and close this entry when you are done. Closing it removes the saved version from this page.', 'qtrad' ) );
 		case 'unsafe':
 			return array( __( 'An edit could not be applied safely', 'qtrad' ), __( 'It would have taken a line away from a language whose accordion still shows it. The translations were put back as they were; the edited text is on the right. If you need something from it, copy it into the post by hand.', 'qtrad' ) );
 		case 'markup':
@@ -269,7 +271,7 @@ function qtrad_readable_answer_words( $question, $answer ) {
 			if ( 'removed' === $question['reason'] ) {
 				return __( 'Close without removing', 'qtrad' );
 			}
-			if ( 'dragged' === $question['reason'] ) {
+			if ( 'dragged' === $question['reason'] || 'slow' === $question['reason'] ) {
 				return __( 'I have what I need, close this entry', 'qtrad' );
 			}
 			return $only ? __( 'Understood, close', 'qtrad' ) : __( 'Discard the edit', 'qtrad' );
@@ -403,7 +405,7 @@ function qtrad_readable_question_card( $id, $stored, $question, $confirm, $after
 		qtrad_readable_show_text( $question['new'], $lang );
 		echo '</div></div>';
 	}
-	if ( 'dragged' === $question['reason'] ) {
+	if ( 'dragged' === $question['reason'] || 'slow' === $question['reason'] ) {
 		qtrad_readable_show_dragged( $id, $question );
 	}
 	$line = qtrad_readable_context( $stored, $question );

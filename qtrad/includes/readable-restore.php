@@ -121,11 +121,30 @@ function qtrad_readable_try_restore( $id ) {
 		if ( ! qtrad_readable_fits( array_merge( array_column( $rows, 'original' ), array_column( $rows, 'written' ), array_values( $current ) ) ) ) {
 			return array( 'state' => 'large', 'damaged' => $damaged );
 		}
-		$merged = qtrad_readable_merge( qtrad_originals_read_maps( $rows ), $current, array(), array(), array_diff_key( array_intersect_key( $post, array( 'post_excerpt' => true ) ), $rows ) );
+		// A long post whose merge once ended the whole request, by the time limit or the memory limit, is not merged again:
+		// it keeps its original, and one entry holds the edited version. Every post after it would wait forever else.
+		$long  = strlen( implode( '', $current ) ) > 20000;
+		$tried = $long ? (array) get_option( 'qtrad_readable_slow', array() ) : array();
+		$asked = array();
+		if ( isset( $tried[ $id ] ) ) {
+			$asked[] = array( 'key' => substr( hash( 'sha256', 'slow' . $id ), 0, 16 ), 'field' => 'post_content', 'reason' => 'slow', 'language' => '', 'old' => '', 'new' => '', 'answers' => array( 'discard' ), 'answer' => '', 'site' => qtrad_readable_site_now(), 'fields' => array_values( array_intersect( array( 'post_content', 'post_excerpt' ), array_keys( $rows ) ) ), 'lines' => array() );
+		} elseif ( $long ) {
+			update_option( 'qtrad_readable_slow', $tried + array( $id => time() ), false );
+		}
+		$merged = qtrad_readable_merge( qtrad_originals_read_maps( $rows ), $current, array(), $asked, array_diff_key( array_intersect_key( $post, array( 'post_excerpt' => true ) ), $rows ) );
+		if ( $long ) {
+			$tried = (array) get_option( 'qtrad_readable_slow', array() );
+			unset( $tried[ $id ] );
+			if ( $tried ) {
+				update_option( 'qtrad_readable_slow', $tried, false );
+			} else {
+				delete_option( 'qtrad_readable_slow' );
+			}
+		}
 		if ( qtrad_readable_too_long( $merged['fields'] ) ) {
 			return array( 'state' => 'large', 'damaged' => $damaged );
 		}
-		if ( in_array( 'dragged', array_column( $merged['questions'], 'reason' ), true ) ) {
+		if ( array_intersect( array( 'dragged', 'slow' ), array_column( $merged['questions'], 'reason' ) ) ) {
 			// Nothing of this edit is merged. Where the post type keeps revisions, one has it after the entry is closed too.
 			qtrad_readable_keep_edited( $id );
 		}

@@ -34,6 +34,7 @@ foreach ( $qtrad_sites as $qtrad_site ) {
 	// Only the state of a run. Activation finds again what is to be brought back.
 	delete_option( 'qtrad_readable_run' );
 	delete_option( 'qtrad_readable_report' );
+	delete_option( 'qtrad_readable_slow' );
 	delete_option( 'qtrad_readable_lock' );
 	wp_clear_scheduled_hook( 'qtrad_readable_restore_cron' );
 	$GLOBALS['wpdb']->query( "DROP TABLE IF EXISTS {$GLOBALS['wpdb']->prefix}qtrad_missing_translations" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own table.

@@ -38,15 +38,18 @@ function qtrad_readable_merge( $rows, $current, $answers = array(), $asked = arr
 	}
 	// Decided once, without the answers: a question does not change after it was asked.
 	$drag = null;
+	$kind = 'dragged';
 	foreach ( $asked as $question ) {
-		if ( 'dragged' === $question['reason'] ) {
+		if ( 'dragged' === $question['reason'] || 'slow' === $question['reason'] ) {
+			$kind = $question['reason'];
 			$drag = array( 'fields' => isset( $question['fields'] ) ? (array) $question['fields'] : array( 'post_content' ), 'lines' => isset( $question['lines'] ) ? (array) $question['lines'] : array() );
 		}
 	}
 	$drag = null === $drag && ! $asked ? qtrad_readable_dragged( $rows, $current, $beside ) : $drag;
 	if ( $drag ) {
-		// Nobody can tell where such text belongs now. These texts stay as they were, and one entry shows both versions.
-		qtrad_readable_ask( $merge, 'post_content', 'dragged', '', '', '', array( 'discard' ) );
+		// Nobody can tell where such text belongs now, or the post is too long to merge in the time the server gives.
+		// These texts stay as they were, and one entry shows both versions.
+		qtrad_readable_ask( $merge, 'post_content', $kind, '', '', '', array( 'discard' ) );
 		$merge['questions'][ count( $merge['questions'] ) - 1 ] += $drag;
 	}
 	foreach ( array( 'post_title', 'post_excerpt', 'post_content' ) as $column ) {

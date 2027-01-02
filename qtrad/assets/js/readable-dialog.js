@@ -29,8 +29,8 @@
     else if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
   }
-  function open() {
-    back = link;
+  function open(go) {
+    back = document.activeElement || link;
     dialog = element('div', 'qtrad-readable-backdrop');
     var box = element('div', 'qtrad-readable-dialog'), title = element('h2', '', config.title), text = element('p', '', config.text), buttons = element('p', 'qtrad-readable-dialog__buttons');
     title.id = 'qtrad-readable-dialog-title';
@@ -42,6 +42,7 @@
     var readable = element('a', 'button button-primary', config.readable), plain = element('a', 'button', config.plain), cancel = element('button', 'button', config.cancel);
     readable.href = config.page;
     plain.href = link.href;
+    if (go) plain.addEventListener('click', function (event) { event.preventDefault(); close(); go(); });
     cancel.type = 'button';
     cancel.addEventListener('click', close);
     dialog.addEventListener('mousedown', function (event) { if (event.target === dialog) close(); });
@@ -57,5 +58,14 @@
     if (dialog || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     open();
+  });
+  // The same for "Deactivate" in the list of bulk actions with qTrad ticked.
+  var form = document.getElementById('bulk-action-form'), box = row.querySelector('.check-column input[type="checkbox"]'), sure = false;
+  if (form && box) form.addEventListener('submit', function (event) {
+    var picked = false;
+    Array.prototype.forEach.call(form.querySelectorAll('select[name="action"], select[name="action2"]'), function (select) { if (select.value === 'deactivate-selected') picked = true; });
+    if (sure || dialog || !picked || !box.checked) return;
+    event.preventDefault();
+    open(function () { sure = true; form.submit(); });
   });
 })();

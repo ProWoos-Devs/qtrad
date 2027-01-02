@@ -266,6 +266,25 @@ finish('restore');
 $result = ask(array('op' => 'delete_all', 'confirm' => 1, '_wpnonce' => wp_create_nonce('qtrad_readable_delete_all')));
 check('With nonce and confirmation all copies go, and the state with them', array('deleted_all', 1, 0, false, false), array($result['message'], $result['count']['questions'], copies(), get_option('qtrad_readable_run'), get_option('qtrad_readable_report')));
 
+// After review 36: a request that waited for the lock works from where the run is now.
+$stale = function($phase) { global $wpdb; qtrad_readable_run_state(); if (null === $phase) { $wpdb->delete($wpdb->options, array('option_name' => 'qtrad_readable_run')); } else { $wpdb->update($wpdb->options, array('option_value' => serialize(array('phase' => $phase, 'cursor' => null, 'label' => '', 'open' => 0))), array('option_name' => 'qtrad_readable_run')); } };
+qtrad_readable_begin();
+$stale(null);
+$result = qtrad_readable_advance('convert');
+check('A run that ended elsewhere while this request waited: it stops and writes nothing', array('phase', true, 0, false), array($result['error'], $result['finished'], copies(), (bool) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->options} WHERE option_name = 'qtrad_readable_run'")));
+wp_cache_flush();
+qtrad_readable_begin();
+$stale('undo');
+$result = qtrad_readable_advance('convert');
+wp_cache_flush();
+check('An undo started elsewhere while this request waited: the undo stays', array('phase', 'undo'), array($result['error'], phase()));
+finish('undo');
+check('  and it ends', '', phase());
+qtrad_readable_begin();
+check('During a run the originals cannot be deleted, and starting or undoing waits for the batch under way', array('qtrad_phase', 'busy', 'save'), (function() { $deleted = ask(array('op' => 'delete')); $lock = qtrad_readable_lock(60); $busy = qtrad_readable_locked('qtrad_readable_begin_undo', 0); qtrad_readable_unlock($lock); return array($deleted, $busy, phase()); })());
+check('Undo through the page takes the lock first and runs', array('', ''), (function() { $result = ask(array('op' => 'undo')); for ($i = 0; $i < 50 && is_array($result) && !$result['finished'] && '' === $result['error']; $i++) { $result = ask(array('op' => 'undo_go')); } return array(is_array($result) ? $result['error'] : $result, phase()); })());
+check('The reason for a field kept by its name is a sentence', true, 'raw' !== qtrad_readable_say('raw'));
+
 // Clean up, or leave the site to the browser.
 $wpdb->query("DROP TABLE {$wpdb->prefix}qtrad_originals");
 $wpdb->query("DELETE FROM {$wpdb->postmeta} WHERE post_id > $first");

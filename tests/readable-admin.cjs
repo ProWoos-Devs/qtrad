@@ -90,6 +90,15 @@ let chromium; try { ({chromium} = require('playwright')); } catch { ({chromium} 
   await link.click(); await dialog.waitFor();
   await dialog.locator('button').filter({hasText: 'Cancel'}).click();
   check('Cancel closes it, and qTrad is still active', [await dialog.count(), await link.count()], [0, 1]);
+  // The same through the list of bulk actions.
+  await page.locator(row + ' .check-column input[type="checkbox"]').check();
+  await page.locator('#bulk-action-selector-top').selectOption('deactivate-selected');
+  await page.locator('#doaction').click();
+  await dialog.waitFor();
+  await dialog.locator('button').filter({hasText: 'Cancel'}).click();
+  check('"Deactivate" in the bulk actions with qTrad ticked asks too, and Cancel leaves qTrad active', [await dialog.count(), await link.count(), new URL(page.url()).pathname.endsWith('plugins.php')], [0, 1, true]);
+  await page.locator(row + ' .check-column input[type="checkbox"]').uncheck();
+  await page.locator('#bulk-action-selector-top').selectOption('-1');
   await link.click(); await dialog.waitFor();
   check('"Just deactivate" is the link of WordPress', await dialog.locator('a').filter({hasText: 'Just deactivate'}).getAttribute('href'), new URL(href, plugins).href);
   await click(page, dialog.locator('a').filter({hasText: 'Make translations readable first'}));

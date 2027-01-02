@@ -106,7 +106,8 @@ class Qtrad_Readable_Command {
 			WP_CLI::error( 'This is not available.' );
 		}
 		if ( ! in_array( qtrad_readable_run_state()['phase'], array( 'save', 'write', 'verify' ), true ) ) {
-			$error = qtrad_readable_begin( isset( $assoc_args['label'] ) ? (string) $assoc_args['label'] : '' );
+			$label = isset( $assoc_args['label'] ) ? (string) $assoc_args['label'] : '';
+			$error = qtrad_readable_locked( function () use ( $label ) { return qtrad_readable_begin( $label ); }, 60 );
 			if ( '' !== $error ) {
 				WP_CLI::error( qtrad_readable_say( $error ) );
 			}
@@ -114,8 +115,8 @@ class Qtrad_Readable_Command {
 		$this->loop( 'convert' );
 		$figures = qtrad_readable_report();
 		$figures = isset( $figures['convert'] ) ? $figures['convert'] : array();
-		WP_CLI::line( sprintf( '%d posts have their readable version.', isset( $figures['write'] ) ? $figures['write'] : 0 ) );
-		WP_CLI::line( sprintf( '%d posts still contain language markers.', isset( $figures['left_count'] ) ? $figures['left_count'] : 0 ) );
+		WP_CLI::line( sprintf( '%d posts, terms, custom fields and options have their readable version.', isset( $figures['write'] ) ? $figures['write'] : 0 ) );
+		WP_CLI::line( sprintf( '%d texts still contain language markers.', isset( $figures['left_count'] ) ? $figures['left_count'] : 0 ) );
 		$this->skipped( $figures );
 		WP_CLI::success( 'The content is readable. Deactivate qTrad, or undo with: wp qtrad readable undo' );
 	}
@@ -132,7 +133,7 @@ class Qtrad_Readable_Command {
 			WP_CLI::error( 'This is not available.' );
 		}
 		if ( 'undo' !== qtrad_readable_run_state()['phase'] ) {
-			$error = qtrad_readable_begin_undo();
+			$error = qtrad_readable_locked( 'qtrad_readable_begin_undo', 60 );
 			if ( '' !== $error ) {
 				WP_CLI::error( qtrad_readable_say( $error ) );
 			}
@@ -156,11 +157,9 @@ class Qtrad_Readable_Command {
 			WP_CLI::success( 'There are no saved originals on this site.' );
 			return;
 		}
-		if ( in_array( qtrad_readable_run_state()['phase'], array( 'save', 'write', 'verify', 'undo' ), true ) ) {
-			WP_CLI::error( qtrad_readable_say( 'phase' ) );
-		}
-		if ( ! qtrad_readable_is_restoring() ) {
-			qtrad_readable_begin_restore();
+		$error = qtrad_readable_locked( 'qtrad_readable_begin_restore_now', 60 );
+		if ( '' !== $error ) {
+			WP_CLI::error( qtrad_readable_say( $error ) );
 		}
 		$this->loop( 'restore' );
 		$figures = qtrad_readable_report();
@@ -257,11 +256,11 @@ class Qtrad_Readable_Command {
 	private function skipped( $figures ) {
 		$items = array();
 		foreach ( isset( $figures['skipped'] ) ? $figures['skipped'] : array() as $one ) {
-			$items[] = array( 'post' => $one[0], 'field' => $one[1], 'reason' => $one[2] );
+			$items[] = array( 'kind' => isset( $one[3] ) ? $one[3] : 'post', 'id' => $one[0], 'field' => $one[1], 'reason' => qtrad_readable_reason( $one[2] ) );
 		}
 		if ( $items ) {
 			WP_CLI::line( sprintf( '%d fields stay as they are.', isset( $figures['skipped_count'] ) ? $figures['skipped_count'] : count( $items ) ) );
-			WP_CLI\Utils\format_items( 'table', $items, array( 'post', 'field', 'reason' ) );
+			WP_CLI\Utils\format_items( 'table', $items, array( 'kind', 'id', 'field', 'reason' ) );
 		}
 	}
 

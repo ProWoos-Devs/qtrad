@@ -193,12 +193,66 @@ function qtrad_readable_advance( $what, $seconds = 8 ) {
 	if ( '' === $lock ) {
 		return array( 'phase' => qtrad_readable_run_state()['phase'], 'finished' => false, 'error' => 'busy' );
 	}
+	// Where the run is now, not where it was when this request began: it may have waited for the lock.
+	qtrad_readable_refresh();
 	$until = microtime( true ) + $seconds;
 	do {
 		$result = qtrad_readable_advance_once( $what );
-	} while ( '' === $result['error'] && ! $result['finished'] && microtime( true ) < $until );
+	} while ( '' === $result['error'] && ! $result['finished'] && microtime( true ) < $until && qtrad_readable_holds( $lock ) );
 	qtrad_readable_unlock( $lock );
 	return $result;
+}
+
+/** Forget what this request knows of the run, so that the next look reads the database. */
+function qtrad_readable_refresh() {
+	wp_cache_delete( 'alloptions', 'options' );
+	wp_cache_delete( 'notoptions', 'options' );
+	wp_cache_delete( 'qtrad_readable_run', 'options' );
+	wp_cache_delete( 'qtrad_readable_report', 'options' );
+}
+
+/** Whether the lock is still this request's. A batch that took too long can have lost it. */
+function qtrad_readable_holds( $lock ) {
+	global $wpdb;
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- As in qtrad_readable_lock().
+	return $lock === (string) $wpdb->get_var( "SELECT option_value FROM {$wpdb->options} WHERE option_name = 'qtrad_readable_lock'" );
+}
+
+/**
+ * Do something that changes where the run is, while no batch is under way.
+ *
+ * @param callable $callback What to do.
+ * @param int      $wait     Seconds to wait for a batch to end.
+ * @return mixed What the callback returns, or 'busy'.
+ */
+function qtrad_readable_locked( $callback, $wait = 12 ) {
+	$until = microtime( true ) + $wait;
+	do {
+		$lock = qtrad_readable_lock( 30 );
+		if ( '' !== $lock ) {
+			break;
+		}
+		usleep( 250000 );
+	} while ( microtime( true ) < $until );
+	if ( '' === $lock ) {
+		return 'busy';
+	}
+	qtrad_readable_refresh();
+	$result = call_user_func( $callback );
+	qtrad_readable_unlock( $lock );
+	return $result;
+}
+
+/** Start the way back unless it is under way. '' when it is, 'phase' when another step is. */
+function qtrad_readable_begin_restore_now() {
+	$phase = qtrad_readable_run_state()['phase'];
+	if ( in_array( $phase, array( 'save', 'write', 'verify', 'undo' ), true ) ) {
+		return 'phase';
+	}
+	if ( ! in_array( $phase, array( 'restore', 'rebuild' ), true ) ) {
+		qtrad_readable_begin_restore();
+	}
+	return '';
 }
 
 /**
@@ -521,21 +575,20 @@ function qtrad_readable_request( $input ) {
 			}
 			return qtrad_readable_advance( 'preview' ) + array( 'message' => '' );
 		case 'start':
-			$error = qtrad_readable_begin( isset( $input['label'] ) && is_string( $input['label'] ) ? sanitize_text_field( $input['label'] ) : '' );
+			$label = isset( $input['label'] ) && is_string( $input['label'] ) ? sanitize_text_field( $input['label'] ) : '';
+			$error = qtrad_readable_locked( function () use ( $label ) { return qtrad_readable_begin( $label ); } );
 			return '' === $error ? qtrad_readable_advance( 'convert' ) + array( 'message' => '' ) : new WP_Error( 'qtrad_' . $error, qtrad_readable_say( $error ), array( 'status' => 409 ) );
 		case 'convert':
 			return qtrad_readable_advance( 'convert' ) + array( 'message' => '' );
 		case 'undo':
-			$error = qtrad_readable_begin_undo();
+			$error = qtrad_readable_locked( 'qtrad_readable_begin_undo' );
 			return '' === $error ? qtrad_readable_advance( 'undo' ) + array( 'message' => '' ) : new WP_Error( 'qtrad_' . $error, qtrad_readable_say( $error ), array( 'status' => 409 ) );
 		case 'undo_go':
 			return qtrad_readable_advance( 'undo' ) + array( 'message' => '' );
 		case 'restore':
-			if ( ! in_array( qtrad_readable_run_state()['phase'], array( 'restore', 'rebuild' ), true ) ) {
-				if ( in_array( qtrad_readable_run_state()['phase'], array( 'save', 'write', 'verify', 'undo' ), true ) ) {
-					return new WP_Error( 'qtrad_phase', qtrad_readable_say( 'phase' ), array( 'status' => 409 ) );
-				}
-				qtrad_readable_begin_restore();
+			$error = qtrad_readable_locked( 'qtrad_readable_begin_restore_now' );
+			if ( '' !== $error ) {
+				return new WP_Error( 'qtrad_' . $error, qtrad_readable_say( $error ), array( 'status' => 409 ) );
 			}
 			return qtrad_readable_advance( 'restore' ) + array( 'message' => '' );
 		case 'answer':
@@ -584,6 +637,10 @@ function qtrad_readable_request( $input ) {
 			qtrad_readable_recount();
 			return array( 'message' => false === $state ? 'database' : 'rebuild_' . $state, 'post' => $id );
 		case 'delete':
+			if ( in_array( qtrad_readable_run_state()['phase'], array( 'save', 'write', 'verify', 'undo', 'restore', 'rebuild' ), true ) ) {
+				// During a run the copies it has saved and not written yet look like ones nobody needs.
+				return new WP_Error( 'qtrad_phase', qtrad_readable_say( 'phase' ), array( 'status' => 409 ) );
+			}
 			// Only what nobody needs any more.
 			$count = qtrad_originals_delete( false );
 			qtrad_readable_recount();
@@ -635,21 +692,21 @@ function qtrad_readable_progress_text( $phase ) {
 			/* translators: %d: number of posts */
 			return sprintf( __( 'Looking at the content: %d posts would change so far.', 'qtrad' ), isset( $report['preview']['posts'] ) ? (int) $report['preview']['posts'] : 0 );
 		case 'save':
-			/* translators: %d: number of posts */
+			/* translators: %d: number of posts, terms, custom fields and options */
 			return sprintf( __( 'Step 1 of 3, saving the originals: %d posts, terms, custom fields and options so far. Nothing on the site has changed yet.', 'qtrad' ), $figure( 'convert', 'save' ) );
 		case 'write':
-			/* translators: %d: number of posts */
+			/* translators: %d: number of posts, terms, custom fields and options */
 			return sprintf( __( 'Step 2 of 3, writing the readable versions: %d posts, terms, custom fields and options so far.', 'qtrad' ), $figure( 'convert', 'write' ) );
 		case 'verify':
 			return __( 'Step 3 of 3, looking for language markers that are left.', 'qtrad' );
 		case 'ready':
 			return __( 'The content is readable without qTrad.', 'qtrad' );
 		case 'undo':
-			/* translators: %d: number of posts */
+			/* translators: %d: number of posts, terms, custom fields and options */
 			return sprintf( __( 'Putting the originals back: %d posts, terms, custom fields and options so far.', 'qtrad' ), $figure( 'undo', 'undo' ) );
 		case 'restore':
 		case 'rebuild':
-			/* translators: %d: number of posts */
+			/* translators: %d: number of posts, terms, custom fields and options */
 			return sprintf( __( 'Bringing the translations back: %d posts, terms, custom fields and options so far.', 'qtrad' ), $figure( 'restore', 'restore' ) + $figure( 'restore', 'rebuild' ) );
 	}
 	return __( 'Done.', 'qtrad' );
@@ -692,6 +749,7 @@ function qtrad_readable_say( $code ) {
 		'large'           => __( 'too large to be converted safely', 'qtrad' ),
 		'encoding'        => __( 'contains characters that cannot be read as text', 'qtrad' ),
 		'structured'      => __( 'holds data, not text', 'qtrad' ),
+		'raw'             => __( 'other plugins read it exactly as it is stored', 'qtrad' ),
 		'languages'       => __( 'has no text in a language of this site', 'qtrad' ),
 		'markup'          => __( 'an element or a block is not closed', 'qtrad' ),
 		'markers'         => __( 'language markers would be left', 'qtrad' ),

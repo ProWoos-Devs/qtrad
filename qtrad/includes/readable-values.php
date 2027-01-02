@@ -1381,7 +1381,8 @@ function qtrad_readable_unchanged() {
 	}
 	foreach ( $tables as $table ) {
 		$name = (string) $table['Name'];
-		if ( in_array( $name, $known, true ) || ! preg_match( '/^[A-Za-z0-9_]+$/D', $name ) || ( is_multisite() && preg_match( '/^' . preg_quote( $wpdb->base_prefix, '/' ) . '\d+_/', $name ) && 0 !== strpos( $name, $wpdb->prefix ) ) ) {
+		if ( in_array( $name, $known, true ) || ! preg_match( '/^[A-Za-z0-9_]+$/D', $name ) || ( is_multisite() && $wpdb->prefix === $wpdb->base_prefix && preg_match( '/^' . preg_quote( $wpdb->base_prefix, '/' ) . '\d+_/', $name ) ) ) {
+			// Known, unsafe to name, or of another site of the network: the first site's prefix is the beginning of theirs.
 			continue;
 		}
 		$where = array();
@@ -1395,7 +1396,7 @@ function qtrad_readable_unchanged() {
 		if ( ! $where ) {
 			continue;
 		}
-		if ( (int) $table['Rows'] > 500000 ) {
+		if ( (int) $table['Rows'] > 500000 || (float) $table['Data_length'] > 268435456 ) {
 			$list[] = array( $name, null );
 			continue;
 		}

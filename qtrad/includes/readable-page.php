@@ -507,6 +507,10 @@ function qtrad_readable_page_ready( $report, $open ) {
 			echo '<li>' . ( is_array( $one ) ? esc_html( qtrad_readable_value_kind_name( (string) $one[1] ) . ' ' . (int) $one[0] ) : wp_kses_post( qtrad_readable_post_link( (int) $one ) ) ) . '</li>';
 		}
 		echo '</ul>';
+		if ( $left > count( $figures['left'] ) ) {
+			/* translators: %d: number of posts, terms, custom fields and options */
+			echo '<p>' . esc_html( sprintf( __( 'And %d more.', 'qtrad' ), $left - count( $figures['left'] ) ) ) . '</p>';
+		}
 	} else {
 		echo '<p>' . esc_html__( 'No language markers are left in what was converted.', 'qtrad' ) . '</p>';
 	}
@@ -532,7 +536,7 @@ function qtrad_readable_page_review( $report, $after, $confirm ) {
 	echo '<h2 id="qtrad-review">' . esc_html__( 'Edits that need your decision', 'qtrad' ) . '</h2>';
 	if ( $figures ) {
 		/* translators: %d: number of posts */
-		echo '<p>' . esc_html( sprintf( __( 'The translations of %d posts are back.', 'qtrad' ), $done ) ) . '</p>';
+		echo '<p>' . esc_html( sprintf( __( 'The translations of %d posts, terms, custom fields and options are back.', 'qtrad' ), $done ) ) . '</p>';
 	}
 	echo '<p>' . esc_html__( 'Where an edit made without qTrad could belong to more than one language, nothing is guessed. The translations are as they were before, and the edit waits here. These entries never close by themselves.', 'qtrad' ) . '</p>';
 	$ids   = qtrad_originals_posts( array( 'review', 'answering' ), $after, 10 );

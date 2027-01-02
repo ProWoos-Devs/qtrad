@@ -61,7 +61,7 @@ let chromium; try { ({chromium} = require('playwright')); } catch { ({chromium} 
     return {status: response.status(), body: await response.json()};
   };
   const raw = async (id, type = 'posts') => { const post = (await api(type + '/' + id + '?context=edit')).body; return {title: post.title.raw, content: post.content.raw}; };
-  const before = {one: await raw(fixture.one), two: await raw(fixture.two, 'pages'), three: await raw(fixture.three)};
+  const before = {one: await raw(fixture.one), two: await raw(fixture.two, 'pages'), three: await raw(fixture.three), four: await raw(fixture.four)};
   check('Undone without JavaScript: the posts have their languages', [before.one.title, before.one.content.startsWith('[:en]')], ['[:en]Lighthouse[:de]Leuchtturm[:es]Faro[:]', true]);
   const axe = async (scope, name) => {
     await page.addScriptTag({path: axePath});
@@ -131,11 +131,16 @@ let chromium; try { ({chromium} = require('playwright')); } catch { ({chromium} 
   check('An accordion opens from the keyboard', await page.locator('details.qtrad-lang-de').evaluate(e => e.open && e.innerText.includes('Der Weg')));
 
   // Edits without qTrad: a word in German, the Spanish accordion of a page deleted (M11), all accordions of a post deleted (M12).
-  const now = {one: await raw(fixture.one), two: await raw(fixture.two, 'pages'), three: await raw(fixture.three)};
+  const now = {one: await raw(fixture.one), two: await raw(fixture.two, 'pages'), three: await raw(fixture.three), four: await raw(fixture.four)};
   const cut = (content, from, to) => { const start = content.indexOf(from), end = content.indexOf(to, start) + to.length; assert.ok(start >= 0 && end > start, 'Not in the text: ' + from); return content.slice(0, start) + content.slice(end); };
   await api('posts/' + fixture.one, {content: now.one.content.replace('Der Weg zweitens', 'Der Weg zum Leuchtturm')});
   await api('pages/' + fixture.two, {content: cut(now.two.content, '<!-- wp:details {"className":"qtrad-translation qtrad-lang-es"', '<!-- /wp:details -->')});
   await api('posts/' + fixture.three, {content: now.three.content.slice(0, now.three.content.indexOf('<!-- wp:group {"className":"qtrad-translations')).trimEnd()});
+  // A German paragraph dragged out of its accordion to the top, a word changed in Spanish and the title changed, all in one post.
+  const dragged = '<!-- wp:paragraph -->\n<p>Der Brunnen zweitens</p>\n<!-- /wp:paragraph -->';
+  assert.ok(now.four.content.includes(dragged), 'Not in the text: ' + dragged);
+  const moved = dragged + '\n\n' + now.four.content.replace(dragged, '').replace('La fuente segundo', 'La fuente grande');
+  await api('posts/' + fixture.four, {content: moved, title: 'Old square'});
 
   // Back.
   await page.goto(plugins);
@@ -145,20 +150,27 @@ let chromium; try { ({chromium} = require('playwright')); } catch { ({chromium} 
   await click(page, notice);
   await page.locator('#qtrad-review').waitFor({timeout: 120000});
   const cards = page.locator('.qtrad-readable-question');
-  check('The way back runs by itself and ends with two entries to decide', await cards.count(), 2);
-  const back = {one: await raw(fixture.one), two: await raw(fixture.two, 'pages'), three: await raw(fixture.three)};
+  check('The way back runs by itself and ends with three entries to decide', await cards.count(), 3);
+  const back = {one: await raw(fixture.one), two: await raw(fixture.two, 'pages'), three: await raw(fixture.three), four: await raw(fixture.four)};
+  check('Moved text: the text of the post is as it was in every language, and the title changed in the same save is merged', [back.four.content, back.four.title], [before.four.content, before.four.title.replace('Square', 'Old square')]);
   check('The German edit is in German, English and Spanish are as before', back.one.content, before.one.content.replace('Der Weg zweitens', 'Der Weg zum Leuchtturm'));
   check('Until somebody decides, the deleted languages are back', [back.two.content, back.three.content, back.two.title], [before.two.content, before.three.content, before.two.title]);
   await axe('.qtrad-readable', 'Tools page with the review list');
   await page.goto(base + '/wp-admin/edit.php');
-  check('Every admin screen says how many entries wait, and it cannot be dismissed', [await page.locator('.notice-warning').filter({hasText: '2 edits made while the plugin was off need your decision'}).count(), await page.locator('.notice-warning.is-dismissible').filter({hasText: 'need your decision'}).count()], [1, 0]);
+  check('Every admin screen says how many entries wait, and it cannot be dismissed', [await page.locator('.notice-warning').filter({hasText: '3 edits made while the plugin was off need your decision'}).count(), await page.locator('.notice-warning.is-dismissible').filter({hasText: 'need your decision'}).count()], [1, 0]);
 
   // B6: answered both ways.
   await page.goto(tools);
   const card = id => page.locator('.qtrad-readable-post').filter({has: page.locator('h3 a[href*="post=' + id + '&"]')});
   check('M11 names the language and shows the text that would go', [await card(fixture.two).locator('h4').innerText().then(t => t.includes('Español')), await card(fixture.two).locator('.qtrad-readable-text').first().innerText().then(t => t.includes('Los barcos'))], [true, true]);
   await click(page, card(fixture.two).locator('button').filter({hasText: 'Remove this language from the post'}));
-  check('M11 "remove": Spanish is gone from the page, German stays, the answer is confirmed', [(await raw(fixture.two, 'pages')).content.includes('Los barcos'), (await raw(fixture.two, 'pages')).content.includes('Die Boote'), await page.locator('.notice-success').count(), await cards.count()], [false, true, 1, 1]);
+  check('M11 "remove": Spanish is gone from the page, German stays, the answer is confirmed', [(await raw(fixture.two, 'pages')).content.includes('Los barcos'), (await raw(fixture.two, 'pages')).content.includes('Die Boote'), await page.locator('.notice-success').count(), await cards.count()], [false, true, 1, 2]);
+  const entry = card(fixture.four);
+  check('Moved text: one entry names the line and where it went, shows both versions, and offers nothing but to close it', [await entry.locator('.qtrad-readable-question').count(), await entry.locator('.qtrad-readable-moved').innerText().then(t => t.includes('Der Brunnen zweitens') && t.includes('Deutsch') && t.includes('the main text')), await entry.locator('.qtrad-readable-text').nth(1).innerText().then(t => t.includes('La fuente grande')), await entry.locator('button').allInnerTexts()], [1, true, true, ['I have what I need, close this entry']]);
+  // What the entry shows is copied into the post by hand, with qTrad, before it is closed.
+  const byHand = await api('posts/' + fixture.four, {content: back.four.content.replace('La fuente segundo', 'La fuente grande')});
+  await click(page, entry.locator('button').filter({hasText: 'I have what I need, close this entry'}));
+  check('Moved text: closed after the Spanish word was put in by hand: that edit and the title stay, German has its paragraph, one entry less', [byHand.status, (await raw(fixture.four)).content, (await raw(fixture.four)).title, await cards.count()], [200, before.four.content.replace('La fuente segundo', 'La fuente grande'), before.four.title.replace('Square', 'Old square'), 1]);
   await click(page, card(fixture.three).locator('button').filter({hasText: 'Keep this language'}));
   check('M12 "keep": all languages stay, nothing is open', [(await raw(fixture.three)).content, await cards.count(), await page.locator('.qtrad-readable').innerText().then(t => t.includes('Nothing is open.') || !t.includes('need your decision'))], [before.three.content, 0, true]);
   await page.goto(base + '/wp-admin/edit.php');

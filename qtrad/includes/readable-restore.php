@@ -121,9 +121,13 @@ function qtrad_readable_try_restore( $id ) {
 		if ( ! qtrad_readable_fits( array_merge( array_column( $rows, 'original' ), array_column( $rows, 'written' ), array_values( $current ) ) ) ) {
 			return array( 'state' => 'large', 'damaged' => $damaged );
 		}
-		$merged = qtrad_readable_merge( qtrad_originals_read_maps( $rows ), $current );
+		$merged = qtrad_readable_merge( qtrad_originals_read_maps( $rows ), $current, array(), array(), array_diff_key( array_intersect_key( $post, array( 'post_excerpt' => true ) ), $rows ) );
 		if ( qtrad_readable_too_long( $merged['fields'] ) ) {
 			return array( 'state' => 'large', 'damaged' => $damaged );
+		}
+		if ( in_array( 'dragged', array_column( $merged['questions'], 'reason' ), true ) ) {
+			// Nothing of this edit is merged. Where the post type keeps revisions, one has it after the entry is closed too.
+			qtrad_readable_keep_edited( $id );
 		}
 		foreach ( $rows as $field => $row ) {
 			$rows[ $field ] = array( 'edited' => $current[ $field ], 'restored' => $merged['fields'][ $field ], 'questions' => qtrad_originals_questions( $merged['questions'], $field, $rows ), 'state' => 'restoring' ) + $row;
@@ -521,6 +525,27 @@ function qtrad_readable_restored( $id, $rows, $damaged, $other = null, $new = tr
 	}
 	qtrad_readable_index( $id );
 	return array( 'state' => $open ? 'review' : 'done', 'damaged' => $damaged );
+}
+
+/** A revision of the post as it is stored now, if WordPress keeps revisions of it and the newest one is another text. */
+function qtrad_readable_keep_edited( $id ) {
+	$post = get_post( $id );
+	if ( ! $post || ! wp_revisions_enabled( $post ) ) {
+		return;
+	}
+	clean_post_cache( $id );
+	// The text is the stored one already, and a revision without what this user may not write would be another text.
+	$filtered = false !== has_filter( 'content_save_pre', 'wp_filter_post_kses' );
+	if ( $filtered ) {
+		kses_remove_filters();
+	}
+	try {
+		wp_save_post_revision( $id );
+	} finally {
+		if ( $filtered ) {
+			kses_init_filters();
+		}
+	}
 }
 
 /**

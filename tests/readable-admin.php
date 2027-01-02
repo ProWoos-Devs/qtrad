@@ -302,6 +302,7 @@ if (in_array('--prepare-browser', $argv, true)) {
         'one' => insert('[:en]Lighthouse[:de]Leuchtturm[:es]Faro[:]', $body('The way', 'Der Weg', 'El camino')),
         'two' => insert('[:en]Harbor[:de]Hafen[:es]Puerto[:]', $body('The boats', 'Die Boote', 'Los barcos'), 'page'),
         'three' => insert('[:en]Market[:de]Markt[:es]Mercado[:]', $body('The stalls', 'Die Stände', 'Los puestos')),
+        'four' => insert('[:en]Square[:de]Platz[:es]Plaza[:]', $body('The fountain', 'Der Brunnen', 'La fuente')),
     );
     for ($i = 0; $i < 60; $i++) insert("[:en]Filler {$i}[:de]Füller {$i}[:]", "[:en]" . p("Text $i") . "[:de]" . p("Inhalt $i") . "[:]");
     wp_cache_flush();

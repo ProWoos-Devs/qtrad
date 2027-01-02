@@ -200,6 +200,10 @@ function qtrad_readable_question_words( $question ) {
 		case 'missed':
 			/* translators: %s: language name */
 			return array( __( 'An edit was not taken over', 'qtrad' ), sprintf( __( 'It could not be given to %s safely, so that text is as it was. Left is the text before, right is the edit. If you need the edit, make it in the post by hand.', 'qtrad' ), $name ) );
+		case 'dragged':
+			return array( __( 'Text was moved between languages, or between text and short description', 'qtrad' ), __( 'Nobody can tell for certain which language such text belongs to now, so nothing of this edit was applied to the fields below. Their translations are as they were before. On the right is the version that was saved without qTrad. Copy what you need from it into the post by hand, language by language, and close this entry when you are done. Closing it removes the saved version from this page.', 'qtrad' ) );
+		case 'unsafe':
+			return array( __( 'An edit could not be applied safely', 'qtrad' ), __( 'It would have taken a line away from a language whose accordion still shows it. The translations were put back as they were; the edited text is on the right. If you need something from it, copy it into the post by hand.', 'qtrad' ) );
 		case 'markup':
 			return array( __( 'The text could not be read after the edit', 'qtrad' ), __( 'An accordion, a block or an HTML element is no longer complete, so the languages could not be told apart. The translations were put back as they were; the edited text is on the right. If you need something from it, copy it into the post by hand.', 'qtrad' ) );
 		case 'around':
@@ -264,6 +268,9 @@ function qtrad_readable_answer_words( $question, $answer ) {
 			if ( 'removed' === $question['reason'] ) {
 				return __( 'Close without removing', 'qtrad' );
 			}
+			if ( 'dragged' === $question['reason'] ) {
+				return __( 'I have what I need, close this entry', 'qtrad' );
+			}
 			return $only ? __( 'Understood, close', 'qtrad' ) : __( 'Discard the edit', 'qtrad' );
 		case 'all':
 			return __( 'All languages…', 'qtrad' );
@@ -284,6 +291,65 @@ function qtrad_readable_answer_words( $question, $answer ) {
 	}
 	/* translators: %s: language name */
 	return in_array( 'all', $question['answers'], true ) ? sprintf( __( 'Only %s', 'qtrad' ), qtrad_language_name( $answer ) ) : qtrad_language_name( $answer );
+}
+
+/** Where a line stood or stands, in words. */
+function qtrad_readable_place_name( $place ) {
+	switch ( $place ) {
+		case 'text':
+			return __( 'the main text', 'qtrad' );
+		case 'short':
+			return __( 'the short description', 'qtrad' );
+		case 'among':
+			return __( 'the space below or between the accordions', 'qtrad' );
+		case 'other':
+			return __( 'an accordion without a language', 'qtrad' );
+	}
+	/* translators: %s: language name */
+	return sprintf( __( 'the accordion of %s', 'qtrad' ), qtrad_language_name( $place ) );
+}
+
+/** What an entry about moved text shows: the lines in question, and both versions of each field that was kept as it was. */
+function qtrad_readable_show_dragged( $id, $question ) {
+	$lines = isset( $question['lines'] ) && is_array( $question['lines'] ) ? $question['lines'] : array();
+	if ( $lines ) {
+		echo '<h5>' . esc_html__( 'What seems to have been moved', 'qtrad' ) . '</h5><ul class="qtrad-readable-moved">';
+		foreach ( $lines as $line ) {
+			if ( ! is_array( $line ) || 3 !== count( $line ) ) {
+				continue;
+			}
+			if ( $line[1] === $line[2] ) {
+				/* translators: 1: a line of text, 2: where it is, for example "the accordion of Deutsch" */
+				$words = sprintf( __( '"%1$s", across the border between short description and text in %2$s', 'qtrad' ), $line[0], qtrad_readable_place_name( (string) $line[1] ) );
+			} else {
+				/* translators: 1: a line of text, 2: where it was, 3: where it is now, for example "the main text" */
+				$words = sprintf( __( '"%1$s", from %2$s to %3$s', 'qtrad' ), $line[0], qtrad_readable_place_name( (string) $line[1] ), qtrad_readable_place_name( (string) $line[2] ) );
+			}
+			echo '<li>' . esc_html( $words ) . '</li>';
+		}
+		echo '</ul>';
+	}
+	try {
+		$rows = array_filter( qtrad_originals_rows( 'post', $id ), 'qtrad_original_is_intact' );
+	} catch ( Qtrad_Readable_Stop $stop ) {
+		$rows = array();
+	}
+	foreach ( isset( $question['fields'] ) ? (array) $question['fields'] : array() as $field ) {
+		if ( ! isset( $rows[ $field ] ) || $rows[ $field ]['written'] === $rows[ $field ]['edited'] ) {
+			continue;
+		}
+		echo '<h5>' . esc_html( qtrad_readable_field_name( $field ) ) . '</h5><div class="qtrad-readable-sides"><div><h6>' . esc_html__( 'As qTrad had written it', 'qtrad' ) . '</h6>';
+		qtrad_readable_show_text( $rows[ $field ]['written'] );
+		echo '</div><div><h6>' . esc_html__( 'Saved without qTrad', 'qtrad' ) . '</h6>';
+		qtrad_readable_show_text( $rows[ $field ]['edited'] );
+		echo '</div></div>';
+	}
+	$post = get_post( $id );
+	if ( $post && wp_revisions_enabled( $post ) && wp_get_post_revisions( $id, array( 'posts_per_page' => 1, 'fields' => 'ids' ) ) ) {
+		echo '<p>' . esc_html__( 'The revisions of the post keep the version saved without qTrad after this entry is closed.', 'qtrad' ) . '</p>';
+	} else {
+		echo '<p><strong>' . esc_html__( 'This post type keeps no revisions, so this page is the only place with the version saved without qTrad.', 'qtrad' ) . '</strong></p>';
+	}
 }
 
 /** The whole line around a few words that a question shows. */
@@ -313,6 +379,9 @@ function qtrad_readable_question_card( $id, $stored, $question, $confirm, $after
 		echo '</div><div><h5>' . esc_html__( 'Saved without qTrad', 'qtrad' ) . '</h5>';
 		qtrad_readable_show_text( $question['new'], $lang );
 		echo '</div></div>';
+	}
+	if ( 'dragged' === $question['reason'] ) {
+		qtrad_readable_show_dragged( $id, $question );
 	}
 	$line = qtrad_readable_context( $stored, $question );
 	if ( '' !== $line ) {

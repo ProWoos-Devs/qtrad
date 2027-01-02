@@ -24,16 +24,30 @@ if ( ! defined( 'ABSPATH' ) ) {
  * @param array   $answers Answers by question key.
  * @param array[] $asked   The questions as they were asked. The languages and the address of the site at that time
  *                         count, not those of today, because an answer would no longer fit its question.
+ * @param array   $beside  Stored texts of the post that have no copy, such as a short description without languages.
  * @return array fields: new text by column. questions: list of array( key, field, reason,
  *               language, old, new, answers ), the last one being the possible answers.
  */
-function qtrad_readable_merge( $rows, $current, $answers = array(), $asked = array() ) {
+function qtrad_readable_merge( $rows, $current, $answers = array(), $asked = array(), $beside = array() ) {
 	$merge = array( 'texts' => array(), 'changes' => array(), 'questions' => array(), 'answers' => $answers, 'asked' => array_column( $asked, 'answers', 'key' ) );
 	$then  = array_column( $asked, 'site' );
 	qtrad_readable_site( $then ? $then[0] : qtrad_readable_site_now() );
 	$done  = array();
 	if ( isset( $rows['post_content'] ) && ! empty( $rows['post_content']['map']['rebuild'] ) ) {
 		return qtrad_readable_rebuild( $merge, $rows, $current );
+	}
+	// Decided once, without the answers: a question does not change after it was asked.
+	$drag = null;
+	foreach ( $asked as $question ) {
+		if ( 'dragged' === $question['reason'] ) {
+			$drag = array( 'fields' => isset( $question['fields'] ) ? (array) $question['fields'] : array( 'post_content' ), 'lines' => isset( $question['lines'] ) ? (array) $question['lines'] : array() );
+		}
+	}
+	$drag = null === $drag && ! $asked ? qtrad_readable_dragged( $rows, $current, $beside ) : $drag;
+	if ( $drag ) {
+		// Nobody can tell where such text belongs now. These texts stay as they were, and one entry shows both versions.
+		qtrad_readable_ask( $merge, 'post_content', 'dragged', '', '', '', array( 'discard' ) );
+		$merge['questions'][ count( $merge['questions'] ) - 1 ] += $drag;
 	}
 	foreach ( array( 'post_title', 'post_excerpt', 'post_content' ) as $column ) {
 		if ( ! isset( $rows[ $column ] ) ) {
@@ -44,6 +58,10 @@ function qtrad_readable_merge( $rows, $current, $answers = array(), $asked = arr
 		$merge['texts'][ $column ]   = $row['original'];
 		$merge['top'][ $column ]     = $now === $row['written'] ? null : array( $row['language'], $now );
 		$merge['changes'][ $column ] = array();
+		if ( $drag && in_array( $column, $drag['fields'], true ) ) {
+			$merge['top'][ $column ] = null;
+			continue;
+		}
 		$lost = 'post_content' === $column && ! empty( $row['map']['sections'] ) && ! isset( $merge['texts']['post_title'], $merge['texts']['post_excerpt'] );
 		if ( ( $now === $row['written'] && ! $lost ) || $now === $row['original'] ) {
 			continue;
@@ -68,71 +86,13 @@ function qtrad_readable_merge( $rows, $current, $answers = array(), $asked = arr
 		}
 	}
 	$all = qtrad_readable_apply_all( $merge, $rows, $current, $done );
-	if ( qtrad_readable_in_neither( $merge, $all, $done ) ) {
-		// It should have gone into the short description, and that was not possible there.
-		$merge['alone'] = true;
-		$all            = qtrad_readable_apply_all( $merge, $rows, $current, $done );
-	}
-	$over = qtrad_readable_moved_over( $merge, $all, $rows );
-	if ( $over ) {
-		foreach ( $over as $lang => $lines ) {
-			$merge['dragged'][ $lang ] = array_fill_keys( array_keys( $lines ), false ) + ( isset( $merge['dragged'][ $lang ] ) ? $merge['dragged'][ $lang ] : array() );
-			$merge['often'][ $lang ]   = $lines + ( isset( $merge['often'][ $lang ] ) ? $merge['often'][ $lang ] : array() );
-		}
-		$all = qtrad_readable_apply_all( $merge, $rows, $current, $done );
-		if ( empty( $merge['alone'] ) && qtrad_readable_in_neither( $merge, $all, $done ) ) {
-			$merge['alone'] = true;
-			$all            = qtrad_readable_apply_all( $merge, $rows, $current, $done );
-		}
-	}
-	$back = array();
-	foreach ( isset( $merge['texts']['post_content'], $merge['texts']['post_excerpt'] ) && ! isset( $done['post_content'] ) && ! isset( $done['post_excerpt'] ) ? array_keys( array_filter( qtrad_readable_languages( $merge['texts']['post_content'] ) + qtrad_readable_languages( $merge['texts']['post_excerpt'] ) ) ) : array() as $lang ) {
-		$lang = (string) $lang;
-		$get  = function ( $texts, $column ) use ( $lang ) { return qtrad_readable_text( qtrad_language_blocks( $texts[ $column ] ), $lang )['text']; };
-		foreach ( array( 'post_content' => 'post_excerpt', 'post_excerpt' => 'post_content' ) as $one => $two ) {
-			$had = qtrad_readable_line_counts( $get( $merge['texts'], $one ) );
-			// A line that is now on top for all languages only counts as moved for all when the main language had it in the same place.
-			$top = array_intersect_key( qtrad_readable_line_counts( qtrad_readable_text( qtrad_language_blocks( $all['texts'][ $two ] ), $rows['post_content']['language'] )['text'] ), qtrad_readable_line_counts( qtrad_readable_text( qtrad_language_blocks( $merge['texts'][ $one ] ), $rows['post_content']['language'] )['text'] ) );
-			if ( $had && $lang !== (string) $rows['post_content']['language'] && ! isset( $all['without'][ $lang ] ) && '' === trim( wp_strip_all_tags( $get( $all['texts'], $one ) ) ) && array_intersect_key( array_diff_key( $had, qtrad_readable_line_counts( $get( $merge['texts'], $two ) ), $top ), qtrad_readable_line_counts( $get( $all['texts'], $two ) ) ) && ! array_intersect( array( 'post_excerpt', 'post_content' ), $merge['answers'] ) ) {
-				$back[ $lang ] = array( $get( $merge['texts'], 'post_excerpt' ) . "\n\n" . $get( $merge['texts'], 'post_content' ), $get( $all['texts'], 'post_excerpt' ) . "\n\n" . $get( $all['texts'], 'post_content' ) );
-			}
-		}
-	}
-	if ( $back ) {
-		// Nobody has said that the border between the two is somewhere else now.
-		foreach ( array( 'post_content', 'post_excerpt' ) as $column ) {
-			$merge['changes'][ $column ] = array_values( array_filter( $merge['changes'][ $column ], function ( $change ) use ( $back ) { return $change['all'] || ! isset( $back[ $change['lang'] ] ); } ) );
-		}
-		foreach ( $back as $lang => $texts ) {
-			qtrad_readable_ask( $merge, 'post_content', 'missed', (string) $lang, trim( $texts[0] ), trim( $texts[1] ), array( 'discard' ) );
-		}
-		$all = qtrad_readable_apply_all( $merge, $rows, $current, $done );
-	}
-	// What is held back is decided without the answers, so that a question does not change once it has been asked.
-	if ( $merge['answers'] ) {
-		$first = qtrad_readable_merge( $rows, $current, array(), $asked );
-		$held  = isset( $first['held'] ) ? $first['held'] : array();
-	} else {
-		$held = qtrad_readable_held_lines( $merge, $all, $rows, $done, $current );
-	}
-	if ( $held ) {
-		foreach ( array( 'post_content', 'post_excerpt' ) as $column ) {
-			if ( isset( $merge['changes'][ $column ] ) ) {
-				$merge['changes'][ $column ] = array_values( array_filter( $merge['changes'][ $column ], function ( $change ) use ( $held ) { return $change['all'] || ! isset( $held[ $change['lang'] ] ); } ) );
-			}
-		}
-		foreach ( $held as $lang => $columns ) {
-			foreach ( $columns as $column => $lines ) {
-				qtrad_readable_ask( $merge, $column, 'missed', (string) $lang, $lines[0], $lines[1], array( 'discard' ) );
-			}
-		}
-		$all = qtrad_readable_apply_all( $merge, $rows, $current, $done );
-	}
-	// Last of all, with the answers: no language gets an element without its end. The text stays as it was then.
-	foreach ( qtrad_readable_unsound( $merge, $all, $rows, $done ) as $column ) {
+	// Last of all, with the answers: no language gets an element without its end, and none loses a line that its accordion
+	// still shows. The text stays as it was then.
+	$unsafe = $drag ? array() : array_fill_keys( qtrad_readable_taken( $merge, $all, $rows, $current, $done ), 'unsafe' );
+	foreach ( $unsafe + array_fill_keys( qtrad_readable_unsound( $merge, $all, $rows, $done ), 'markup' ) as $column => $reason ) {
 		// The answers given stay in the list, or the next run would ask their questions again.
 		$all['questions'] = array_values( array_filter( $all['questions'], function ( $question ) use ( $column ) { return $question['field'] !== $column || '' !== $question['answer']; } ) );
-		qtrad_readable_ask( $all, $column, 'markup', '', $merge['texts'][ $column ], $current[ $column ], array( 'discard' ) );
+		qtrad_readable_ask( $all, $column, $reason, '', $merge['texts'][ $column ], $current[ $column ], array( 'discard' ) );
 		$all['texts'][ $column ] = $merge['texts'][ $column ];
 	}
 	// And no language is left without its short description while a line of it has gone somewhere else.
@@ -145,12 +105,267 @@ function qtrad_readable_merge( $rows, $current, $answers = array(), $asked = arr
 		}
 		qtrad_readable_ask( $all, 'post_excerpt', 'missed', null === $kept ? '' : (string) $lang, trim( $was ), '', array( 'discard' ) );
 	}
-	return array( 'fields' => $all['texts'], 'questions' => $all['questions'], 'held' => $held );
+	return array( 'fields' => $all['texts'], 'questions' => $all['questions'] );
+}
+
+/**
+ * The text and the short description, when a language would lose a line that stands in its accordion as it did
+ * before, while no line is gone from the main text: what was only moved on top, for all languages, takes nothing
+ * away from any of them.
+ *
+ * @return string[] Columns.
+ */
+function qtrad_readable_taken( $merge, $all, $rows, $current, $done ) {
+	$places = isset( $done['post_content'] ) || ! isset( $merge['texts']['post_content'], $all['texts']['post_content'] ) ? null : qtrad_readable_drag_places( $rows, $current );
+	if ( null === $places ) {
+		return array();
+	}
+	$top = qtrad_readable_line_counts( $places[1]['text'] );
+	foreach ( qtrad_readable_line_counts( $places[0]['text'] ) as $line => $count ) {
+		if ( $count > ( isset( $top[ $line ] ) ? $top[ $line ] : 0 ) ) {
+			// Something was deleted or changed on top, and that can be meant for every language.
+			return array();
+		}
+	}
+	$columns = array_values( array_diff( array_intersect( array( 'post_content', 'post_excerpt' ), array_keys( $all['texts'] ) ), array_keys( $done ) ) );
+	$main    = (string) $rows['post_content']['language'];
+	$read    = function ( $texts, $lang ) use ( $columns ) {
+		$text = '';
+		foreach ( $columns as $column ) {
+			$text .= "\n" . qtrad_readable_text( qtrad_language_blocks( $texts[ $column ] ), $lang )['text'];
+		}
+		return qtrad_readable_line_counts( $text );
+	};
+	foreach ( array_diff_key( $places[0], array( 'text' => 1, 'short' => 1, 'among' => 1, 'other' => 1 ) ) as $lang => $text ) {
+		$lang = (string) $lang;
+		if ( $lang === $main || ! isset( $places[1][ $lang ] ) || isset( $all['without'][ $lang ] ) || isset( $places[4][ $lang ] ) ) {
+			// Of two accordions of one language somebody chooses one.
+			continue;
+		}
+		$had  = $read( $merge['texts'], $lang );
+		$has  = $read( $all['texts'], $lang );
+		$here = qtrad_readable_line_counts( $places[1][ $lang ] );
+		foreach ( qtrad_readable_line_counts( $text ) as $line => $count ) {
+			// As often as the accordion has it now, and never more than the language had.
+			$must = min( $count, isset( $here[ $line ] ) ? $here[ $line ] : 0, isset( $had[ $line ] ) ? $had[ $line ] : 0 );
+			if ( $must > ( isset( $has[ $line ] ) ? $has[ $line ] : 0 ) ) {
+				return array_values( array_filter( $columns, function ( $column ) use ( $merge, $all ) { return $all['texts'][ $column ] !== $merge['texts'][ $column ]; } ) );
+			}
+		}
+	}
+	return array();
+}
+
+/**
+ * The texts of a post by place, as they were written and as they are stored now.
+ *
+ * @return array|null was and is: text by place, the places being 'text' for the main text, 'short' for the short
+ *                    description on top, 'among' for what stands among the accordions, 'other' for accordions
+ *                    nobody can name, and the language codes of the others. Whether there is a short description
+ *                    to compare. And by language: the lines of its short description and of its text in the
+ *                    accordion as it was written. And the languages with more than one accordion. Null when there
+ *                    is nothing to compare.
+ */
+function qtrad_readable_drag_places( $rows, $current ) {
+	if ( ! isset( $rows['post_content'], $current['post_content'] ) || empty( $rows['post_content']['map']['sections'] ) ) {
+		return null;
+	}
+	$row = qtrad_readable_moved_site( $rows['post_content'], $current['post_content'] );
+	$now = qtrad_readable_line_ends( $row['written'], $current['post_content'] );
+	if ( 1 !== preg_match( '//u', $now ) || qtrad_has_lang_tags( $now ) ) {
+		return null;
+	}
+	$above  = substr( $row['written'], 0, $row['map']['main'] );
+	$before = qtrad_readable_parse( $row['written'] );
+	$after  = qtrad_readable_parse( $now, $above );
+	$after  = null === $after ? qtrad_readable_parse( qtrad_readable_without_wrappers( $now ), $above ) : $after;
+	if ( null === $before || null === $after ) {
+		return null;
+	}
+	// Paragraphs of the main text that stand below an accordion now are still the main text.
+	$after = qtrad_readable_moved_below( $after, $above, array_column( $before['sections'], 'body' ) );
+	$was   = array( 'text' => $above, 'among' => implode( "\n", $before['loose'] ) );
+	$is    = array( 'text' => $after['main'], 'among' => implode( "\n", $after['loose'] ) );
+	$old   = array();
+	$twice = array();
+	foreach ( $before['sections'] as $section ) {
+		foreach ( $section['class'] as $lang ) {
+			$old[ $lang ] = $section;
+			$was[ $lang ] = ( isset( $was[ $lang ] ) ? $was[ $lang ] . "\n" : '' ) . $section['body'];
+		}
+	}
+	foreach ( $after['sections'] as $section ) {
+		$lang        = qtrad_readable_section_language( $section, $old );
+		$lang        = '' === $lang ? 'other' : $lang;
+		if ( isset( $is[ $lang ] ) ) {
+			$twice[ $lang ] = true;
+		}
+		$is[ $lang ] = ( isset( $is[ $lang ] ) ? $is[ $lang ] . "\n" : '' ) . ( 'other' === $lang ? qtrad_readable_own_details( $section, array_column( $old, 'label' ) )['body'] : $section['body'] );
+	}
+	$borders = array();
+	foreach ( $row['map']['sections'] as $lang => $section ) {
+		if ( ! empty( $section['intro'] ) && isset( $old[ $lang ] ) ) {
+			$intro            = qtrad_readable_line_list( substr( $row['written'], $section['intro'][0], $section['intro'][1] - $section['intro'][0] ) );
+			$borders[ $lang ] = array( $intro, array_slice( qtrad_readable_line_list( $old[ $lang ]['body'] ), count( $intro ) ) );
+		}
+	}
+	$short = false;
+	if ( isset( $rows['post_excerpt'], $current['post_excerpt'] ) ) {
+		$one = qtrad_readable_moved_site( $rows['post_excerpt'], $current['post_excerpt'] );
+		$two = qtrad_readable_line_ends( $one['written'], $current['post_excerpt'] );
+		if ( 1 === preg_match( '//u', $two ) && ! qtrad_has_lang_tags( $two ) ) {
+			$was['short'] = $one['written'];
+			$is['short']  = $two;
+			$short        = true;
+		}
+	}
+	return array( $was, $is, $short, $borders, $twice );
+}
+
+/**
+ * Whether text seems to have gone from one language to another, or between the text and the short description:
+ * words or lines that one place has lost and another place has got in the same save. Places are the main text, the
+ * short description, each accordion, and what stands among the accordions. An edit made where the text stands
+ * loses and gets its words in one place, and is none of this.
+ *
+ * @param array[] $rows    As for qtrad_readable_merge().
+ * @param array   $current Stored texts by column.
+ * @param array   $beside  Stored texts without a copy.
+ * @return array|null fields: the columns that stay as they were. lines: list of array( line, place it left, place
+ *                    that got it ), the places being 'text', 'short', 'among', 'other' or a language code.
+ */
+function qtrad_readable_dragged( $rows, $current, $beside = array() ) {
+	$places = qtrad_readable_drag_places( $rows, $current );
+	if ( null === $places ) {
+		return null;
+	}
+	list( $was, $is, $short, $borders ) = $places;
+	$lines = array();
+	$words = array();
+	foreach ( array_keys( $was + $is ) as $place ) {
+		$place = (string) $place;
+		foreach ( array( isset( $was[ $place ] ) ? $was[ $place ] : '', isset( $is[ $place ] ) ? $is[ $place ] : '' ) as $n => $text ) {
+			$lines[ $place ][ $n ] = qtrad_readable_line_counts( $text );
+			$words[ $place ][ $n ] = qtrad_readable_drag_words( $lines[ $place ][ $n ] );
+		}
+	}
+	$more  = function ( $one, $two ) { return array_filter( $one, function ( $count, $key ) use ( $two ) { return $count > ( isset( $two[ $key ] ) ? $two[ $key ] : 0 ); }, ARRAY_FILTER_USE_BOTH ); };
+	$like  = function ( $line, $list ) {
+		foreach ( strlen( $line ) > 300 ? array() : array_keys( $list ) as $other ) {
+			// Long lines have words to go by. Comparing them letter by letter takes too long.
+			if ( strlen( $other ) > 300 ) {
+				continue;
+			}
+			$percent = 0;
+			similar_text( (string) $line, (string) $other, $percent );
+			if ( $percent >= 60 ) {
+				return true;
+			}
+		}
+		return false;
+	};
+	$gone  = array();
+	$come  = array();
+	$left  = array();
+	$new   = array();
+	foreach ( array_keys( $lines ) as $place ) {
+		$place          = (string) $place;
+		$gone[ $place ] = $more( $words[ $place ][0], $words[ $place ][1] );
+		$come[ $place ] = $more( $words[ $place ][1], $words[ $place ][0] );
+		$left[ $place ] = $more( $lines[ $place ][0], $lines[ $place ][1] );
+		$new[ $place ]  = $more( $lines[ $place ][1], $lines[ $place ][0] );
+	}
+	$found = array();
+	foreach ( array_keys( $lines ) as $from ) {
+		$from = (string) $from;
+		foreach ( array_keys( $lines ) as $to ) {
+			$to = (string) $to;
+			if ( $from === $to || ( 'other' === $to && ! isset( $is[ $from ] ) ) ) {
+				// Also not an accordion that has lost its name: there is a question about which language it is.
+				continue;
+			}
+			$moved = array_intersect_key( $gone[ $from ], $come[ $to ] );
+			foreach ( array_keys( $left[ $from ] ) as $line ) {
+				$line = (string) $line;
+				if ( array_intersect_key( qtrad_readable_drag_words( array( $line => 1 ) ), $moved ) ) {
+					$found[] = array( $line, $from, $to );
+				} elseif ( ! $like( $line, $new[ $from ] ) && $like( $line, array_filter( $new[ $to ], function ( $other ) use ( $left, $to, $like ) { return ! $like( $other, $left[ $to ] ); }, ARRAY_FILTER_USE_KEY ) ) ) {
+					// "25 €" that is "30 €" now has no word to go by, nor has "Handgemacht" that is "Hand gemacht". Not a line that was changed where it stands.
+					$found[] = array( $line, $from, $to );
+				}
+			}
+			if ( $moved && ! array_filter( $found, function ( $one ) use ( $from, $to ) { return $one[1] === $from && $one[2] === $to; } ) ) {
+				// A few words out of a line that is still there.
+				$found[] = array( implode( ' ', array_map( 'strval', array_keys( $moved ) ) ), $from, $to );
+			}
+		}
+	}
+	foreach ( $borders as $lang => $border ) {
+		// The short description of a language stands first in its accordion. A line of the text above one of it has crossed that border.
+		$order = isset( $is[ $lang ] ) ? qtrad_readable_line_list( $is[ $lang ] ) : array();
+		$once  = array_count_values( array_merge( $border[0], $border[1], $order ) );
+		$last  = -1;
+		foreach ( $order as $at => $line ) {
+			$last = 2 === $once[ $line ] && in_array( $line, $border[0], true ) ? $at : $last;
+		}
+		foreach ( $order as $at => $line ) {
+			if ( $at < $last && 2 === $once[ $line ] && in_array( $line, $border[1], true ) ) {
+				$found[] = array( (string) $line, (string) $lang, (string) $lang );
+			}
+		}
+	}
+	if ( ! $short && isset( $beside['post_excerpt'] ) && ! isset( $rows['post_excerpt'] ) && '' !== trim( $beside['post_excerpt'] ) ) {
+		// A short description without languages was never written by qTrad, so nobody knows what it had before.
+		$there = qtrad_readable_line_counts( $beside['post_excerpt'] );
+		foreach ( $left as $from => $list ) {
+			foreach ( array_keys( $list ) as $line ) {
+				if ( ! $like( $line, $new[ $from ] ) && ( isset( $there[ $line ] ) || $like( $line, $there ) ) ) {
+					$found[] = array( (string) $line, (string) $from, 'short' );
+				}
+			}
+		}
+	}
+	if ( ! $found ) {
+		return null;
+	}
+	$fields = array( 'post_content' );
+	// The short description of the other languages stands in their accordions.
+	if ( $short && ( $borders || array_filter( $found, function ( $one ) { return 'short' === $one[1] || 'short' === $one[2]; } ) ) ) {
+		$fields[] = 'post_excerpt';
+	}
+	return array( 'fields' => $fields, 'lines' => array_slice( $found, 0, 20 ) );
+}
+
+/**
+ * What tells one text from another, counted: words of three letters or more, and the addresses of pictures as a whole.
+ *
+ * @param int[] $lines From qtrad_readable_line_counts().
+ * @return int[]
+ */
+function qtrad_readable_drag_words( $lines ) {
+	$words = array();
+	foreach ( $lines as $line => $count ) {
+		$line = (string) $line;
+		if ( preg_match( '~^\S*[/.]\S*$~D', $line ) && preg_match( '~\p{L}{3}~u', $line ) ) {
+			$words[ $line ] = ( isset( $words[ $line ] ) ? $words[ $line ] : 0 ) + $count;
+			continue;
+		}
+		preg_match_all( '~[\p{L}\p{M}\p{N}_]+~u', $line, $match );
+		foreach ( $match[0] as $word ) {
+			if ( preg_match( '~\p{L}{3}~u', $word ) ) {
+				// A word that begins a sentence where it stands now is the same word.
+				$word = function_exists( 'mb_strtolower' ) ? mb_strtolower( $word, 'UTF-8' ) : strtolower( $word );
+				$words[ $word ] = ( isset( $words[ $word ] ) ? $words[ $word ] : 0 ) + $count;
+			}
+		}
+	}
+	return $words;
 }
 
 /**
  * Languages other than the one on top that had a short description and have none now, while a line of it is in a
- * text where it was not, or more often than it was: moved, not deleted.
+ * text where it was not, or more often than it was: moved, not deleted. Or the answer to where the short description
+ * ends has left nothing of it.
  *
  * @return string[] By language: the short description it had.
  */
@@ -183,6 +398,12 @@ function qtrad_readable_emptied( $merge, $all, $rows, $done ) {
 		$after  = $count( $all['texts'] );
 		foreach ( qtrad_readable_line_counts( $was ) as $line => $times ) {
 			if ( isset( $after[ $line ] ) && $after[ $line ] > ( isset( $before[ $line ] ) ? $before[ $line ] : 0 ) ) {
+				$emptied[ $lang ] = $was;
+			}
+		}
+		foreach ( $all['questions'] as $question ) {
+			// Or somebody has answered that what is left in the accordion is all text.
+			if ( 'part' === $question['reason'] && 'post_content' === $question['answer'] && (string) $question['language'] === $lang ) {
 				$emptied[ $lang ] = $was;
 			}
 		}
@@ -227,167 +448,6 @@ function qtrad_readable_unsound( $merge, $all, $rows, $done ) {
 	return $unsound;
 }
 
-/**
- * Lines that are gone from their language while words of them have come up in another language: moved out of the
- * accordion and changed on the way, joined to one line, or typed into another paragraph. Nobody can tell that from
- * a line deleted on purpose, so the language keeps everything it had and its edits are asked about.
- *
- * @return array[] By language and column: the lines as they were and as they would be.
- */
-function qtrad_readable_held_lines( $merge, $all, $rows, $done, $current ) {
-	if ( ! isset( $rows['post_content'] ) || empty( $rows['post_content']['map']['sections'] ) || isset( $done['post_content'] ) ) {
-		return array();
-	}
-	$columns = array_values( array_diff( array_intersect( array( 'post_content', 'post_excerpt' ), array_keys( $merge['texts'] ) ), array_keys( $done ) ) );
-	$main    = (string) $rows['post_content']['language'];
-	$langs   = array( $main => true );
-	foreach ( $columns as $column ) {
-		$langs += array_filter( qtrad_readable_languages( $merge['texts'][ $column ] ) );
-	}
-	$was   = array();
-	$now   = array();
-	$added = array();
-	foreach ( array_map( 'strval', array_keys( $langs ) ) as $lang ) {
-		foreach ( $columns as $column ) {
-			$was[ $lang ][ $column ] = qtrad_readable_text( qtrad_language_blocks( $merge['texts'][ $column ] ), $lang )['text'];
-			$now[ $lang ][ $column ] = qtrad_readable_text( qtrad_language_blocks( $all['texts'][ $column ] ), $lang )['text'];
-		}
-		$added[ $lang ] = $was[ $lang ] === $now[ $lang ] ? array() : array_diff_key( qtrad_readable_words( implode( "\n", $now[ $lang ] ) ), qtrad_readable_words( implode( "\n", $was[ $lang ] ) ) );
-	}
-	// Also where the line waits for an answer and is in no language yet: its words are still in the text as it was saved.
-	$saved = array( '', '' );
-	foreach ( $columns as $column ) {
-		$saved[0] .= "\n" . qtrad_readable_plain( $rows[ $column ]['written'] );
-		$saved[1] .= "\n" . qtrad_readable_plain( $current[ $column ] );
-	}
-	// New lines, by language, and in the text as it is stored now, where a line can wait for an answer.
-	$fresh = array( '' => array() );
-	foreach ( $columns as $column ) {
-		$fresh[''] += array_diff_key( qtrad_readable_line_counts( $current[ $column ] ), qtrad_readable_line_counts( $rows[ $column ]['written'] ) );
-	}
-	foreach ( array_keys( $was ) as $lang ) {
-		$fresh[ $lang ] = array_diff_key( qtrad_readable_line_counts( implode( "\n", $now[ $lang ] ) ), qtrad_readable_line_counts( implode( "\n", $was[ $lang ] ) ) );
-	}
-	$held = array();
-	foreach ( array_keys( $was ) as $lang ) {
-		$lang = (string) $lang;
-		if ( $lang === $main || isset( $all['without'][ $lang ] ) || $was[ $lang ] === $now[ $lang ] ) {
-			continue;
-		}
-		// Only a language with edits of its own: what was changed on top for all of them is not held back.
-		$own = false;
-		foreach ( $columns as $column ) {
-			foreach ( $merge['changes'][ $column ] as $change ) {
-				$own = $own || ( ! $change['all'] && (string) $change['lang'] === $lang );
-			}
-		}
-		if ( ! $own ) {
-			continue;
-		}
-		$has   = qtrad_readable_line_counts( implode( "\n", $now[ $lang ] ) );
-		$other = array();
-		foreach ( $added as $code => $words ) {
-			$other += (string) $code === $lang ? array() : $words;
-		}
-		$moved = false;
-		$plain = array( qtrad_readable_plain( implode( "\n", $was[ $lang ] ) ), qtrad_readable_plain( implode( "\n", $now[ $lang ] ) ) );
-		foreach ( qtrad_readable_line_counts( implode( "\n", $was[ $lang ] ) ) as $line => $count ) {
-			if ( $count > ( isset( $has[ $line ] ) ? $has[ $line ] : 0 ) ) {
-				// A new line somewhere else that is much like it: "25 €" that is "30 €" now has no word of its own.
-				$like = function ( $lines ) use ( $line ) {
-					foreach ( array_keys( $lines ) as $new ) {
-						$percent = 0;
-						similar_text( (string) $line, (string) $new, $percent );
-						if ( $percent >= 60 ) {
-							return true;
-						}
-					}
-					return false;
-				};
-				// Only when the language has no new line itself: with one, the line was edited where it stands. Not the address of a picture.
-				foreach ( $fresh[ $lang ] || preg_match( '~^\S*[/.]\S*$~D', (string) $line ) ? array() : $fresh as $code => $lines ) {
-					$moved = $moved || ( (string) $code !== $lang && $like( array_diff_key( $lines, $fresh[ $lang ] ) ) );
-				}
-				foreach ( qtrad_readable_words( (string) $line ) as $word => $true ) {
-					$word = (string) $word;
-					if ( ! preg_match( '~\p{L}{3}~u', $word ) ) {
-						continue;
-					}
-					// The language has it less often, and the text as it was saved has not lost it as often.
-					$less  = substr_count( $plain[0], $word ) - substr_count( $plain[1], $word );
-					$moved = $moved || isset( $other[ $word ] ) || ( $less > 0 && substr_count( $saved[1], $word ) - substr_count( $saved[0], $word ) > -$less );
-				}
-			}
-		}
-		foreach ( $moved ? $columns : array() as $column ) {
-			if ( $was[ $lang ][ $column ] !== $now[ $lang ][ $column ] ) {
-				$held[ $lang ][ $column ] = qtrad_readable_lines_changed( $was[ $lang ][ $column ], $now[ $lang ][ $column ] );
-			}
-		}
-	}
-	return $held;
-}
-
-/** Whether a dragged line of a product would be neither in the text nor in the short description of its language. */
-function qtrad_readable_in_neither( $merge, $all, $done ) {
-	if ( ! isset( $merge['texts']['post_content'], $merge['texts']['post_excerpt'] ) || empty( $merge['dragged'] ) || isset( $done['post_content'] ) || isset( $done['post_excerpt'] ) ) {
-		return false;
-	}
-	$get = function ( $texts, $lang ) {
-		$count = array();
-		foreach ( array( 'post_content', 'post_excerpt' ) as $column ) {
-			$count += qtrad_readable_line_counts( qtrad_readable_text( qtrad_language_blocks( $texts[ $column ] ), $lang )['text'] );
-		}
-		return $count;
-	};
-	foreach ( $merge['dragged'] as $lang => $lines ) {
-		$had = $get( $merge['texts'], (string) $lang );
-		$has = $get( $all['texts'], (string) $lang );
-		foreach ( isset( $all['without'][ $lang ] ) ? array() : $lines as $line => $top ) {
-			if ( qtrad_readable_has_line( $had, (string) $line ) && ! qtrad_readable_has_line( $has, (string) $line ) ) {
-				return true;
-			}
-		}
-	}
-	return false;
-}
-
-/**
- * Lines for all languages that somebody has moved from the short description to the text, or back, for the main
- * language: taken away from all, but put back for one. The others keep theirs where it was.
- */
-function qtrad_readable_moved_over( $merge, $all, $rows ) {
-	$fields = array( 'post_content', 'post_excerpt' );
-	if ( ! isset( $merge['texts']['post_content'], $merge['texts']['post_excerpt'], $merge['top']['post_content'], $merge['top']['post_excerpt'] ) ) {
-		return array();
-	}
-	$main  = $rows['post_content']['language'];
-	$lines = function ( $value, $lang ) { return qtrad_readable_line_counts( qtrad_readable_text( qtrad_language_blocks( $value ), $lang )['text'] ); };
-	$over  = array();
-	$count = function ( $lines, $line ) { return isset( $lines[ $line ] ) ? $lines[ $line ] : 0; };
-	foreach ( $fields as $i => $field ) {
-		$other = $fields[ 1 - $i ];
-		$then  = array( $lines( $merge['texts'][ $field ], $main ), $lines( $merge['texts'][ $other ], $main ) );
-		$now   = array( $lines( $all['texts'][ $field ], $main ), $lines( $all['texts'][ $other ], $main ) );
-		// It can stand there on top only, with a question about it.
-		$parsed = qtrad_readable_parse( $merge['top'][ $other ][1] );
-		$top    = null === $parsed ? array() : qtrad_readable_line_counts( $parsed['main'] );
-		foreach ( array_keys( $then[0] ) as $line ) {
-			if ( $count( $now[0], $line ) >= $then[0][ $line ] || max( $count( $now[1], $line ), $count( $top, $line ) ) <= $count( $then[1], $line ) ) {
-				continue;
-			}
-			foreach ( array_keys( array_filter( qtrad_readable_languages( $merge['texts']['post_content'] ) + qtrad_readable_languages( $merge['texts']['post_excerpt'] ) ) ) as $lang ) {
-				$had  = array( $count( $lines( $merge['texts'][ $field ], $lang ), $line ), $count( $lines( $merge['texts'][ $other ], $lang ), $line ) );
-				$have = $count( $lines( $all['texts']['post_content'], $lang ), $line ) + $count( $lines( $all['texts']['post_excerpt'], $lang ), $line );
-				if ( (string) $lang !== (string) $main && ! isset( $all['without'][ $lang ] ) && $had[0] && $have < array_sum( $had ) ) {
-					$over[ $lang ][ $line ] = array_sum( $had );
-				}
-			}
-		}
-	}
-	return $over;
-}
-
 /** The changes made in the three texts. $done has those that are finished. */
 function qtrad_readable_apply_all( $merge, $rows, $current, $done ) {
 	// The content first: the short description can have been moved into it.
@@ -406,7 +466,6 @@ function qtrad_readable_apply_all( $merge, $rows, $current, $done ) {
 		if ( null !== $value && qtrad_readable_check_lines( $merge, $column, $original, $rows[ $column ]['language'], $value ) ) {
 			$value = qtrad_readable_apply( $original, $merge['changes'][ $column ], $rows[ $column ]['language'] );
 		}
-		$value = qtrad_readable_keep_dragged( $merge, $column, $original, $rows[ $column ]['language'], $value );
 		if ( null === $value ) {
 			// The languages could not be told apart afterwards. Nothing of this text is merged.
 			$merge['questions'] = array_values( array_filter( $merge['questions'], function ( $question ) use ( $column ) { return $question['field'] !== $column; } ) );
@@ -663,17 +722,22 @@ function qtrad_readable_check_markup( &$merge, $column, $original, $main ) {
 
 /** The lines of a text as a visitor sees them, with pictures and shortcodes. Returns how often each is there. */
 function qtrad_readable_line_counts( $text ) {
-	$count = array();
+	return array_count_values( qtrad_readable_line_list( $text ) );
+}
+
+/** The same lines, one after the other. */
+function qtrad_readable_line_list( $text ) {
+	$list = array();
 	foreach ( preg_split( '~\n|<br\b[^>]*>|(?=</?(?:p|h[1-6]|li|tr|div|ul|ol|table|blockquote|figure|figcaption)\b)|(?=<!--)|(?<=-->)~i', $text ) as $line ) {
 		$words = preg_replace( '~\s+~u', ' ', trim( qtrad_readable_plain( preg_replace( '~<!--.*?-->~s', '', $line ) ) ) );
 		preg_match_all( '~<(?:img|iframe|video|audio|source)\b[^>]*?\bsrc="([^"]+)"~i', $line, $media );
 		foreach ( array_merge( array( $words ), $media[1] ) as $one ) {
 			if ( preg_match( '~[\p{L}\p{N}]~u', $one ) ) {
-				$count[ $one ] = ( isset( $count[ $one ] ) ? $count[ $one ] : 0 ) + 1;
+				$list[] = $one;
 			}
 		}
 	}
-	return $count;
+	return $list;
 }
 
 /** How many items and rows of a text are not in a list or a table, and how many elements hold what they cannot hold? */
@@ -4233,7 +4297,6 @@ function qtrad_readable_merge_content( &$merge, $row, $now ) {
 		}
 	}
 
-	qtrad_readable_note_dragged( $merge, $above, $after, $old, $found );
 	foreach ( $found as $lang => $section ) {
 		if ( ! qtrad_readable_same_label( $section['label'], $old[ $lang ]['label'] ) ) {
 			qtrad_readable_ask( $merge, $column, 'label', $lang, $old[ $lang ]['label'], $section['label'], array( 'discard' ) );
@@ -4556,202 +4619,6 @@ function qtrad_readable_moved_below( $after, $above, $bodies ) {
 		$after['loose'] = array_values( array_filter( array_map( function ( $units ) { return implode( "\n\n", $units ); }, $rest ), 'strlen' ) );
 	}
 	return $after;
-}
-
-/** Whether one of the lines is this one, or has it in it. Something short only when the rest is a line that was there before. */
-function qtrad_readable_has_line( $lines, $line, $before = array(), $all = array() ) {
-	if ( isset( $lines[ $line ] ) ) {
-		return true;
-	}
-	if ( $before && 4 > preg_match_all( '~\p{L}{2,}~u', $line ) && preg_match( '~\p{L}{2}~u', $line ) ) {
-		// Dropped into a paragraph that is the same apart from it.
-		$bare   = function ( $text ) { return preg_replace( '~\s+~u', '', $text ); };
-		$before = array_flip( array_map( $bare, array_map( 'strval', array_keys( $before ) ) ) );
-		foreach ( $all as $one => $count ) {
-			$at = strpos( (string) $one, (string) $line );
-			if ( false !== $at && isset( $before[ $bare( substr_replace( (string) $one, '', $at, strlen( $line ) ) ) ] ) ) {
-				return true;
-			}
-		}
-	}
-	foreach ( 3 < preg_match_all( '~\p{L}{2,}~u', $line ) ? $lines : array() as $one => $count ) {
-		if ( false !== strpos( (string) $one, (string) $line ) ) {
-			return true;
-		}
-	}
-	return false;
-}
-
-/**
- * Lines that were taken out of the accordion of a language and stand in the main text, among the accordions or in
- * the accordion of another language now, also inside a paragraph there. That is no reason to take them away from the
- * language. Neither is something that was only moved in the main text a reason to take away a line which the accordion
- * still has.
- */
-function qtrad_readable_note_dragged( &$merge, $above, $after, $old, $found ) {
-	$lines = function ( $text ) { return array_filter( qtrad_readable_line_counts( $text ), function ( $line ) { return 1 === preg_match( '~\p{L}|\d~u', $line ); }, ARRAY_FILTER_USE_KEY ); };
-	// What is there more often.
-	$more  = function ( $one, $two ) { return array_filter( $one, function ( $count, $line ) use ( $two ) { return $count > ( isset( $two[ $line ] ) ? $two[ $line ] : 0 ); }, ARRAY_FILTER_USE_BOTH ); };
-	$above = $lines( $above );
-	$now   = $lines( $after['main'] . "\n\n" . implode( "\n\n", $after['loose'] ) );
-	// Something short that stands for a line like it there is an edit, with the same words by chance.
-	$fresh = function ( $added, $gone ) {
-		return array_filter( $added, function ( $line ) use ( $gone ) {
-			return 3 < preg_match_all( '~\p{L}{2,}~u', $line ) || ! array_filter( array_keys( $gone ), function ( $one ) use ( $line ) { return qtrad_readable_alike( (string) $one, (string) $line ) || qtrad_readable_other_figures( (string) $one, (string) $line ); } );
-		}, ARRAY_FILTER_USE_KEY );
-	};
-	$new   = $fresh( $more( $now, $above ), $more( $above, $now ) );
-	// The short description has a field of its own.
-	$short = isset( $merge['texts']['post_excerpt'], $merge['top']['post_excerpt'] ) ? array( $lines( qtrad_readable_text( qtrad_language_blocks( $merge['texts']['post_excerpt'] ), $merge['top']['post_excerpt'][0] )['text'] ), $lines( $merge['top']['post_excerpt'][1] ) ) : array( array(), array() );
-	$box   = $fresh( $more( $short[1], $short[0] ), $more( $short[0], $short[1] ) );
-	$gone  = $more( $above, $now ) + $more( $short[0], $short[1] );
-	$come  = $more( $now, $above );
-	$else  = $more( $short[1], $short[0] );
-	$was   = array();
-	$is    = array();
-	$added = array();
-	foreach ( $found as $lang => $section ) {
-		$was[ $lang ]   = $lines( $old[ $lang ]['body'] );
-		$is[ $lang ]    = $lines( $section['body'] );
-		$added[ $lang ] = $more( $is[ $lang ], $was[ $lang ] );
-		$gone          += $more( $was[ $lang ], $is[ $lang ] );
-	}
-	$moved = ! $more( $above, $now );
-	foreach ( $found as $lang => $section ) {
-		$others = $box;
-		$apart  = $else;
-		$theirs = $above;
-		foreach ( $found as $code => $one ) {
-			$others += (string) $code === (string) $lang ? array() : $fresh( $added[ $code ], $more( $was[ $code ], $is[ $code ] ) );
-			$apart  += (string) $code === (string) $lang ? array() : $added[ $code ];
-			$theirs += (string) $code === (string) $lang ? array() : $was[ $code ];
-		}
-		foreach ( $moved ? array_diff_key( array_intersect_key( $was[ $lang ], $is[ $lang ] ), $theirs ) : array() as $line => $count ) {
-			$merge['dragged'][ $lang ][ $line ] = true;
-		}
-		foreach ( $come || $apart ? $more( $was[ $lang ], $is[ $lang ] ) : array() as $line => $count ) {
-			$line  = (string) $line;
-			if ( qtrad_readable_has_line( array(), $line, $gone, $added[ $lang ] ) ) {
-				// Joined with its neighbor there.
-				continue;
-			}
-			// Edited where it was?
-			$parts = array_filter( array_keys( $added[ $lang ] ), function ( $one ) use ( $line ) { return qtrad_readable_alike( $line, (string) $one ) || qtrad_readable_other_figures( $line, (string) $one ); } ) ? array() : array( $line );
-			if ( ! $parts || ! qtrad_readable_has_line( $new + $others, $line, $gone, $come + $apart ) ) {
-				// One sentence of it can have been taken away.
-				$parts = preg_split( '~(?<=[.!?…])\s+~u', $line );
-				$parts = 1 < count( $parts ) ? array_filter( $parts, function ( $part ) use ( $is, $lang ) { return 3 < preg_match_all( '~\p{L}{2,}~u', $part ) && ! qtrad_readable_has_line( $is[ $lang ], $part ); } ) : array();
-			}
-			foreach ( $parts as $part ) {
-				if ( qtrad_readable_has_line( $new, $part, $gone, $come ) ) {
-					$merge['dragged'][ $lang ][ $part ] = ! isset( $theirs[ $part ] );
-					$merge['often'][ $lang ][ $part ]   = isset( $was[ $lang ][ $part ] ) ? $was[ $lang ][ $part ] : 1;
-				} elseif ( qtrad_readable_has_line( $others, $part, $gone, $apart ) ) {
-					$merge['dragged'][ $lang ][ $part ] = false;
-					$merge['often'][ $lang ][ $part ]   = isset( $was[ $lang ][ $part ] ) ? $was[ $lang ][ $part ] : 1;
-				}
-			}
-			// Dragged on top and changed there. A line like it that has gone from there is what was changed.
-			if ( 1 < preg_match_all( '~\p{L}{2,}~u', $line ) && ! isset( $merge['dragged'][ $lang ][ $line ] ) ) {
-				$like = function ( $lines ) use ( $line ) { return array_filter( array_keys( $lines ), function ( $one ) use ( $line ) { return qtrad_readable_alike( $line, (string) $one ); } ); };
-				if ( ! $like( $added[ $lang ] ) && ! $like( $more( $above, $now ) ) && $like( $come ) ) {
-					$merge['dragged'][ $lang ][ $line ] = false;
-				}
-			}
-		}
-	}
-}
-
-/** Such a line stays in its language, unless it has it from the main text now. */
-function qtrad_readable_keep_dragged( &$merge, $column, $original, $main, $value ) {
-	// The short description of a product stands in the accordion too.
-	$pair  = array( 'post_content' => 'post_excerpt', 'post_excerpt' => 'post_content' );
-	$other = isset( $pair[ $column ] ) ? $pair[ $column ] : null;
-	$lost  = function ( $lines, $there ) {
-		$there = implode( "\n", array_keys( $there ) );
-		return array_filter( $lines, function ( $line ) use ( $there ) { return false === strpos( $there, (string) $line ); }, ARRAY_FILTER_USE_KEY );
-	};
-	$often = array();
-	$lacks = function ( $lines, $there ) use ( &$often ) { return array_filter( $lines, function ( $line ) use ( $there, &$often ) { return ! qtrad_readable_has_line( $there, $line ) || ( isset( $there[ $line ], $often[ $line ] ) && $there[ $line ] < $often[ $line ] ); }, ARRAY_FILTER_USE_KEY ); };
-	if ( 'post_content' === $column && empty( $merge['alone'] ) && isset( $merge['texts'][ $other ] ) && ! empty( $merge['changes'][ $other ] ) ) {
-		// It comes next. Something can have been moved into it.
-		$next = qtrad_readable_apply( $merge['texts'][ $other ], $merge['changes'][ $other ], $main );
-		$next = null === $next ? $merge['texts'][ $other ] : $next;
-	} else {
-		$next = null !== $other && isset( $merge['texts'][ $other ] ) ? $merge['texts'][ $other ] : '';
-	}
-	$get   = function ( $value, $lang ) use ( $next ) {
-		$short = '' === $next ? '' : qtrad_readable_text( qtrad_language_blocks( $next ), $lang )['text'];
-		return qtrad_readable_line_counts( qtrad_readable_text( qtrad_language_blocks( $value ), $lang )['text'] . "\n" . $short );
-	};
-	foreach ( null !== $other && null !== $value && ! empty( $merge['dragged'] ) ? $merge['dragged'] : array() as $lang => $lines ) {
-		$lang  = (string) $lang;
-		$often = isset( $merge['often'][ $lang ] ) ? $merge['often'][ $lang ] : array();
-		$miss  = $lacks( $lines, $get( $value, $lang ) );
-		$text = qtrad_readable_text( qtrad_language_blocks( $original ), $lang )['text'];
-		// Only what this text had: the rest is of the other one.
-		$miss = $miss && ! isset( $merge['without'][ $lang ] ) ? array_filter( $miss, function ( $line ) use ( $text ) { return qtrad_readable_has_line( qtrad_readable_line_counts( $text ), $line ); }, ARRAY_FILTER_USE_KEY ) : array();
-		if ( ! $miss ) {
-			continue;
-		}
-		$has = function ( $piece ) use ( $miss ) {
-			$there = qtrad_readable_line_counts( $piece );
-			return (bool) array_filter( array_keys( $miss ), function ( $line ) use ( $there ) { return qtrad_readable_has_line( $there, (string) $line ); } );
-		};
-		foreach ( array( true, false ) as $only ) {
-			// Best only this deletion is not made, and else none of the changes of this language.
-			$try  = $merge['changes'][ $column ];
-			$held = array();
-			foreach ( $try as $n => $change ) {
-				if ( ! $change['all'] && (string) $change['lang'] === $lang ) {
-					$gone = PHP_INT_MAX === $change['to'] ? '' : substr( $text, $change['from'], $change['to'] - $change['from'] );
-					if ( ! $only || $has( $gone ) ) {
-						unset( $try[ $n ] );
-						if ( '' !== trim( $change['text'] ) || array_diff_key( qtrad_readable_line_counts( $gone ), $miss, array( '' => 1 ) ) ) {
-							// More than the line: somebody should know that it was not done.
-							$held[] = $change + array( 'was' => $gone );
-						}
-					}
-				} elseif ( $change['all'] && ( ! $only || $has( $change['text'] ) || ( PHP_INT_MAX !== $change['to'] && $has( substr( qtrad_readable_text( qtrad_language_blocks( $original ), (string) $change['by'] )['text'], $change['from'], $change['to'] - $change['from'] ) ) ) ) ) {
-					$try[ $n ]['not'][ $lang ] = true;
-					$held[]                    = $change;
-				}
-			}
-			$then = qtrad_readable_apply( $original, array_values( $try ), $main );
-			if ( $only && null !== $then && $lost( $get( $value, $lang ), $get( $then, $lang ) ) && array_filter( $try, function ( $change ) use ( $lang, $text ) { return ! $change['all'] && (string) $change['lang'] === $lang && PHP_INT_MAX !== $change['to'] && '' !== trim( substr( $text, $change['from'], $change['to'] - $change['from'] ) ); } ) ) {
-				// What is not done now can be the new text of what another change takes away. Not one without the other.
-				continue;
-			}
-			if ( $only && null !== $then ) {
-				$there = array( $get( $value, $lang ), $get( $original, $lang ) );
-				if ( array_filter( $get( $then, $lang ), function ( $count, $line ) use ( $there ) { return $count > max( isset( $there[0][ $line ] ) ? $there[0][ $line ] : 0, isset( $there[1][ $line ] ) ? $there[1][ $line ] : 0 ); }, ARRAY_FILTER_USE_BOTH ) ) {
-					// Two paragraphs without the blank line between them, or something twice.
-					continue;
-				}
-			}
-			if ( $only && null !== $then && qtrad_readable_is_sound( $text ) && ! qtrad_readable_is_sound( qtrad_readable_text( qtrad_language_blocks( $then ), $lang )['text'] ) ) {
-				// Half a list or box.
-				continue;
-			}
-			if ( null !== $then && ! $lacks( $miss, $get( $then, $lang ) ) ) {
-				$merge['changes'][ $column ] = array_values( $try );
-				$value                       = $then;
-				$told = array();
-				foreach ( $held as $change ) {
-					$was = isset( $change['was'] ) ? $change['was'] : ( PHP_INT_MAX === $change['to'] ? '' : substr( qtrad_readable_text( qtrad_language_blocks( $original ), (string) $change['by'] )['text'], $change['from'], $change['to'] - $change['from'] ) );
-					qtrad_readable_ask( $merge, $column, 'missed', $lang, $was, $change['text'], array( 'discard' ) );
-					$told += '' === trim( $change['text'] ) ? qtrad_readable_line_counts( $was ) : array();
-				}
-				$miss = array_diff_key( $miss, $told );
-				if ( in_array( false, $miss, true ) ) {
-					// It stands in the accordion of another language now, so somebody should look at both.
-					qtrad_readable_ask( $merge, $column, 'missed', $lang, implode( "\n", array_keys( $miss, false, true ) ), '', array( 'discard' ) );
-				}
-				break;
-			}
-		}
-	}
-	return $value;
 }
 
 /** The white space at the end of the main text is the converter's. */

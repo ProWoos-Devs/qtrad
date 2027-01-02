@@ -10,7 +10,7 @@
 .qtrad-readable-question h4 { font-size:14px; margin-block:12px 4px; }
 .qtrad-readable-where { font-weight:400; color:#50575e; margin-inline-start:8px; }
 .qtrad-readable-sides { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap:12px; }
-.qtrad-readable-sides h5, .qtrad-readable-preview h5 { margin:8px 0 4px; font-size:13px; }
+.qtrad-readable-sides h5, .qtrad-readable-sides h6, .qtrad-readable-preview h5 { margin:8px 0 4px; font-size:13px; }
 .qtrad-readable-preview h6 { margin:12px 0 0; font-size:13px; }
 .qtrad-readable-text, .qtrad-readable-html pre { white-space:pre-wrap; overflow-wrap:anywhere; background:#f6f7f7; border:1px solid #8c8f94; padding:8px; margin:0; max-height:18em; overflow:auto; }
 .qtrad-readable-text--empty { color:#50575e; font-style:italic; }

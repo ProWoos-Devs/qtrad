@@ -279,6 +279,12 @@ $result = qtrad_readable_advance('convert');
 wp_cache_flush();
 check('An undo started elsewhere while this request waited: the undo stays', array('phase', 'undo'), array($result['error'], phase()));
 finish('undo');
+// After review 37: a batch that took longer than its lock.
+qtrad_readable_begin(); wp_cache_flush(); $r37_was = get_option('qtrad_readable_run');
+$result = qtrad_readable_advance_once('convert', 'the-lock-of-another-request');
+wp_cache_flush();
+check('A batch that comes back after its lock went to another request: it says so and writes neither where the run is nor its figures', array('busy', $r37_was, false), array($result['error'], get_option('qtrad_readable_run'), isset(qtrad_readable_report()['convert'])));
+qtrad_readable_begin_undo(); finish('undo');
 check('  and it ends', '', phase());
 qtrad_readable_begin();
 check('During a run the originals cannot be deleted, and starting or undoing waits for the batch under way', array('qtrad_phase', 'busy', 'save'), (function() { $deleted = ask(array('op' => 'delete')); $lock = qtrad_readable_lock(60); $busy = qtrad_readable_locked('qtrad_readable_begin_undo', 0); qtrad_readable_unlock($lock); return array($deleted, $busy, phase()); })());

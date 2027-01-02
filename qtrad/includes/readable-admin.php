@@ -197,7 +197,7 @@ function qtrad_readable_advance( $what, $seconds = 8 ) {
 	qtrad_readable_refresh();
 	$until = microtime( true ) + $seconds;
 	do {
-		$result = qtrad_readable_advance_once( $what );
+		$result = qtrad_readable_advance_once( $what, $lock );
 	} while ( '' === $result['error'] && ! $result['finished'] && microtime( true ) < $until && qtrad_readable_holds( $lock ) );
 	qtrad_readable_unlock( $lock );
 	return $result;
@@ -287,7 +287,7 @@ function qtrad_readable_unlock( $lock ) {
 	$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name = 'qtrad_readable_lock' AND option_value = %s", $lock ) );
 }
 
-function qtrad_readable_advance_once( $what ) {
+function qtrad_readable_advance_once( $what, $lock = '' ) {
 	$state  = qtrad_readable_run_state();
 	$report = qtrad_readable_report();
 	$phases = array( 'convert' => array( 'save', 'write', 'verify' ), 'undo' => array( 'undo' ), 'restore' => array( 'restore', 'rebuild' ) );
@@ -296,6 +296,9 @@ function qtrad_readable_advance_once( $what ) {
 		$step    = qtrad_readable_step( 'preview', $preview['cursor'] );
 		if ( ! $step ) {
 			return array( 'phase' => $state['phase'], 'finished' => false, 'error' => 'database' );
+		}
+		if ( '' !== $lock && ! qtrad_readable_holds( $lock ) ) {
+			return array( 'phase' => qtrad_readable_run_state()['phase'], 'finished' => false, 'error' => 'busy' );
 		}
 		$preview['posts']  += isset( $step['report']['posts'] ) ? $step['report']['posts'] : $step['report']['changed'];
 		$preview['fields'] += isset( $step['report']['fields'] ) ? $step['report']['fields'] : 0;
@@ -328,9 +331,14 @@ function qtrad_readable_advance_once( $what ) {
 	if ( ! isset( $phases[ $what ] ) || ! in_array( $state['phase'], $phases[ $what ], true ) ) {
 		return array( 'phase' => $state['phase'], 'finished' => true, 'error' => 'phase' );
 	}
-	$step = qtrad_readable_step( $state['phase'], $state['cursor'] );
+ 	$step = qtrad_readable_step( $state['phase'], $state['cursor'] );
 	if ( ! $step ) {
 		return array( 'phase' => $state['phase'], 'finished' => false, 'error' => 'database' );
+	}
+	if ( '' !== $lock && ! qtrad_readable_holds( $lock ) ) {
+		// This batch took longer than its lock, and another request has gone on since. What it did to the posts stays; where the run is now is not its to say.
+		qtrad_readable_refresh();
+		return array( 'phase' => qtrad_readable_run_state()['phase'], 'finished' => false, 'error' => 'busy' );
 	}
 	$figures                     = isset( $report[ $what ] ) ? $report[ $what ] : array();
 	$figures[ $state['phase'] ]  = $step['report']['changed'] + ( isset( $figures[ $state['phase'] ] ) ? $figures[ $state['phase'] ] : 0 );
@@ -425,7 +433,12 @@ function qtrad_readable_begin_undo() {
 /** Start bringing the languages back, or look at everything again. */
 function qtrad_readable_begin_restore() {
 	$report = qtrad_readable_report();
+	// Another look after the way back has ended counts on: what came back before is still back.
+	$before = 'review' === qtrad_readable_run_state()['phase'] && isset( $report['restore'] ) ? array_intersect_key( $report['restore'], array( 'restore' => 0, 'rebuild' => 0 ) ) : array();
 	unset( $report['restore'], $report['preview'] );
+	if ( $before ) {
+		$report['restore'] = $before;
+	}
 	qtrad_readable_set_report( $report );
 	qtrad_readable_set_state( array( 'phase' => 'restore', 'cursor' => null ) );
 	if ( ! wp_next_scheduled( 'qtrad_readable_restore_cron' ) ) {

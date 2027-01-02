@@ -211,6 +211,10 @@ class Qtrad_Readable_Command {
 			WP_CLI::success( 'There are no saved originals on this site.' );
 			return;
 		}
+		if ( in_array( qtrad_readable_run_state()['phase'], array( 'save', 'write', 'verify', 'undo', 'restore', 'rebuild' ), true ) ) {
+			// During a run the copies it has saved and not written yet look like ones nobody needs.
+			WP_CLI::error( qtrad_readable_say( 'phase' ) );
+		}
 		$count = qtrad_originals_delete( false );
 		if ( ! $count ) {
 			WP_CLI::error( 'The database could not be read.' );

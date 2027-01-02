@@ -456,6 +456,12 @@ $r35_steps[] = $r35_one('term', (int) $r35_cat['term_id'], array('restore')); $r
 check('A category made readable and restored: the caches follow, and the option with the hierarchy keeps its row', array(array(array('', ''), array('', ''), array('done'), array('done')), array('Cat', 'About'), true, T('Cat', 'Katze')), array($r35_steps, $r35_name, null !== $r35_option && $r35_option === $wpdb->get_row("SELECT option_id, option_value FROM {$wpdb->options} WHERE option_name = 'category_children'", ARRAY_A), value('term', (int) $r35_cat['term_id'])));
 wp_delete_term((int) $r35_cat['term_id'], 'category');
 
+// After review 37: what counts as a value the database has cut.
+$r37_name = array('table' => $wpdb->terms, 'column' => 'name'); $r37_option = array('table' => $wpdb->options, 'column' => 'option_value');
+check('Review 37: an emptied value and the beginning of a text are somebody\'s edits, a text that fills its column is cut', array(false, false, false, true, true, true, false), array(
+    qtrad_readable_value_is_cut('', '[:de]Slogan[:]', $r37_option), qtrad_readable_value_is_cut('Tag', 'Tagline', $r37_option), qtrad_readable_value_is_cut('Tag', 'Tagline', $r37_name),
+    qtrad_readable_value_is_cut(str_repeat('a', 200), str_repeat('a', 230), $r37_name), qtrad_readable_value_is_cut(str_repeat('a', 199) . '?', str_repeat('a', 199) . 'é' . str_repeat('b', 30), $r37_name),
+    qtrad_readable_value_is_cut('Caf?', 'Café', $r37_name), qtrad_readable_value_is_cut('Tagline', 'Tagline', $r37_name)));
 // After review 36 of the single values.
 $r36_json = '{"sku":"007","zip":"01234","limit":null,"show":"1","title":"[:en]Hello[:de]Hallo[:]"}';
 check('JSON: "007" made 7, null made 0 and "1" made true are edits', array('value' => '{"sku":"7","zip":"1234","limit":0,"show":true,"title":"[:en]Hello[:de]Hallo[:]"}', 'asked' => false), $merge($r36_json, '{"sku":"7","zip":"1234","limit":0,"show":true,"title":"Hello"}'));

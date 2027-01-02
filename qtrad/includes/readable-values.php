@@ -331,7 +331,7 @@ function qtrad_readable_value_replace( $kind, $def, $id, $old, $new, $token ) {
 	if ( $changed ) {
 		$stored = qtrad_readable_value_stored( $def, $id );
 		if ( $stored && $stored['value'] !== $new && 'switcher' !== $kind ) {
-			if ( ! qtrad_readable_value_is_cut( $stored['value'], $new ) ) {
+			if ( ! qtrad_readable_value_is_cut( $stored['value'], $new, $def ) ) {
 				// Saved by somebody at this very moment. That is an edit, and it stays.
 				qtrad_readable_value_clean( $kind, $def, $id );
 				return 0;
@@ -347,13 +347,15 @@ function qtrad_readable_value_replace( $kind, $def, $id, $old, $new, $token ) {
 }
 
 /** Whether a text is what the server makes of another it cannot hold: its beginning, or with "?" for characters. */
-function qtrad_readable_value_is_cut( $stored, $sent ) {
-	if ( strlen( $stored ) < strlen( $sent ) && 0 === strpos( $sent, $stored ) ) {
-		return true;
+function qtrad_readable_value_is_cut( $stored, $sent, $def = array() ) {
+	global $wpdb;
+	if ( '' === $stored || $stored === $sent ) {
+		// An empty text is what somebody has saved. No column cuts a text down to nothing.
+		return false;
 	}
 	$one = preg_split( '//u', $stored, -1, PREG_SPLIT_NO_EMPTY );
 	$two = preg_split( '//u', $sent, -1, PREG_SPLIT_NO_EMPTY );
-	if ( ! is_array( $one ) || ! is_array( $two ) || count( $one ) !== count( $two ) ) {
+	if ( ! is_array( $one ) || ! is_array( $two ) || count( $one ) > count( $two ) ) {
 		return false;
 	}
 	foreach ( $one as $index => $character ) {
@@ -361,7 +363,16 @@ function qtrad_readable_value_is_cut( $stored, $sent ) {
 			return false;
 		}
 	}
-	return true;
+	if ( count( $one ) === count( $two ) ) {
+		return true;
+	}
+	// Shorter: cut only when it fills its column. Anything else is the beginning of the text as somebody has saved it.
+	$limit = isset( $def['table'], $def['column'] ) ? $wpdb->get_col_length( $def['table'], $def['column'] ) : false;
+	if ( ! is_array( $limit ) || empty( $limit['length'] ) ) {
+		return true;
+	}
+	$size = 'byte' === $limit['type'] ? strlen( $stored ) : count( $one );
+	return $size <= $limit['length'] && $size > $limit['length'] - ( 'byte' === $limit['type'] ? 4 : 1 );
 }
 
 /**
@@ -1011,7 +1022,7 @@ function qtrad_readable_value_try_restore( $kind, $id ) {
 		}
 		if ( 'restoring' === $row['state'] ) {
 			// Not the beginning of it only: a column that was too short for it.
-			$cut = strlen( $current ) < strlen( $row['restored'] ) && 0 === strpos( $row['restored'], $current );
+			$cut = qtrad_readable_value_is_cut( $current, $row['restored'], $def );
 			if ( $cut && 'switcher' !== $kind ) {
 				// Stopped between writing it and reading it back. What was there comes back, as it would have then.
 				qtrad_originals_query( $wpdb->prepare( "UPDATE {$def['table']} SET {$def['column']} = %s WHERE {$def['id']} = %d", $row['edited'], $id ) . qtrad_readable_value_where( $def, $current ) );
@@ -1381,7 +1392,7 @@ function qtrad_readable_unchanged() {
 	}
 	foreach ( $tables as $table ) {
 		$name = (string) $table['Name'];
-		if ( in_array( $name, $known, true ) || ! preg_match( '/^[A-Za-z0-9_]+$/D', $name ) || ( is_multisite() && $wpdb->prefix === $wpdb->base_prefix && preg_match( '/^' . preg_quote( $wpdb->base_prefix, '/' ) . '\d+_/', $name ) ) ) {
+		if ( in_array( $name, $known, true ) || ! preg_match( '/^[A-Za-z0-9_]+$/D', $name ) || ( is_multisite() && $wpdb->prefix === $wpdb->base_prefix && preg_match( '/^' . preg_quote( $wpdb->base_prefix, '/' ) . '(\d+)_/', $name, $site ) && get_site( (int) $site[1] ) ) ) {
 			// Known, unsafe to name, or of another site of the network: the first site's prefix is the beginning of theirs.
 			continue;
 		}

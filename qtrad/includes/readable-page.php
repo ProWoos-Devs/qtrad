@@ -175,9 +175,10 @@ function qtrad_readable_show_text( $text, $lang = '' ) {
 	} else {
 		echo '<div class="qtrad-readable-text" tabindex="0">';
 	}
-	echo esc_html( '' === $plain ? $text : $plain ) . '</div>';
+	// The HTML itself not with esc_html(): that leaves "&lt;" as it is, and the page would show "<" where the text has "&lt;".
+	echo ( '' === $plain ? esc_textarea( $text ) : esc_html( $plain ) ) . '</div>';
 	if ( '' !== $plain && trim( $text ) !== $plain ) {
-		echo '<details class="qtrad-readable-html"><summary>' . esc_html__( 'Show the HTML', 'qtrad' ) . '</summary><pre tabindex="0">' . esc_html( $text ) . '</pre></details>';
+		echo '<details class="qtrad-readable-html"><summary>' . esc_html__( 'Show the HTML', 'qtrad' ) . '</summary><pre tabindex="0">' . esc_textarea( $text ) . '</pre></details>';
 	}
 }
 
@@ -305,6 +306,10 @@ function qtrad_readable_place_name( $place ) {
 		case 'other':
 			return __( 'an accordion without a language', 'qtrad' );
 	}
+	if ( ' title' === substr( $place, -6 ) ) {
+		/* translators: %s: language name */
+		return sprintf( __( 'the title in the accordion of %s', 'qtrad' ), qtrad_language_name( substr( $place, 0, -6 ) ) );
+	}
 	/* translators: %s: language name */
 	return sprintf( __( 'the accordion of %s', 'qtrad' ), qtrad_language_name( $place ) );
 }
@@ -338,17 +343,35 @@ function qtrad_readable_show_dragged( $id, $question ) {
 		if ( ! isset( $rows[ $field ] ) || $rows[ $field ]['written'] === $rows[ $field ]['edited'] ) {
 			continue;
 		}
-		echo '<h5>' . esc_html( qtrad_readable_field_name( $field ) ) . '</h5><div class="qtrad-readable-sides"><div><h6>' . esc_html__( 'As qTrad had written it', 'qtrad' ) . '</h6>';
+		echo '<h5>' . esc_html( qtrad_readable_field_name( $field ) ) . '</h5>';
+		// First what is different, so that nobody has to look for one word in a long text.
+		list( $lost, $come ) = qtrad_readable_lines_apart( $rows[ $field ]['written'], $rows[ $field ]['edited'] );
+		if ( $lost || $come ) {
+			echo '<div class="qtrad-readable-sides"><div><h6>' . esc_html__( 'Lines that were there before the edit', 'qtrad' ) . '</h6>';
+			qtrad_readable_show_text( implode( "\n", $lost ) );
+			echo '</div><div><h6>' . esc_html__( 'Lines of the edit, none of which was applied', 'qtrad' ) . '</h6>';
+			qtrad_readable_show_text( implode( "\n", $come ) );
+			echo '</div></div>';
+		}
+		echo '<div class="qtrad-readable-sides"><div><h6>' . esc_html__( 'As qTrad had written it', 'qtrad' ) . '</h6>';
 		qtrad_readable_show_text( $rows[ $field ]['written'] );
 		echo '</div><div><h6>' . esc_html__( 'Saved without qTrad', 'qtrad' ) . '</h6>';
 		qtrad_readable_show_text( $rows[ $field ]['edited'] );
 		echo '</div></div>';
 	}
+	global $wpdb;
 	$post = get_post( $id );
-	if ( $post && wp_revisions_enabled( $post ) && wp_get_post_revisions( $id, array( 'posts_per_page' => 1, 'fields' => 'ids' ) ) ) {
-		echo '<p>' . esc_html__( 'The revisions of the post keep the version saved without qTrad after this entry is closed.', 'qtrad' ) . '</p>';
+	$held = false;
+	if ( $post && wp_revisions_enabled( $post ) && isset( $rows['post_content'] ) ) {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Looks for the revision with exactly this text.
+		$held = (bool) $wpdb->get_var( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_parent = %d AND post_type = 'revision' AND post_content = %s LIMIT 1", $id, $rows['post_content']['edited'] ) );
+	}
+	if ( $held && -1 === wp_revisions_to_keep( $post ) ) {
+		echo '<p>' . esc_html__( 'A revision of the post holds the version saved without qTrad, and stays after this entry is closed. Open it to copy from it; do not restore it, because it has no translations.', 'qtrad' ) . '</p>';
+	} elseif ( $held ) {
+		echo '<p><strong>' . esc_html__( 'A revision of the post holds the version saved without qTrad for now, but this site keeps only a few revisions, so a later save can remove it. Copy what you need before you close this entry, and do not restore that revision, because it has no translations.', 'qtrad' ) . '</strong></p>';
 	} else {
-		echo '<p><strong>' . esc_html__( 'This post type keeps no revisions, so this page is the only place with the version saved without qTrad.', 'qtrad' ) . '</strong></p>';
+		echo '<p><strong>' . esc_html__( 'No revision of the post holds the version saved without qTrad, so this page is the only place that has it. Copy what you need before you close this entry.', 'qtrad' ) . '</strong></p>';
 	}
 }
 
@@ -369,7 +392,7 @@ function qtrad_readable_context( $stored, $question ) {
 function qtrad_readable_question_card( $id, $stored, $question, $confirm, $after ) {
 	list( $title, $hint ) = qtrad_readable_question_words( $question );
 	$heading              = 'qtrad-q-' . $id . '-' . $question['key'];
-	echo '<section class="qtrad-readable-question" aria-labelledby="' . esc_attr( $heading ) . '">';
+	echo '<section class="qtrad-readable-question" aria-labelledby="' . esc_attr( 'qtrad-p-' . $id . ' ' . $heading ) . '">';
 	echo '<h4 id="' . esc_attr( $heading ) . '">' . esc_html( $title ) . ' <span class="qtrad-readable-where">' . esc_html( qtrad_readable_field_name( $question['field'] ) ) . '</span></h4>';
 	echo '<p>' . esc_html( $hint ) . '</p>';
 	$lang = 1 === count( array_filter( explode( ' ', (string) $question['language'] ) ) ) ? $question['language'] : '';
@@ -617,7 +640,7 @@ function qtrad_readable_page_review( $report, $after, $confirm ) {
 			continue;
 		}
 		$stored = qtrad_readable_stored_post( $id );
-		echo '<article class="qtrad-readable-post"><h3>' . wp_kses_post( qtrad_readable_post_link( $id ) ) . '</h3>';
+		echo '<article class="qtrad-readable-post"><h3 id="' . esc_attr( 'qtrad-p-' . $id ) . '">' . wp_kses_post( qtrad_readable_post_link( $id ) ) . '</h3>';
 		foreach ( $questions as $question ) {
 			qtrad_readable_question_card( $id, $stored, $question, $confirm === $id . ':' . $question['key'], $after );
 			++$shown;

@@ -24,3 +24,4 @@
 .qtrad-readable-dialog { background:#fff; color:#1d2327; max-width:560px; padding:8px 24px 16px; box-shadow:0 3px 30px rgba(0,0,0,.4); }
 .qtrad-readable-dialog__buttons { display:flex; flex-wrap:wrap; gap:8px; }
 @media (forced-colors:active) { .qtrad-readable-dialog { border:2px solid CanvasText; } }
+.qtrad-readable-moved li { overflow-wrap:anywhere; }

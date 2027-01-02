@@ -163,8 +163,9 @@ function qtrad_readable_taken( $merge, $all, $rows, $current, $done ) {
  *                    description on top, 'among' for what stands among the accordions, 'other' for accordions
  *                    nobody can name, and the language codes of the others. Whether there is a short description
  *                    to compare. And by language: the lines of its short description and of its text in the
- *                    accordion as it was written. And the languages with more than one accordion. Null when there
- *                    is nothing to compare.
+ *                    accordion as it was written. The languages with more than one accordion. And the headings
+ *                    with the titles in the accordions, before and now, by language. Null when there is nothing
+ *                    to compare.
  */
 function qtrad_readable_drag_places( $rows, $current ) {
 	if ( ! isset( $rows['post_content'], $current['post_content'] ) || empty( $rows['post_content']['map']['sections'] ) ) {
@@ -186,11 +187,13 @@ function qtrad_readable_drag_places( $rows, $current ) {
 	$after = qtrad_readable_moved_below( $after, $above, array_column( $before['sections'], 'body' ) );
 	$was   = array( 'text' => $above, 'among' => implode( "\n", $before['loose'] ) );
 	$is    = array( 'text' => $after['main'], 'among' => implode( "\n", $after['loose'] ) );
-	$old   = array();
-	$twice = array();
+	$old    = array();
+	$twice  = array();
+	$titles = array( array(), array(), array() );
 	foreach ( $before['sections'] as $section ) {
 		foreach ( $section['class'] as $lang ) {
-			$old[ $lang ] = $section;
+			$old[ $lang ]       = $section;
+			$titles[0][ $lang ] = (string) $section['title'];
 			$was[ $lang ] = ( isset( $was[ $lang ] ) ? $was[ $lang ] . "\n" : '' ) . $section['body'];
 		}
 	}
@@ -200,6 +203,12 @@ function qtrad_readable_drag_places( $rows, $current ) {
 		if ( isset( $is[ $lang ] ) ) {
 			$twice[ $lang ] = true;
 		}
+		if ( isset( $old[ $lang ] ) && $section['bare'] ) {
+			// Without class names nobody can tell the title from a heading of the text.
+			$section            = qtrad_readable_bare_title( $section, $old[ $lang ] );
+			$titles[2][ $lang ] = true;
+		}
+		$titles[1][ $lang ] = ( isset( $titles[1][ $lang ] ) ? $titles[1][ $lang ] . "\n" : '' ) . (string) $section['title'];
 		$is[ $lang ] = ( isset( $is[ $lang ] ) ? $is[ $lang ] . "\n" : '' ) . ( 'other' === $lang ? qtrad_readable_own_details( $section, array_column( $old, 'label' ) )['body'] : $section['body'] );
 	}
 	$borders = array();
@@ -217,9 +226,12 @@ function qtrad_readable_drag_places( $rows, $current ) {
 			$was['short'] = $one['written'];
 			$is['short']  = $two;
 			$short        = true;
+		} elseif ( $two !== $one['written'] ) {
+			// Changed, and not readable: nobody can say what has gone into it.
+			$short = null;
 		}
 	}
-	return array( $was, $is, $short, $borders, $twice );
+	return array( $was, $is, $short, $borders, $twice, $titles );
 }
 
 /**
@@ -232,32 +244,63 @@ function qtrad_readable_drag_places( $rows, $current ) {
  * @param array   $current Stored texts by column.
  * @param array   $beside  Stored texts without a copy.
  * @return array|null fields: the columns that stay as they were. lines: list of array( line, place it left, place
- *                    that got it ), the places being 'text', 'short', 'among', 'other' or a language code.
+ *                    that got it ), the places being 'text', 'short', 'among', 'other', a language code, or a
+ *                    language code followed by ' title'.
  */
 function qtrad_readable_dragged( $rows, $current, $beside = array() ) {
 	$places = qtrad_readable_drag_places( $rows, $current );
 	if ( null === $places ) {
 		return null;
 	}
-	list( $was, $is, $short, $borders ) = $places;
+	list( $was, $is, $short, $borders, $twice, $titles ) = $places;
 	$lines = array();
 	$words = array();
+	$pairs = array();
+	$low   = function ( $text ) { return function_exists( 'mb_strtolower' ) ? mb_strtolower( (string) $text, 'UTF-8' ) : strtolower( (string) $text ); };
+	foreach ( array( $was, $is ) as $n => $texts ) {
+		// The heading with the title in an accordion is a place of its own: a line typed into it is in no text any more.
+		foreach ( $titles[ $n ] as $lang => $title ) {
+			if ( 0 === $n ) {
+				$was[ $lang . ' title' ] = $title;
+			} else {
+				$is[ $lang . ' title' ] = $title;
+			}
+		}
+	}
 	foreach ( array_keys( $was + $is ) as $place ) {
 		$place = (string) $place;
 		foreach ( array( isset( $was[ $place ] ) ? $was[ $place ] : '', isset( $is[ $place ] ) ? $is[ $place ] : '' ) as $n => $text ) {
-			$lines[ $place ][ $n ] = qtrad_readable_line_counts( $text );
-			$words[ $place ][ $n ] = qtrad_readable_drag_words( $lines[ $place ][ $n ] );
+			$lines[ $place ][ $n ] = qtrad_readable_line_counts( $text ) + qtrad_readable_drag_blocks( $text );
+			$words[ $place ][ $n ] = array();
+			$pairs[ $place ][ $n ] = array();
+			foreach ( $lines[ $place ][ $n ] as $line => $count ) {
+				$list = qtrad_readable_drag_words( (string) $line );
+				foreach ( $list as $i => $word ) {
+					$words[ $place ][ $n ][ $word ] = ( isset( $words[ $place ][ $n ][ $word ] ) ? $words[ $place ][ $n ][ $word ] : 0 ) + $count;
+					if ( $i ) {
+						$pair                           = $list[ $i - 1 ] . ' ' . $word;
+						$pairs[ $place ][ $n ][ $pair ] = ( isset( $pairs[ $place ][ $n ][ $pair ] ) ? $pairs[ $place ][ $n ][ $pair ] : 0 ) + $count;
+					}
+				}
+			}
 		}
 	}
-	$more  = function ( $one, $two ) { return array_filter( $one, function ( $count, $key ) use ( $two ) { return $count > ( isset( $two[ $key ] ) ? $two[ $key ] : 0 ); }, ARRAY_FILTER_USE_BOTH ); };
-	$like  = function ( $line, $list ) {
-		foreach ( strlen( $line ) > 300 ? array() : array_keys( $list ) as $other ) {
-			// Long lines have words to go by. Comparing them letter by letter takes too long.
-			if ( strlen( $other ) > 300 ) {
+	$more = function ( $one, $two ) { return array_filter( $one, function ( $count, $key ) use ( $two ) { return $count > ( isset( $two[ $key ] ) ? $two[ $key ] : 0 ); }, ARRAY_FILTER_USE_BOTH ); };
+	// Letter by letter only for short lines, and not for many of them: long lines have words to go by.
+	$spent = 0;
+	$like  = function ( $line, $list ) use ( &$spent ) {
+		$size = strlen( $line );
+		foreach ( $size > 120 ? array() : array_keys( $list ) as $other ) {
+			$other = (string) $other;
+			$long  = strlen( $other );
+			if ( $line === $other ) {
+				return true;
+			}
+			if ( $long > 120 || 5 * min( $size, $long ) < 2 * max( $size, $long ) || ++$spent > 20000 ) {
 				continue;
 			}
 			$percent = 0;
-			similar_text( (string) $line, (string) $other, $percent );
+			similar_text( $line, $other, $percent );
 			if ( $percent >= 60 ) {
 				return true;
 			}
@@ -268,60 +311,118 @@ function qtrad_readable_dragged( $rows, $current, $beside = array() ) {
 	$come  = array();
 	$left  = array();
 	$new   = array();
+	$apart = array();
+	$fresh = array();
 	foreach ( array_keys( $lines ) as $place ) {
-		$place          = (string) $place;
-		$gone[ $place ] = $more( $words[ $place ][0], $words[ $place ][1] );
-		$come[ $place ] = $more( $words[ $place ][1], $words[ $place ][0] );
-		$left[ $place ] = $more( $lines[ $place ][0], $lines[ $place ][1] );
-		$new[ $place ]  = $more( $lines[ $place ][1], $lines[ $place ][0] );
+		$place           = (string) $place;
+		$gone[ $place ]  = $more( $words[ $place ][0], $words[ $place ][1] );
+		$come[ $place ]  = $more( $words[ $place ][1], $words[ $place ][0] );
+		$left[ $place ]  = $more( $lines[ $place ][0], $lines[ $place ][1] );
+		$new[ $place ]   = $more( $lines[ $place ][1], $lines[ $place ][0] );
+		$apart[ $place ] = array( $more( $pairs[ $place ][0], $pairs[ $place ][1] ), $more( $pairs[ $place ][1], $pairs[ $place ][0] ) );
+	}
+	foreach ( array_keys( $lines ) as $place ) {
+		// Lines that are gone and new ones, without those that were changed where they stand.
+		$place            = (string) $place;
+		$fresh[ $place ]  = array(
+			array_filter( $left[ $place ], function ( $line ) use ( $new, $place, $like ) { return ! $like( (string) $line, $new[ $place ] ); }, ARRAY_FILTER_USE_KEY ),
+			array_filter( $new[ $place ], function ( $line ) use ( $left, $place, $like ) { return ! $like( (string) $line, $left[ $place ] ); }, ARRAY_FILTER_USE_KEY ),
+		);
 	}
 	$found = array();
 	foreach ( array_keys( $lines ) as $from ) {
 		$from = (string) $from;
 		foreach ( array_keys( $lines ) as $to ) {
 			$to = (string) $to;
-			if ( $from === $to || ( 'other' === $to && ! isset( $is[ $from ] ) ) ) {
+			if ( $from === $to || ( 'other' === $to && ! isset( $is[ $from ] ) ) || ( ' title' === substr( $from, -6 ) && ! isset( $is[ $from ] ) ) || ( isset( $titles[2][ $from ] ) && $to === $from . ' title' ) || ( isset( $titles[2][ $to ] ) && $from === $to . ' title' ) ) {
 				// Also not an accordion that has lost its name: there is a question about which language it is.
 				continue;
 			}
 			$moved = array_intersect_key( $gone[ $from ], $come[ $to ] );
+			$named = false;
 			foreach ( array_keys( $left[ $from ] ) as $line ) {
 				$line = (string) $line;
-				if ( array_intersect_key( qtrad_readable_drag_words( array( $line => 1 ) ), $moved ) ) {
+				$list = array_unique( qtrad_readable_drag_words( $line ) );
+				$went = array_intersect( $list, array_map( 'strval', array_keys( $moved ) ) );
+				if ( $went && 2 * count( $went ) >= count( $list ) ) {
+					// Half of its words or more. One word that two languages share, such as a name, is no move.
 					$found[] = array( $line, $from, $to );
-				} elseif ( ! $like( $line, $new[ $from ] ) && $like( $line, array_filter( $new[ $to ], function ( $other ) use ( $left, $to, $like ) { return ! $like( $other, $left[ $to ] ); }, ARRAY_FILTER_USE_KEY ) ) ) {
-					// "25 €" that is "30 €" now has no word to go by, nor has "Handgemacht" that is "Hand gemacht". Not a line that was changed where it stands.
-					$found[] = array( $line, $from, $to );
+					$named   = true;
+				} elseif ( isset( $fresh[ $from ][0][ $line ] ) ) {
+					// "25 €" that is "30 €" now has no word to go by, nor has "Handgemacht" that is "Hand gemacht". Or it stands inside a line there.
+					$inside = false;
+					foreach ( strlen( $line ) > 3 ? array_keys( $new[ $to ] ) : array() as $other ) {
+						$inside = $inside || ( strlen( (string) $other ) > strlen( $line ) && false !== strpos( (string) $other, $line ) && ! isset( $lines[ $to ][0][ $other ] ) && false === strpos( implode( "\n", array_map( 'strval', array_keys( $lines[ $to ][0] ) ) ), $line ) );
+					}
+					if ( $inside || $like( $line, $fresh[ $to ][1] ) ) {
+						$found[] = array( $line, $from, $to );
+						$named   = true;
+					}
 				}
 			}
-			if ( $moved && ! array_filter( $found, function ( $one ) use ( $from, $to ) { return $one[1] === $from && $one[2] === $to; } ) ) {
-				// A few words out of a line that is still there.
-				$found[] = array( implode( ' ', array_map( 'strval', array_keys( $moved ) ) ), $from, $to );
+			$both = array_filter( array_intersect_key( $apart[ $from ][0], $apart[ $to ][1] ), function ( $pair ) use ( $moved ) {
+				// Both words are gone where they stood: a copy with a change in one of the two places is no move.
+				return ! array_diff_key( array_flip( explode( ' ', (string) $pair ) ), $moved );
+			}, ARRAY_FILTER_USE_KEY );
+			if ( $both && ! $named ) {
+				// Two words or more that stood together, out of a line that is still there.
+				$found[] = array( (string) key( $both ), $from, $to );
 			}
 		}
 	}
 	foreach ( $borders as $lang => $border ) {
 		// The short description of a language stands first in its accordion. A line of the text above one of it has crossed that border.
-		$order = isset( $is[ $lang ] ) ? qtrad_readable_line_list( $is[ $lang ] ) : array();
-		$once  = array_count_values( array_merge( $border[0], $border[1], $order ) );
+		// In small letters: a line that begins a sentence where it stands now is the same line.
+		$order  = array_map( $low, isset( $is[ $lang ] ) ? qtrad_readable_line_list( $is[ $lang ] ) : array() );
+		$border = array( array_map( $low, $border[0] ), array_map( $low, $border[1] ) );
+		$once   = array_count_values( array_merge( $border[0], $border[1], $order ) );
 		$last  = -1;
+		$first = count( $order );
 		foreach ( $order as $at => $line ) {
-			$last = 2 === $once[ $line ] && in_array( $line, $border[0], true ) ? $at : $last;
+			$last  = 2 === $once[ $line ] && in_array( $line, $border[0], true ) ? $at : $last;
+			$first = 2 === $once[ $line ] && in_array( $line, $border[1], true ) ? min( $first, $at ) : $first;
 		}
+		$over = array( array(), array() );
 		foreach ( $order as $at => $line ) {
 			if ( $at < $last && 2 === $once[ $line ] && in_array( $line, $border[1], true ) ) {
-				$found[] = array( (string) $line, (string) $lang, (string) $lang );
+				$over[0][] = array( (string) $line, (string) $lang, (string) $lang );
+			} elseif ( $at > $first && 2 === $once[ $line ] && in_array( $line, $border[0], true ) ) {
+				$over[1][] = array( (string) $line, (string) $lang, (string) $lang );
 			}
 		}
+		// Named are the fewer ones: those have moved.
+		$found = array_merge( $found, $over[1] && count( $over[1] ) < count( $over[0] ) ? $over[1] : $over[0] );
 	}
-	if ( ! $short && isset( $beside['post_excerpt'] ) && ! isset( $rows['post_excerpt'] ) && '' !== trim( $beside['post_excerpt'] ) ) {
-		// A short description without languages was never written by qTrad, so nobody knows what it had before.
-		$there = qtrad_readable_line_counts( $beside['post_excerpt'] );
-		foreach ( $left as $from => $list ) {
-			foreach ( array_keys( $list ) as $line ) {
-				if ( ! $like( $line, $new[ $from ] ) && ( isset( $there[ $line ] ) || $like( $line, $there ) ) ) {
-					$found[] = array( (string) $line, (string) $from, 'short' );
+	foreach ( null === $short ? $fresh : array() as $from => $list ) {
+		foreach ( array_keys( $list[0] ) as $line ) {
+			$found[] = array( (string) $line, (string) $from, 'short' );
+		}
+	}
+	// Not when it is still what it was when the post was made readable.
+	$plain = isset( $rows['post_content']['map']['plain_short'], $beside['post_excerpt'] ) && md5( $beside['post_excerpt'] ) === $rows['post_content']['map']['plain_short'];
+	if ( ! $short && ! $plain && isset( $beside['post_excerpt'] ) && ! isset( $rows['post_excerpt'] ) && '' !== trim( $beside['post_excerpt'] ) ) {
+		// A short description without languages was never written by qTrad, so nobody knows what it had before. Only a line that is there letter by letter.
+		$there = $low( implode( "\n", array_map( 'strval', array_keys( qtrad_readable_line_counts( $beside['post_excerpt'] ) ) ) ) );
+		$duos  = array();
+		foreach ( explode( "\n", $there ) as $line ) {
+			$list = qtrad_readable_drag_words( $line );
+			foreach ( $list as $i => $word ) {
+				$duos[ $i ? $list[ $i - 1 ] . ' ' . $word : '' ] = true;
+			}
+		}
+		foreach ( $fresh as $from => $list ) {
+			$from = (string) $from;
+			$seen = false;
+			foreach ( array_keys( $list[0] ) as $line ) {
+				if ( strlen( (string) $line ) > 3 && false !== strpos( $there, $low( $line ) ) ) {
+					$found[] = array( (string) $line, $from, 'short' );
+					$seen    = true;
 				}
+			}
+			// Or two words that stood together, both gone where they were.
+			$both = array_filter( array_intersect_key( $apart[ $from ][0], $duos ), function ( $pair ) use ( $gone, $from ) { return ! array_diff_key( array_flip( explode( ' ', (string) $pair ) ), $gone[ $from ] ); }, ARRAY_FILTER_USE_KEY );
+			if ( $both && ! $seen ) {
+				$found[] = array( (string) key( $both ), $from, 'short' );
 			}
 		}
 	}
@@ -330,36 +431,42 @@ function qtrad_readable_dragged( $rows, $current, $beside = array() ) {
 	}
 	$fields = array( 'post_content' );
 	// The short description of the other languages stands in their accordions.
-	if ( $short && ( $borders || array_filter( $found, function ( $one ) { return 'short' === $one[1] || 'short' === $one[2]; } ) ) ) {
+	if ( true === $short && ( $borders || array_filter( $found, function ( $one ) { return 'short' === $one[1] || 'short' === $one[2]; } ) ) ) {
 		$fields[] = 'post_excerpt';
 	}
 	return array( 'fields' => $fields, 'lines' => array_slice( $found, 0, 20 ) );
 }
 
 /**
- * What tells one text from another, counted: words of three letters or more, and the addresses of pictures as a whole.
+ * What tells one line from another, in its order: words of three letters or more in small letters, and the address of
+ * a picture as a whole.
  *
- * @param int[] $lines From qtrad_readable_line_counts().
- * @return int[]
+ * @return string[]
  */
-function qtrad_readable_drag_words( $lines ) {
+function qtrad_readable_drag_words( $line ) {
+	if ( preg_match( '~^\S*[/.]\S*$~D', $line ) && preg_match( '~\p{L}{3}~u', $line ) ) {
+		return array( $line );
+	}
 	$words = array();
-	foreach ( $lines as $line => $count ) {
-		$line = (string) $line;
-		if ( preg_match( '~^\S*[/.]\S*$~D', $line ) && preg_match( '~\p{L}{3}~u', $line ) ) {
-			$words[ $line ] = ( isset( $words[ $line ] ) ? $words[ $line ] : 0 ) + $count;
-			continue;
-		}
-		preg_match_all( '~[\p{L}\p{M}\p{N}_]+~u', $line, $match );
-		foreach ( $match[0] as $word ) {
-			if ( preg_match( '~\p{L}{3}~u', $word ) ) {
-				// A word that begins a sentence where it stands now is the same word.
-				$word = function_exists( 'mb_strtolower' ) ? mb_strtolower( $word, 'UTF-8' ) : strtolower( $word );
-				$words[ $word ] = ( isset( $words[ $word ] ) ? $words[ $word ] : 0 ) + $count;
-			}
+	preg_match_all( '~[\p{L}\p{M}\p{N}_]+~u', $line, $match );
+	foreach ( $match[0] as $word ) {
+		if ( preg_match( '~\p{L}{3}~u', $word ) ) {
+			// A word that begins a sentence where it stands now is the same word.
+			$words[] = function_exists( 'mb_strtolower' ) ? mb_strtolower( $word, 'UTF-8' ) : strtolower( $word );
 		}
 	}
 	return $words;
+}
+
+/**
+ * Blocks without any text of their own, which are no lines: a synced pattern, a separator, a spacer, a picture whose
+ * address stands in single quotes. Counted like lines.
+ *
+ * @return int[]
+ */
+function qtrad_readable_drag_blocks( $text ) {
+	preg_match_all( '~<!--\s+wp:[a-z0-9/_-]+\s+(?:\{(?:(?!-->).)*\}\s+)?/-->|<hr\b[^>]*>|<(?:img|iframe|video|audio|source)\b[^>]*?\bsrc=\'[^\']+\'~is', $text, $match );
+	return array_count_values( array_map( function ( $block ) { return preg_replace( '~\s+~', ' ', $block ); }, $match[0] ) );
 }
 
 /**

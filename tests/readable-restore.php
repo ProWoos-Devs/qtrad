@@ -40,7 +40,7 @@ function copies($post) {
     $result = qtrad_readable_post($post);
     $rows = array();
     foreach ($result['fields'] as $field => $new) {
-        $rows[$field] = array('original' => $post[$field], 'written' => $new['value'], 'language' => $new['language'], 'map' => ('post_content' === $field ? $result['map'] : array()) + array('home' => get_option('home'), 'siteurl' => get_option('siteurl')));
+        $rows[$field] = array('original' => $post[$field], 'written' => $new['value'], 'language' => $new['language'], 'map' => ('post_content' === $field ? $result['map'] + (isset($result['fields']['post_excerpt']) ? array() : array('plain_short' => md5($post['post_excerpt']))) : array()) + array('home' => get_option('home'), 'siteurl' => get_option('siteurl')));
     }
     return $rows;
 }
@@ -627,6 +627,44 @@ $r40_text = trip($r35_lamp, $r40_edit, array('part' => 'post_content'));
 check('  answer "text": German keeps the short description it had, and one entry says so', array('Handgefertigte Messinglampe', array('missed de')), array(qtrad_use_language($r40_text['fields']['post_excerpt'], 'de'), $r35_open($r40_text)));
 $r40_short = trip($r35_lamp, $r40_edit, array('part' => 'post_excerpt'));
 check('  answer "short description": German has the edited one, nothing open', array('Handgefertigte Kupferlampe', array()), array(qtrad_use_language($r40_short['fields']['post_excerpt'], 'de'), $r35_open($r40_short)));
+// After review 37 of the rule for moved text.
+$r40_trip = function($post, $edit, $beside = null) { $rows = copies($post); $now = array_map(function($row) { return $row['written']; }, $rows); $edit($now); return qtrad_readable_merge($rows, $now, array(), array(), null === $beside ? array() : array('post_excerpt' => $beside)); };
+$r40_why = function($merged) { return array_values(array_map(function($q) { return $q['reason']; }, $merged['questions'])); };
+$r40_sw = function($from, $to) { return function(&$now) use ($from, $to) { foreach ((array) $from as $i => $one) { $count = 0; $now['post_content'] = str_replace($one, ((array) $to)[$i], $now['post_content'], $count); if (!$count) throw new Exception("Not in the text: $one"); } }; };
+// Edits made where the text stands, which looked like moved text.
+$r40_m = $r40_trip($r35_lamp, function(&$now) { $now['post_excerpt'] = 'Brass lamp, made by hand.'; $now['post_content'] = str_replace('It weighs two kilos.', "It weighs two kilos.\n\nIt comes with a handmade shade.", $now['post_content']); });
+check('Review 37: the English short description and the English text both reworded in one save: merged, nothing asked', array(array(), 'Brass lamp, made by hand.', true), array($r40_why($r40_m), qtrad_use_language($r40_m['fields']['post_excerpt'], 'en'), false !== strpos(qtrad_use_language($r40_m['fields']['post_content'], 'en'), 'handmade shade')));
+$r40_name = row(whole("The Aurora lamp is made of brass.\n\nIt weighs two kilos.", "Die Lampe ist aus Messing.\n\nSie wiegt zwei Kilo.", "La lámpara es de latón.\n\nPesa dos kilos."));
+$r40_m = $r40_trip($r40_name, $r40_sw(array('The Aurora lamp is made', 'Sie wiegt zwei Kilo.'), array('The lamp is made', "Sie wiegt zwei Kilo.\n\nAurora heißt die ganze Serie.")));
+check('  a name taken out of an English sentence and used in a new German one: merged, nothing asked', array(array(), true, true), array($r40_why($r40_m), false !== strpos(qtrad_use_language($r40_m['fields']['post_content'], 'de'), 'Aurora heißt'), false === strpos(qtrad_use_language($r40_m['fields']['post_content'], 'en'), 'Aurora')));
+$r40_long = function($lang, $n) { $list = array(); for ($i = 0; $i < $n; $i++) { $words = array(); for ($k = 0; $k < 14; $k++) $words[] = $lang . chr(97 + ($i * 7 + $k * 3) % 26) . chr(97 + ($i + $k * 5) % 26) . chr(97 + ($i * 3 + $k) % 26) . 'o'; $list[] = implode(' ', $words) . '.'; } return $list; };
+$r40_page = array('en' => $r40_long('en', 80), 'de' => $r40_long('de', 80), 'es' => $r40_long('es', 80));
+$r40_start = microtime(true);
+$r40_m = $r40_trip(row(whole(implode("\n\n", $r40_page['en']), implode("\n\n", $r40_page['de']), implode("\n\n", $r40_page['es']))), function(&$now) use ($r40_page) { foreach (array('en', 'de') as $lang) foreach ($r40_page[$lang] as $i => $line) $now['post_content'] = str_replace($line, strrev(substr($line, 0, -1)) . '.', $now['post_content']); });
+check('  eighty paragraphs rewritten where they stand in two languages: not taken for moved text, and in less than ten seconds', array(false, true), array(in_array('dragged', $r40_why($r40_m), true), microtime(true) - $r40_start < 10));
+// Moved text the check did not see.
+$r40_m = $r40_trip($r35_lamp, $r40_sw(array("Sie wiegt zwei Kilo.\n\n", '<h3 class="qtrad-title">Lámpara</h3>'), array('', '<h3 class="qtrad-title">Lámpara Sie wiegt zwei Kilo.</h3>')));
+check('Review 37: a German line typed into the heading with the Spanish title: the post stays as it was, one entry', true, policy($r40_m));
+$r40_m = $r40_trip($r35_lamp, $r40_sw(array("Sie wiegt zwei Kilo.\n\n", '<h3 class="qtrad-title">Lampe</h3>'), array('', '<h3 class="qtrad-title">Lampe Sie wiegt zwei Kilo.</h3>')));
+check('  into the heading with its own title: the post stays as it was, one entry', true, policy($r40_m));
+$r40_nr = row(whole("The lamp is made of brass.\n\nIt weighs two kilos.", "Die Lampe ist aus Messing.\n\nNr. 7 ab 9 €\n\nSie wiegt zwei Kilo.", "La lámpara es de latón.\n\nPesa dos kilos."));
+$r40_m = $r40_trip($r40_nr, $r40_sw(array("Nr. 7 ab 9 €\n\n", 'It weighs two kilos.'), array('', 'It weighs two kilos. Nr. 7 ab 9 €')));
+check('  a German line without a word of three letters typed at the end of an English paragraph: the post stays as it was, one entry', true, policy($r40_m));
+foreach (array('a synced pattern' => '<!-- wp:block {"ref":112} /-->', 'a separator' => "<!-- wp:separator -->\n<hr class=\"wp-block-separator has-alpha-channel-opacity\"/>\n<!-- /wp:separator -->", 'a picture with its address in single quotes' => "<!-- wp:html -->\n<img src='/lamp.jpg' alt=''>\n<!-- /wp:html -->") as $r40_n => $r40_block) {
+    $r40_post = row(whole(p('The lamp is made of brass.'), p('Die Lampe ist aus Messing.') . "\n\n" . $r40_block . "\n\n" . p('Sie wiegt zwei Kilo.'), p('La lámpara es de latón.')));
+    $r40_m = $r40_trip($r40_post, function(&$now) use ($r40_block) { $at = strpos($now['post_content'], $r40_block); if (false === $at) throw new Exception('Not in the text'); $now['post_content'] = $r40_block . "\n\n" . substr_replace($now['post_content'], '', $at, strlen($r40_block . "\n\n")); });
+    check("  $r40_n dragged out of the German accordion to the top: the post stays as it was, one entry", true, policy($r40_m));
+}
+$r40_m = $r40_trip($r35_lamp, $r40_sw("Handgefertigte Messinglampe\n\nDie Lampe ist aus Messing.", "die Lampe ist aus Messing.\n\nHandgefertigte Messinglampe"));
+check('  a line moved above the short description in its accordion, with a small letter now: the post stays as it was, one entry', true, policy($r40_m));
+// A short description without languages, which qTrad never wrote.
+$r40_plain = row(whole("Handmade brass lamp with a linen shade\n\nIt weighs two kilos.", "Die Lampe ist aus Messing.\n\nSie wiegt zwei Kilo.", "La lámpara es de latón.\n\nPesa dos kilos."), whole('Lamp', 'Lampe', 'Lámpara'), 'Handmade brass lamp with a linen shade', 'product');
+$r40_m = $r40_trip($r40_plain, $r40_sw('Handmade brass lamp with a linen shade', 'A lamp for your desk'), $r40_plain['post_excerpt']);
+check('Review 37: a line like the short description without languages reworded, the short description not touched: merged, nothing asked', array(array(), true), array($r40_why($r40_m), false !== strpos(qtrad_use_language($r40_m['fields']['post_content'], 'en'), 'A lamp for your desk')));
+$r40_m = $r40_trip($r40_plain, $r40_sw("\n\nSie wiegt zwei Kilo.", ''), "Handmade brass lamp with a linen shade\n\nsie wiegt zwei Kilo.");
+check('  a German line moved into that short description, with a small letter now: the text stays as it was, one entry', true, policy($r40_m));
+$r40_m = $r40_trip($r35_lamp, function(&$now) use ($r34_cut) { $now['post_content'] = $r34_cut($now['post_content'], "\n\nSie wiegt zwei Kilo."); $now['post_excerpt'] .= "\n\nSie wiegt zwei Kilo. \xff"; });
+check('  a German line moved into a short description that cannot be read as text now: the text stays as it was', array($r35_lamp['post_content'], true), array($r40_m['fields']['post_content'], in_array('dragged', $r40_why($r40_m), true)));
 // A line dragged on top and changed so that no word of three letters stays.
 foreach (array('25 €' => '30 €', 'Ab 9 €' => 'Ab 10 €', 'Ausverkauft' => 'Fast ausverkauft', 'Öl' => 'Öle', 'Handgemacht in Berlin' => 'Hand gemacht in Hamburg') as $r35_from => $r35_to) {
     $r35_line = row(whole("The lamp is made of brass.\n\nLine\n\nIt weighs two kilos.", "Die Lampe ist aus Messing.\n\n$r35_from\n\nSie wiegt zwei Kilo.", "La lámpara es de latón.\n\nLínea\n\nPesa dos kilos."), whole('Lamp', 'Lampe', 'Lámpara'));
@@ -2644,7 +2682,14 @@ check('  a product keeps none, and none is made', 0, (int) $wpdb->get_var($wpdb-
 check('  into a short description without languages: the text as it was, the short description as somebody saved it, one entry for the text', array($d_bare['post_content'], $d_edited['bare'][1], array('dragged'), array('post_content')), array(get($d['bare']), get($d['bare'], 'post_excerpt'), $d_open($d['bare']), qtrad_readable_questions($d['bare'])[0]['fields']));
 check('  across the border inside the German accordion: both as they were, one entry', array($d_lamp['post_content'], $d_lamp['post_excerpt'], array('dragged')), array(get($d['border']), get($d['border'], 'post_excerpt'), $d_open($d['border'])));
 ob_start(); qtrad_readable_page_review(array(), 0, ''); $d_html = ob_get_clean();
-check('  the page shows the line, where it went, both versions of the text, and only the button that closes', array(true, true, true, true, 0, 0), array(false !== strpos($d_html, '&quot;Sie wiegt zwei Kilo.&quot;, from the accordion of Deutsch to the main text'), false !== strpos($d_html, 'As qTrad had written it'), false !== strpos($d_html, 'I have what I need, close this entry'), false !== strpos($d_html, 'This post type keeps no revisions'), substr_count($d_html, 'All languages'), substr_count($d_html, 'Discard the edit')));
+check('  the page shows the line, where it went, both versions of the text, and only the button that closes', array(true, true, true, true, 0, 0), array(false !== strpos($d_html, '&quot;Sie wiegt zwei Kilo.&quot;, from the accordion of Deutsch to the main text'), false !== strpos($d_html, 'As qTrad had written it'), false !== strpos($d_html, 'I have what I need, close this entry'), false !== strpos($d_html, 'this page is the only place that has it'), substr_count($d_html, 'All languages'), substr_count($d_html, 'Discard the edit')));
+$d_few = function() { return 1; }; add_filter('wp_revisions_to_keep', $d_few); ob_start(); qtrad_readable_page_review(array(), 0, ''); $d_html = ob_get_clean(); remove_filter('wp_revisions_to_keep', $d_few);
+check('  where only a few revisions are kept, the page does not promise that the revision stays', array(0, true), array(substr_count($d_html, 'and stays after this entry is closed'), false !== strpos($d_html, 'keeps only a few revisions')));
+ob_start(); qtrad_readable_page_review(array(), 0, ''); $d_html = ob_get_clean();
+check('  without a limit it says once that the revision stays, for the page', 1, substr_count($d_html, 'and stays after this entry is closed'));
+check('  the page names the lines that differ before the whole texts, and says not to restore the revision', array(true, true), array(false !== strpos($d_html, 'Lines of the edit, none of which was applied'), false !== strpos($d_html, 'do not restore it')));
+ob_start(); qtrad_readable_show_text('<p>a &lt;b&gt; &amp;amp; c</p>'); $d_box = ob_get_clean();
+check('  the HTML is shown as it is stored, with its entities', true, false !== strpos($d_box, '&lt;p&gt;a &amp;lt;b&amp;gt; &amp;amp;amp; c&lt;/p&gt;'));
 $d_again = qtrad_readable_restore(0, 50);
 check('  another run changes nothing and opens nothing new', array(array('dragged'), $d_lamp['post_content'], 1), array($d_open($d['drag']), get($d['drag']), count(qtrad_readable_questions($d['drag']))));
 check('  an answer for all languages is refused', array('invalid', array('dragged')), array(qtrad_readable_answer($d['drag'], $d_q[0]['key'], 'all'), $d_open($d['drag'])));

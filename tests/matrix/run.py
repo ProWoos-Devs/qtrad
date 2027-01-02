@@ -148,7 +148,10 @@ $table_prefix = 'qtrad_'; if (!defined('ABSPATH')) define('ABSPATH', __DIR__ . '
             # Readable content without qTrad in a real browser, before the other suites leave their fixtures on the
             # site. Its PHP suite prepares the site, opens the gate
             # with a fixture plugin, and cleans both away when it runs again without the flag.
-            command(php + ['tests/wordpress.php', '/site', '--prepare-browser'])
+            # The database is put back afterwards as it is now: the suites that follow count the posts of the site.
+            keep = "D=$(command -v mariadb-dump || command -v mysqldump); $D --no-tablespaces -uqtrad -pqtrad-disposable-only qtrad > /tmp/before-readable.sql"
+            back = "C=$(command -v mariadb || command -v mysql); $C -uqtrad -pqtrad-disposable-only qtrad < /tmp/before-readable.sql"
+            command(['docker', 'exec', db, 'sh', '-c', keep])
             result = command(php + ['tests/readable-admin.php', '/site', '--prepare-browser'])
             (output / 'readable-admin-browser-fixture.json').write_text(result.stdout)
             result = command(['node', str(ROOT / 'tests/readable-admin.cjs'), str(output / 'readable-admin-browser-fixture.json'), axe], check=False)
@@ -163,7 +166,7 @@ $table_prefix = 'qtrad_'; if (!defined('ABSPATH')) define('ABSPATH', __DIR__ . '
             if result.returncode: raise RuntimeError('Readable content browser checks failed')
             report['suites']['readable-browser'] = json.loads(result.stdout)
             command(php + ['tests/readable-admin.php', '/site'])
-            command(php + ['tests/wordpress.php', '/site', '--prepare-browser'])
+            command(['docker', 'exec', db, 'sh', '-c', back])
         print(f"{cell['id']}: seo", flush=True)
         result = command(php + ['tests/seo.php', '/site'], check=False)
         (output / 'seo.json').write_text(result.stdout)

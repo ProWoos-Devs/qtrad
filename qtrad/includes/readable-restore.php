@@ -30,7 +30,15 @@ function qtrad_readable_restore( $after = 0, $limit = 50 ) {
 
 function qtrad_readable_restore_batch( $ids, $limit, $callback ) {
 	$report = array( 'next' => 0, 'written' => 0, 'review' => array(), 'skipped' => array() );
-	foreach ( $ids as $id ) {
+	$allowed = (int) ini_get( 'max_execution_time' );
+	$started = isset( $_SERVER['REQUEST_TIME_FLOAT'] ) ? (float) $_SERVER['REQUEST_TIME_FLOAT'] : microtime( true );
+	foreach ( $ids as $n => $id ) {
+		if ( $n && $allowed > 0 && microtime( true ) - $started > $allowed / 2 ) {
+			// Half of the time this request may take is gone. The next post begins in a new request, so that the time
+			// limit does not fall into a post that is merged quickly by itself.
+			$report['next'] = $ids[ $n - 1 ];
+			return $report;
+		}
 		$result = call_user_func( $callback, $id );
 		if ( false === $result ) {
 			if ( ! qtrad_readable_goes_on() ) {
@@ -121,9 +129,9 @@ function qtrad_readable_try_restore( $id ) {
 		if ( ! qtrad_readable_fits( array_merge( array_column( $rows, 'original' ), array_column( $rows, 'written' ), array_values( $current ) ) ) ) {
 			return array( 'state' => 'large', 'damaged' => $damaged );
 		}
-		// A long post whose merge once ended the whole request, by the time limit or the memory limit, is not merged again:
+		// A post whose merge once ended the whole request, by the time limit or the memory limit, is not merged again:
 		// it keeps its original, and one entry holds the edited version. Every post after it would wait forever else.
-		$long  = strlen( implode( '', $current ) ) > 20000;
+		$long  = strlen( implode( '', $current ) ) > 4000;
 		$tried = $long ? (array) get_option( 'qtrad_readable_slow', array() ) : array();
 		$asked = array();
 		if ( isset( $tried[ $id ] ) ) {

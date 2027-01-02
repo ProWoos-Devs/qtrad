@@ -811,7 +811,61 @@ function qtrad_readable_value_merged( $original, $written, $current, $default, $
 	if ( ! is_array( $decoded ) || ! is_array( $now ) || ! is_array( $was ) || $now['format'] !== $decoded['format'] || $was['format'] !== $decoded['format'] ) {
 		throw new Qtrad_Readable_Stop( 'asked' );
 	}
-	return qtrad_readable_value_encode( qtrad_readable_value_merged_data( $decoded['data'], $was['data'], $now['data'], $default, $enabled, $depth ), $decoded['format'] );
+	// The readable texts of everything in it that has languages. One of them standing in the place of another one
+	// afterwards is an exchange, or typed again by chance, and nobody can tell whose translations those are.
+	// Also how often each text stood anywhere in it and stands in it now: a text that is gone from its place but still
+	// there as often as before has gone to another place.
+	$GLOBALS['qtrad_readable_value_texts'][] = array( qtrad_readable_value_texts( $decoded['data'], $was['data'] ), qtrad_readable_value_strings( $was['data'] ), qtrad_readable_value_strings( $now['data'] ) );
+	try {
+		$merged = qtrad_readable_value_merged_data( $decoded['data'], $was['data'], $now['data'], $default, $enabled, $depth );
+	} finally {
+		array_pop( $GLOBALS['qtrad_readable_value_texts'] );
+	}
+	return qtrad_readable_value_encode( $merged, $decoded['format'] );
+}
+
+/**
+ * How often each text stands anywhere in data.
+ *
+ * @return int[]
+ */
+function qtrad_readable_value_strings( $data, &$texts = array() ) {
+	if ( is_string( $data ) ) {
+		$texts[ $data ] = ( isset( $texts[ $data ] ) ? $texts[ $data ] : 0 ) + 1;
+		return $texts;
+	}
+	foreach ( $data instanceof stdClass ? get_object_vars( $data ) : ( is_array( $data ) ? $data : array() ) as $item ) {
+		qtrad_readable_value_strings( $item, $texts );
+	}
+	return $texts;
+}
+
+/** Whether a readable text that is gone from its place stands somewhere else in the data now. */
+function qtrad_readable_value_went( $text ) {
+	$known = empty( $GLOBALS['qtrad_readable_value_texts'] ) ? null : end( $GLOBALS['qtrad_readable_value_texts'] );
+	return $known && '' !== trim( $text ) && isset( $known[2][ $text ] ) && $known[2][ $text ] >= ( isset( $known[1][ $text ] ) ? $known[1][ $text ] : 0 );
+}
+
+/**
+ * How often each readable text stands in data, counting only texts whose original has languages.
+ *
+ * @return int[]
+ */
+function qtrad_readable_value_texts( $original, $written, &$texts = array() ) {
+	if ( is_string( $original ) ) {
+		if ( is_string( $written ) && qtrad_has_lang_tags( $original ) ) {
+			$texts[ $written ] = ( isset( $texts[ $written ] ) ? $texts[ $written ] : 0 ) + 1;
+		}
+		return $texts;
+	}
+	$old = $original instanceof stdClass ? get_object_vars( $original ) : $original;
+	$was = $written instanceof stdClass ? get_object_vars( $written ) : $written;
+	foreach ( is_array( $old ) && is_array( $was ) ? $old : array() as $key => $item ) {
+		if ( array_key_exists( $key, $was ) ) {
+			qtrad_readable_value_texts( $item, $was[ $key ], $texts );
+		}
+	}
+	return $texts;
 }
 
 /** Whether data holds a text with markers. */
@@ -843,6 +897,12 @@ function qtrad_readable_value_merged_data( $original, $written, $current, $defau
 		if ( ! is_string( $current ) || ! is_string( $written ) ) {
 			throw new Qtrad_Readable_Stop( 'asked' );
 		}
+		$texts = empty( $GLOBALS['qtrad_readable_value_texts'] ) ? array() : end( $GLOBALS['qtrad_readable_value_texts'] )[0];
+		if ( ( '' !== trim( $current ) && isset( $texts[ $current ] ) ) || qtrad_readable_value_went( $written ) ) {
+			// Not the text this place had, but the one of another place with languages; or the text this place had stands
+			// somewhere else now. The original stays, and somebody is asked.
+			throw new Qtrad_Readable_Stop( 'asked' );
+		}
 		return qtrad_readable_value_merged( $original, $written, $current, $default, $enabled, $depth + 1 );
 	}
 	$is_object = $original instanceof stdClass;
@@ -871,12 +931,10 @@ function qtrad_readable_value_merged_data( $original, $written, $current, $defau
 		// item that was not edited is under another number now.
 		$result = array_combine( array_keys( $now ), qtrad_readable_value_merged_list( array_values( $old ), array_values( $was ), array_values( $now ), $default, $enabled, $depth ) );
 	} else {
-		// By key. What was added without qTrad stays, and what was removed stays away.
-		foreach ( $now as $key => $item ) {
-			foreach ( $was as $place => $candidate ) {
-				// A text that stood under another key and stands here now: exchanged, or typed again by chance. Nobody can
-				// tell whose translations those are, so the original stays and somebody is asked.
-				if ( $place !== $key && qtrad_readable_value_same( $item, $candidate ) && ! ( array_key_exists( $key, $was ) && qtrad_readable_value_same( $item, $was[ $key ] ) ) && ( ( array_key_exists( $place, $old ) && qtrad_readable_value_data_is_marked( $old[ $place ] ) ) || ( array_key_exists( $key, $old ) && qtrad_readable_value_data_is_marked( $old[ $key ] ) ) ) ) {
+		// By key. What was added without qTrad stays, and what was removed stays away, unless its text stands somewhere else now.
+		foreach ( array_diff_key( $old, $now ) as $key => $item ) {
+			foreach ( array_key_exists( $key, $was ) && qtrad_readable_value_data_is_marked( $item ) ? array_keys( qtrad_readable_value_texts( $item, $was[ $key ] ) ) : array() as $text ) {
+				if ( qtrad_readable_value_went( (string) $text ) ) {
 					throw new Qtrad_Readable_Stop( 'asked' );
 				}
 			}

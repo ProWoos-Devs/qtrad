@@ -495,9 +495,16 @@ function qtrad_readable_cron() {
 	if ( ! qtrad_readable_is_restoring() ) {
 		return;
 	}
+	// The next one first: WordPress has taken this event off its list, and a request that dies in a post would be the last one.
+	if ( ! wp_next_scheduled( 'qtrad_readable_restore_cron' ) ) {
+		wp_schedule_single_event( time() + 300, 'qtrad_readable_restore_cron' );
+	}
 	$result = qtrad_readable_advance( 'restore', 20 );
-	if ( ! $result['finished'] && ! wp_next_scheduled( 'qtrad_readable_restore_cron' ) ) {
-		wp_schedule_single_event( time() + ( '' === $result['error'] ? 5 : 300 ), 'qtrad_readable_restore_cron' );
+	if ( $result['finished'] ) {
+		wp_clear_scheduled_hook( 'qtrad_readable_restore_cron' );
+	} elseif ( '' === $result['error'] ) {
+		wp_clear_scheduled_hook( 'qtrad_readable_restore_cron' );
+		wp_schedule_single_event( time() + 5, 'qtrad_readable_restore_cron' );
 	}
 }
 

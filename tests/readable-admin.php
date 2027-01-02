@@ -279,6 +279,13 @@ $result = qtrad_readable_advance('convert');
 wp_cache_flush();
 check('An undo started elsewhere while this request waited: the undo stays', array('phase', 'undo'), array($result['error'], phase()));
 finish('undo');
+// After review 39: the cron event for the way back is on the list again before the work begins, so that a request
+// that dies in a post is not the last one.
+qtrad_readable_begin_restore(); wp_clear_scheduled_hook('qtrad_readable_restore_cron'); $r39_seen = null;
+$r39_watch = function($query) use (&$r39_seen) { if (null === $r39_seen && false !== strpos($query, 'qtrad_readable_lock')) $r39_seen = (bool) wp_next_scheduled('qtrad_readable_restore_cron'); return $query; };
+add_filter('query', $r39_watch); qtrad_readable_cron(); remove_filter('query', $r39_watch);
+check('The cron event is scheduled again before the first step of its run, and gone when the way back has ended', array(true, false), array($r39_seen, (bool) wp_next_scheduled('qtrad_readable_restore_cron')));
+wp_cache_flush();
 // After review 37: a batch that took longer than its lock.
 qtrad_readable_begin(); wp_cache_flush(); $r37_was = get_option('qtrad_readable_run');
 $result = qtrad_readable_advance_once('convert', 'the-lock-of-another-request');

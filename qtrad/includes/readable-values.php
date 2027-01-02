@@ -856,7 +856,9 @@ function qtrad_readable_value_merged( $original, $written, $current, $default, $
 				$fresh[ $text ] = true;
 			}
 		}
-		$GLOBALS['qtrad_readable_value_texts'][] = array( qtrad_readable_value_texts( $decoded['data'], $was['data'] ), $fresh );
+		// And how often each text stood and stands: rows of a list are found by what they call themselves, so a text can
+		// stay at its place in the list while its row has become another one.
+		$GLOBALS['qtrad_readable_value_texts'][] = array( qtrad_readable_value_texts( $decoded['data'], $was['data'] ), $fresh, array_count_values( $before ), array_count_values( $after ) );
 	}
 	try {
 		$merged = qtrad_readable_value_merged_data( $decoded['data'], $was['data'], $now['data'], $default, $enabled, $depth );
@@ -886,12 +888,15 @@ function qtrad_readable_value_hash( $value ) {
 }
 
 /**
- * Whether a readable text that is gone from its place stands at a place now where it did not stand before. A copy of
- * it that was there all the time does not count.
+ * Whether a readable text that is gone from its place stands at a place now where it did not stand before, or is
+ * still there as often as it was. A copy of it that was there all the time does not count by itself.
  */
 function qtrad_readable_value_went( $text ) {
 	$known = empty( $GLOBALS['qtrad_readable_value_texts'] ) ? null : end( $GLOBALS['qtrad_readable_value_texts'] );
-	return $known && '' !== trim( $text ) && isset( $known[1][ $text ] );
+	if ( ! $known || '' === trim( $text ) ) {
+		return false;
+	}
+	return isset( $known[1][ $text ] ) || ( isset( $known[3][ $text ] ) && $known[3][ $text ] >= ( isset( $known[2][ $text ] ) ? $known[2][ $text ] : 0 ) );
 }
 
 /**
@@ -904,12 +909,13 @@ function qtrad_readable_value_paths( $data, $place, &$paths, $depth = 0 ) {
 		$paths[ $place ] = $data;
 		$inner           = $depth < 5 ? qtrad_readable_value_decode( $data ) : null;
 		if ( is_array( $inner ) ) {
-			qtrad_readable_value_paths( $inner['data'], $place . "\0#", $paths, $depth + 1 );
+			qtrad_readable_value_paths( $inner['data'], md5( $place . "\0#" ), $paths, $depth + 1 );
 		}
 		return;
 	}
 	foreach ( $data instanceof stdClass ? get_object_vars( $data ) : ( is_array( $data ) ? $data : array() ) as $key => $item ) {
-		qtrad_readable_value_paths( $item, $place . "\0" . $key, $paths, $depth );
+		// As a hash, so that a place deep inside does not need a longer name than one on top.
+		qtrad_readable_value_paths( $item, md5( $place . "\0" . $key ), $paths, $depth );
 	}
 }
 

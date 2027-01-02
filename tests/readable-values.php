@@ -515,6 +515,13 @@ check('  a text edited or deleted inside a JSON text while the same word stays w
 check('  a row with languages removed from a list for good, and a text edited beside a plain copy of its word: merged', array(false, false), array(
     $merge(serialize(array(array('id' => 1, 't' => 'House'), array('id' => 2, 't' => T('Hello', 'Hallo')))), serialize(array(array('id' => 1, 't' => 'House'))))['asked'],
     $merge(serialize(array('a' => 'Sale', 'b' => T('Sale', 'Angebot'))), serialize(array('a' => 'Sale', 'b' => 'Offer')))['asked']));
+// After review 43: rows of a list are found by what they call themselves, so the place in the list is not enough.
+check('Review 43: the ids of two rows exchanged where they stand, and a row renamed while a new row takes its name: asked', array(true, true), array(
+    $merge(wp_json_encode(array(array('id' => 1, 'role' => T('Chef', 'Koch')), array('id' => 2))), wp_json_encode(array(array('id' => 2, 'role' => 'Chef'), array('id' => 1))))['asked'],
+    $merge(serialize(array(array('slug' => 'anna', 'role' => T('Chef', 'Koch')))), serialize(array(array('slug' => 'bernd', 'role' => 'Chef'), array('slug' => 'anna', 'role' => 'Waitress'))))['asked']));
+$r43_deep = T('Deep', 'Tief'); $r43_now = 'Deeper'; for ($i = 0; $i < 3000; $i++) { $r43_deep = array('k' => $r43_deep); $r43_now = array('k' => $r43_now); }
+$r43_before = memory_get_peak_usage(); $r43_m = $merge(serialize($r43_deep), serialize($r43_now));
+check('  a value three thousand levels deep with its text edited: merged, with less than 64 MB more memory', array(false, true), array($r43_m['asked'], memory_get_peak_usage() - $r43_before < 64 * 1048576));
 $r41_flags = array(1 => T('New', 'Neu')); for ($i = 1; $i <= 20000; $i++) $r41_flags[$i * 3] = 1; $r41_now = array(1 => 'New') + $r41_flags; $r41_now[70000] = 1;
 $r41_start = microtime(true); $r41_m = $merge(serialize($r41_flags), serialize($r41_now));
 check('  twenty thousand equal items under IDs and one more added: merged, in less than five seconds', array(false, true, true), array($r41_m['asked'], false !== strpos($r41_m['value'], '[:en]New[:de]Neu[:]'), microtime(true) - $r41_start < 5));

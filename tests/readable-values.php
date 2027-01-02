@@ -397,6 +397,12 @@ $wpdb->query("CREATE TABLE {$wpdb->prefix}audit_other (id int NOT NULL AUTO_INCR
 $wpdb->query("INSERT INTO {$wpdb->prefix}audit_other (title, body, n) VALUES ('plain', 'plain', 1), ('" . T('Quiz', 'Test') . "', 'x', 2), ('y', '<!--:en-->a<!--:--><!--:de-->b<!--:-->', 3)");
 $unchanged = array_column(qtrad_readable_unchanged(), 1, 0);
 check('The report names the revisions and the tables of other plugins that keep their markers', array(true, 2, false), array(isset($unchanged['revisions']) && $unchanged['revisions'] >= 1, $unchanged[$wpdb->prefix . 'audit_other'] ?? null, isset($unchanged[$wpdb->posts]) || isset($unchanged[$wpdb->prefix . 'qtrad_originals'])));
+$variation = (int) wp_insert_post(array('post_type' => 'product_variation', 'post_status' => 'publish', 'post_title' => 'Audit variation', 'post_parent' => $post));
+add_post_meta($variation, 'attribute_x', wp_slash(T('Small', 'Klein')));
+add_post_meta($post, 'attribute_audit_plain', wp_slash(T('Not of a variation', 'Nicht von einer Variante')));
+$with = array_column(qtrad_readable_unchanged(), 1, 0);
+check('The report counts the attributes of products that keep their markers: the product\'s own list and those of its variations', array(1, true), array(($with['product_attributes'] ?? 0) - ($unchanged['product_attributes'] ?? 0), ($unchanged['product_attributes'] ?? 0) >= 1 && false !== strpos(qtrad_readable_unchanged_words(array('product_attributes', 2)), '2 fields')));
+wp_delete_post($variation, true); delete_post_meta($post, 'attribute_audit_plain');
 $wpdb->query("DROP TABLE {$wpdb->prefix}audit_other");
 
 /* Clean up. */

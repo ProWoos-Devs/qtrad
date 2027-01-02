@@ -101,11 +101,15 @@ check('The gate is open: the page is there', true, qtrad_readable_page_shown());
 check('An unknown request', 'qtrad_invalid', ask(array('op' => 'nonsense')));
 
 // Preview.
+add_post_meta($one, '_product_attributes', wp_slash(array('x' => array('name' => '[:en]Size[:de]Größe[:]', 'value' => '[:en]Small[:de]Klein[:]', 'is_variation' => 1))));
 $result = ask(array('op' => 'preview', 'again' => 1));
 for ($i = 0; $i < 100 && !is_string($result) && !$result['finished']; $i++) $result = ask(array('op' => 'preview'));
 $preview = qtrad_readable_report()['preview'];
 check('The preview ends, counts the posts and changes nothing', array(true, true, true, $start, false), array($result['finished'], $preview['done'], $preview['posts'] >= 123, dump(), qtrad_originals_table_exists()));
 check('The preview names a post with an accordion as its example', true, in_array('de', qtrad_readable_post(qtrad_readable_stored_post($preview['example']))['accordions'], true));
+ob_start(); qtrad_readable_page(); $html = ob_get_clean();
+check('The preview says what keeps its markers: the attributes of products', array(true, true), array(in_array('product_attributes', array_column($preview['unchanged'], 0), true), false !== strpos($html, 'WooCommerce product attributes: 1 fields')));
+delete_post_meta($one, '_product_attributes');
 
 // A run in steps.
 check('A run starts', '', qtrad_readable_begin('More <b>languages</b>'));

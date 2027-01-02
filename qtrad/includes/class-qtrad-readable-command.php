@@ -59,9 +59,12 @@ class Qtrad_Readable_Command {
 		foreach ( $total['skipped'] as $skipped ) {
 			$items[] = array_combine( array( 'post', 'field', 'reason' ), $skipped );
 		}
-		$format = isset( $assoc_args['format'] ) ? $assoc_args['format'] : 'table';
+		$format    = isset( $assoc_args['format'] ) ? $assoc_args['format'] : 'table';
+		$unchanged = qtrad_readable_unchanged();
+		$unchanged = false === $unchanged ? array() : $unchanged;
 		if ( 'json' === $format ) {
-			$total['skipped'] = $items;
+			$total['skipped']   = $items;
+			$total['unchanged'] = $unchanged;
 			WP_CLI::line( (string) wp_json_encode( $total ) );
 			return;
 		}
@@ -74,6 +77,9 @@ class Qtrad_Readable_Command {
 				WP_CLI::line( sprintf( '%s is not enabled: text in %d posts would not be shown.', $lang, $count ) );
 			}
 			WP_CLI::line( sprintf( '%d fields would stay as they are.', count( $items ) ) );
+			foreach ( $unchanged as $entry ) {
+				WP_CLI::line( qtrad_readable_unchanged_words( $entry ) );
+			}
 		}
 		if ( $items || 'csv' === $format ) {
 			WP_CLI\Utils\format_items( $format, $items, array( 'post', 'field', 'reason' ) );

@@ -1183,6 +1183,15 @@ function qtrad_readable_unchanged() {
 	if ( $revisions ) {
 		$list[] = array( 'revisions', $revisions );
 	}
+	// WooCommerce finds a variation by the stored name of its attribute, so these keep their markers.
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- A count for the report.
+	$attributes = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->postmeta} m JOIN {$wpdb->posts} p ON p.ID = m.post_id WHERE p.post_type <> 'revision' AND ( m.meta_key = '_product_attributes' OR ( m.meta_key LIKE 'attribute\\_%' AND p.post_type = 'product_variation' ) ) AND ( INSTR(m.meta_value, '[:') OR INSTR(m.meta_value, '{:') OR INSTR(m.meta_value, '<!--:') )" );
+	if ( '' !== $wpdb->last_error ) {
+		return false;
+	}
+	if ( $attributes ) {
+		$list[] = array( 'product_attributes', $attributes );
+	}
 	$known = array_merge( array_values( $wpdb->tables( 'all' ) ), array( $wpdb->prefix . 'qtrad_originals', $wpdb->prefix . 'qtrad_missing_translations', $wpdb->prefix . 'qtrad_slugs' ) );
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The tables of this site.
 	$tables = $wpdb->get_results( $wpdb->prepare( 'SHOW TABLE STATUS LIKE %s', $wpdb->esc_like( $wpdb->prefix ) . '%' ), ARRAY_A );
@@ -1309,6 +1318,29 @@ function qtrad_readable_values_review( $limit = 20 ) {
 		}
 	}
 	return $list;
+}
+
+/**
+ * What keeps its language markers, in words. Entries of qtrad_readable_unchanged().
+ *
+ * @param array $entry Name and number of rows, null when the table was too large to count.
+ * @return string
+ */
+function qtrad_readable_unchanged_words( $entry ) {
+	if ( 'revisions' === $entry[0] ) {
+		/* translators: %d: number of revisions */
+		return sprintf( __( 'Revisions: %d older versions of posts keep their language markers.', 'qtrad' ), $entry[1] );
+	}
+	if ( 'product_attributes' === $entry[0] ) {
+		/* translators: %d: number of fields */
+		return sprintf( __( 'WooCommerce product attributes: %d fields with names and values of attributes keep their language markers, because WooCommerce finds the variations of a product by them. Without qTrad the product pages show these markers.', 'qtrad' ), $entry[1] );
+	}
+	if ( null === $entry[1] ) {
+		/* translators: %s: name of a database table */
+		return sprintf( __( 'Table %s of another plugin: too large to look through here. Texts with language markers in it stay as they are.', 'qtrad' ), $entry[0] );
+	}
+	/* translators: 1: name of a database table, 2: number of rows */
+	return sprintf( __( 'Table %1$s of another plugin: %2$d rows with language markers stay as they are.', 'qtrad' ), $entry[0], $entry[1] );
 }
 
 /** What a kind of single value is called. */

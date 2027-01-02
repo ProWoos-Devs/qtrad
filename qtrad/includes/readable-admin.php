@@ -225,6 +225,11 @@ function qtrad_readable_advance_once( $what ) {
 		$preview['skipped']        = array_slice( array_merge( $preview['skipped'], $step['report']['skipped'] ), 0, 200 );
 		$preview['cursor']         = $step['cursor'];
 		$preview['done']           = null === $step['cursor'];
+		if ( $preview['done'] ) {
+			// Counted once, at the end: the page does not go through the tables of other plugins on every load.
+			$unchanged            = qtrad_readable_unchanged();
+			$preview['unchanged'] = false === $unchanged ? array() : $unchanged;
+		}
 		$report['preview']         = $preview;
 		qtrad_readable_set_report( $report );
 		return array( 'phase' => $state['phase'], 'finished' => $preview['done'], 'error' => '' );

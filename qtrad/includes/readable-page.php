@@ -439,6 +439,13 @@ function qtrad_readable_page_start( $report ) {
 	}
 	echo '</ul>';
 	qtrad_readable_skipped_list( $preview['skipped'], $preview['skipped_count'] );
+	if ( ! empty( $preview['unchanged'] ) ) {
+		echo '<h3>' . esc_html__( 'Not changed', 'qtrad' ) . '</h3><ul class="ul-disc">';
+		foreach ( $preview['unchanged'] as $entry ) {
+			echo '<li>' . esc_html( qtrad_readable_unchanged_words( $entry ) ) . '</li>';
+		}
+		echo '</ul>';
+	}
 	echo '<ul class="ul-disc"><li>' . esc_html__( 'Addresses with a language, such as /de/…, and translated slugs stop working without qTrad. The slugs stay stored.', 'qtrad' ) . '</li>';
 	echo '<li>' . esc_html__( 'Lists, menus and search results show titles in one language only.', 'qtrad' ) . '</li>';
 	echo '<li>' . esc_html__( 'Titles and excerpts of the other languages that have no accordion are kept in a table of their own and come back with qTrad.', 'qtrad' ) . '</li></ul>';

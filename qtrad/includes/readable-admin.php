@@ -196,6 +196,11 @@ function qtrad_readable_advance( $what, $seconds = 8 ) {
 	// Where the run is now, not where it was when this request began: it may have waited for the lock.
 	qtrad_readable_refresh();
 	$until = microtime( true ) + $seconds;
+	// Never past half of the time this request may take: a batch stops there too, and the next one belongs to a new request.
+	$allowed = (int) ini_get( 'max_execution_time' );
+	if ( $allowed > 0 && isset( $_SERVER['REQUEST_TIME_FLOAT'] ) ) {
+		$until = min( $until, max( microtime( true ), (float) $_SERVER['REQUEST_TIME_FLOAT'] + $allowed / 2 ) );
+	}
 	do {
 		$result = qtrad_readable_advance_once( $what, $lock );
 	} while ( '' === $result['error'] && ! $result['finished'] && microtime( true ) < $until && qtrad_readable_holds( $lock ) );

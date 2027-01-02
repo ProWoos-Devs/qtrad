@@ -773,10 +773,37 @@ function qtrad_readable_value_merge( $original, $written, $current, $default, $e
 	if ( $current === $written ) {
 		return array( 'value' => $original, 'asked' => false );
 	}
+	// A large value whose merge once ended the whole request, by the time limit or the memory limit, is not merged
+	// again: the original stays and somebody is asked. Every value after it would wait forever else.
+	$long  = strlen( $original ) + strlen( $current ) > 50000;
+	$note  = 'v' . md5( $original . "\0" . $current );
+	$tried = $long ? (array) get_option( 'qtrad_readable_slow', array() ) : array();
+	if ( isset( $tried[ $note ] ) ) {
+		unset( $tried[ $note ] );
+		if ( $tried ) {
+			update_option( 'qtrad_readable_slow', $tried, false );
+		} else {
+			delete_option( 'qtrad_readable_slow' );
+		}
+		return array( 'value' => $original, 'asked' => true );
+	}
+	if ( $long ) {
+		update_option( 'qtrad_readable_slow', $tried + array( $note => time() ), false );
+	}
 	try {
 		return array( 'value' => qtrad_readable_value_merged( $original, $written, $current, $default, $enabled, 0 ), 'asked' => false );
 	} catch ( Qtrad_Readable_Stop $stop ) {
 		return array( 'value' => $original, 'asked' => true );
+	} finally {
+		if ( $long ) {
+			$tried = (array) get_option( 'qtrad_readable_slow', array() );
+			unset( $tried[ $note ] );
+			if ( $tried ) {
+				update_option( 'qtrad_readable_slow', $tried, false );
+			} else {
+				delete_option( 'qtrad_readable_slow' );
+			}
+		}
 	}
 }
 
@@ -815,13 +842,36 @@ function qtrad_readable_value_merged( $original, $written, $current, $default, $
 	// afterwards is an exchange, or typed again by chance, and nobody can tell whose translations those are.
 	// Also how often each text stood anywhere in it and stands in it now: a text that is gone from its place but still
 	// there as often as before has gone to another place.
-	$GLOBALS['qtrad_readable_value_texts'][] = array( qtrad_readable_value_texts( $decoded['data'], $was['data'] ), qtrad_readable_value_strings( $was['data'] ), qtrad_readable_value_strings( $now['data'] ) );
+	// One count for the whole value, also for data that stands in it as text: a value inside another one looks at the same places.
+	$outer = empty( $GLOBALS['qtrad_readable_value_texts'] );
+	if ( $outer ) {
+		$GLOBALS['qtrad_readable_value_texts'][] = array( qtrad_readable_value_texts( $decoded['data'], $was['data'] ), qtrad_readable_value_strings( $was['data'] ), qtrad_readable_value_strings( $now['data'] ) );
+	}
 	try {
 		$merged = qtrad_readable_value_merged_data( $decoded['data'], $was['data'], $now['data'], $default, $enabled, $depth );
 	} finally {
-		array_pop( $GLOBALS['qtrad_readable_value_texts'] );
+		if ( $outer ) {
+			array_pop( $GLOBALS['qtrad_readable_value_texts'] );
+		}
 	}
 	return qtrad_readable_value_encode( $merged, $decoded['format'] );
+}
+
+/**
+ * A text that is the same for two values exactly when qtrad_readable_value_same() says so: objects by what they hold
+ * in any order, arrays with their keys in order, everything else with its type.
+ */
+function qtrad_readable_value_hash( $value ) {
+	if ( $value instanceof stdClass ) {
+		$vars = get_object_vars( $value );
+		ksort( $vars, SORT_STRING );
+		return 'o{' . implode( ',', array_map( function ( $key, $item ) { return strlen( $key ) . ':' . $key . '=' . qtrad_readable_value_hash( $item ); }, array_map( 'strval', array_keys( $vars ) ), $vars ) ) . '}';
+	}
+	if ( is_array( $value ) ) {
+		return 'a{' . implode( ',', array_map( function ( $key, $item ) { return ( is_int( $key ) ? 'i' : 's' . strlen( $key ) . ':' ) . $key . '=' . qtrad_readable_value_hash( $item ); }, array_keys( $value ), $value ) ) . '}';
+	}
+	// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Only to tell values apart, never stored.
+	return is_string( $value ) ? 's' . strlen( $value ) . ':' . $value : serialize( $value );
 }
 
 /**
@@ -829,13 +879,18 @@ function qtrad_readable_value_merged( $original, $written, $current, $default, $
  *
  * @return int[]
  */
-function qtrad_readable_value_strings( $data, &$texts = array() ) {
+function qtrad_readable_value_strings( $data, &$texts = array(), $depth = 0 ) {
 	if ( is_string( $data ) ) {
 		$texts[ $data ] = ( isset( $texts[ $data ] ) ? $texts[ $data ] : 0 ) + 1;
+		// Data that stands there as text has places of its own.
+		$inner = $depth < 5 ? qtrad_readable_value_decode( $data ) : null;
+		if ( is_array( $inner ) ) {
+			qtrad_readable_value_strings( $inner['data'], $texts, $depth + 1 );
+		}
 		return $texts;
 	}
 	foreach ( $data instanceof stdClass ? get_object_vars( $data ) : ( is_array( $data ) ? $data : array() ) as $item ) {
-		qtrad_readable_value_strings( $item, $texts );
+		qtrad_readable_value_strings( $item, $texts, $depth );
 	}
 	return $texts;
 }
@@ -851,10 +906,14 @@ function qtrad_readable_value_went( $text ) {
  *
  * @return int[]
  */
-function qtrad_readable_value_texts( $original, $written, &$texts = array() ) {
+function qtrad_readable_value_texts( $original, $written, &$texts = array(), $depth = 0 ) {
 	if ( is_string( $original ) ) {
 		if ( is_string( $written ) && qtrad_has_lang_tags( $original ) ) {
 			$texts[ $written ] = ( isset( $texts[ $written ] ) ? $texts[ $written ] : 0 ) + 1;
+			$inner             = $depth < 5 ? array( qtrad_readable_value_decode( $original ), qtrad_readable_value_decode( $written ) ) : array( null, null );
+			if ( is_array( $inner[0] ) && is_array( $inner[1] ) ) {
+				qtrad_readable_value_texts( $inner[0]['data'], $inner[1]['data'], $texts, $depth + 1 );
+			}
 		}
 		return $texts;
 	}
@@ -862,7 +921,7 @@ function qtrad_readable_value_texts( $original, $written, &$texts = array() ) {
 	$was = $written instanceof stdClass ? get_object_vars( $written ) : $written;
 	foreach ( is_array( $old ) && is_array( $was ) ? $old : array() as $key => $item ) {
 		if ( array_key_exists( $key, $was ) ) {
-			qtrad_readable_value_texts( $item, $was[ $key ], $texts );
+			qtrad_readable_value_texts( $item, $was[ $key ], $texts, $depth );
 		}
 	}
 	return $texts;
@@ -914,11 +973,14 @@ function qtrad_readable_value_merged_data( $original, $written, $current, $defau
 	$now = $is_object ? get_object_vars( $current ) : $current;
 	$numbered = function ( $data ) { return ! array_filter( array_keys( $data ), 'is_string' ); };
 	$moved    = function ( $was, $now ) {
+		$places = array();
+		foreach ( $was as $place => $candidate ) {
+			$places[ qtrad_readable_value_hash( $candidate ) ][] = $place;
+		}
 		foreach ( $now as $key => $item ) {
-			foreach ( $was as $place => $candidate ) {
-				if ( $place !== $key && qtrad_readable_value_same( $item, $candidate ) && ! ( array_key_exists( $key, $was ) && qtrad_readable_value_same( $item, $was[ $key ] ) ) ) {
-					return true;
-				}
+			$hash = qtrad_readable_value_hash( $item );
+			if ( isset( $places[ $hash ] ) && array_diff( $places[ $hash ], array( $key ) ) && ! ( array_key_exists( $key, $was ) && qtrad_readable_value_same( $item, $was[ $key ] ) ) ) {
+				return true;
 			}
 		}
 		return false;
@@ -954,21 +1016,23 @@ function qtrad_readable_value_merged_data( $original, $written, $current, $defau
  * @throws Qtrad_Readable_Stop When an item with translations cannot be found again.
  */
 function qtrad_readable_value_merged_list( $old, $was, $now, $default, $enabled, $depth ) {
-	$same = 'qtrad_readable_value_same';
 	$result = array();
 	$taken  = array();
 	$open   = array();
+	// By what each item is, so that a long list is not compared item with item.
+	$places = array();
+	$counts = array();
+	$hashes = array();
+	foreach ( $was as $place => $candidate ) {
+		$places[ qtrad_readable_value_hash( $candidate ) ][] = $place;
+	}
 	foreach ( $now as $index => $item ) {
-		$like = array();
-		foreach ( $was as $place => $candidate ) {
-			if ( $same( $item, $candidate ) ) {
-				$like[] = $place;
-			}
-		}
-		$twins = 0;
-		foreach ( $now as $other ) {
-			$twins += $same( $item, $other ) ? 1 : 0;
-		}
+		$hashes[ $index ]            = qtrad_readable_value_hash( $item );
+		$counts[ $hashes[ $index ] ] = ( isset( $counts[ $hashes[ $index ] ] ) ? $counts[ $hashes[ $index ] ] : 0 ) + 1;
+	}
+	foreach ( $now as $index => $item ) {
+		$like  = isset( $places[ $hashes[ $index ] ] ) ? $places[ $hashes[ $index ] ] : array();
+		$twins = $counts[ $hashes[ $index ] ];
 		if ( 1 === count( $like ) && 1 === $twins && array_key_exists( $like[0], $old ) ) {
 			$result[ $index ]  = $old[ $like[0] ];
 			$taken[ $like[0] ] = true;

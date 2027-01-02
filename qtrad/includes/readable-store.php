@@ -316,7 +316,8 @@ function qtrad_readable_can_read( $id ) {
 /** Whether a post has its readable version although its rows say that nothing was written. Then they are needed. */
 function qtrad_originals_were_written( $rows, $current ) {
 	foreach ( $rows as $field => $row ) {
-		if ( isset( $current[ $field ] ) && $row['original'] !== $row['written'] && ! qtrad_has_lang_tags( $current[ $field ] ) && ( $current[ $field ] === $row['written'] || false !== strpos( $current[ $field ], 'qtrad-lang-' ) ) ) {
+		if ( isset( $current[ $field ] ) && $row['original'] !== $row['written'] && ! qtrad_has_lang_tags( $current[ $field ] ) && ( $current[ $field ] === $row['written'] || false !== strpos( $current[ $field ], 'qtrad-lang-' ) || qtrad_has_lang_tags( $row['original'] ) ) ) {
+			// The readable version, or something else without the languages this copy still has.
 			return true;
 		}
 	}

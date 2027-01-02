@@ -362,6 +362,12 @@ $changed = qtrad_readable_value_replace('postmeta', qtrad_readable_value_kind('p
 check('A run that was overtaken cannot write', array(0, T('Field', 'Feld', 'Campo')), array($changed, value('postmeta', $field)));
 $wpdb->query("DELETE FROM {$wpdb->prefix}qtrad_originals");
 
+// A saved copy of a value that lost its languages before it was written (an import, a sync): the copy is the only place that has them.
+$one('postmeta', $field);
+$set('postmeta', $field, 'Synced');
+check('Review 34: a saved copy stays when the value has lost its languages, undo refuses, and the way back merges', array('edited', 0, array('state' => 'done'), T('Synced', 'Feld', 'Campo')), array(qtrad_readable_value_undo('postmeta', $field), qtrad_readable_values_count()['other'], qtrad_readable_value_restore('postmeta', $field), value('postmeta', $field)));
+$set('postmeta', $field, T('Field', 'Feld', 'Campo'));
+
 // M20 and M23.
 $run();
 add_post_meta($post, 'audit_new', 'Written without qTrad');

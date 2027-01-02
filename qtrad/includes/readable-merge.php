@@ -106,7 +106,105 @@ function qtrad_readable_merge( $rows, $current, $answers = array(), $asked = arr
 		}
 		$all = qtrad_readable_apply_all( $merge, $rows, $current, $done );
 	}
-	return array( 'fields' => $all['texts'], 'questions' => $all['questions'] );
+	// What is held back is decided without the answers, so that a question does not change once it has been asked.
+	if ( $merge['answers'] ) {
+		$first = qtrad_readable_merge( $rows, $current, array(), $asked );
+		$held  = isset( $first['held'] ) ? $first['held'] : array();
+	} else {
+		$held = qtrad_readable_held_lines( $merge, $all, $rows, $done, $current );
+	}
+	if ( $held ) {
+		foreach ( array( 'post_content', 'post_excerpt' ) as $column ) {
+			if ( isset( $merge['changes'][ $column ] ) ) {
+				$merge['changes'][ $column ] = array_values( array_filter( $merge['changes'][ $column ], function ( $change ) use ( $held ) { return $change['all'] || ! isset( $held[ $change['lang'] ] ); } ) );
+			}
+		}
+		foreach ( $held as $lang => $columns ) {
+			foreach ( $columns as $column => $lines ) {
+				qtrad_readable_ask( $merge, $column, 'missed', (string) $lang, $lines[0], $lines[1], array( 'discard' ) );
+			}
+		}
+		$all = qtrad_readable_apply_all( $merge, $rows, $current, $done );
+	}
+	return array( 'fields' => $all['texts'], 'questions' => $all['questions'], 'held' => $held );
+}
+
+/**
+ * Lines that are gone from their language while words of them have come up in another language: moved out of the
+ * accordion and changed on the way, joined to one line, or typed into another paragraph. Nobody can tell that from
+ * a line deleted on purpose, so the language keeps everything it had and its edits are asked about.
+ *
+ * @return array[] By language and column: the lines as they were and as they would be.
+ */
+function qtrad_readable_held_lines( $merge, $all, $rows, $done, $current ) {
+	if ( ! isset( $rows['post_content'] ) || empty( $rows['post_content']['map']['sections'] ) || isset( $done['post_content'] ) ) {
+		return array();
+	}
+	$columns = array_values( array_diff( array_intersect( array( 'post_content', 'post_excerpt' ), array_keys( $merge['texts'] ) ), array_keys( $done ) ) );
+	$main    = (string) $rows['post_content']['language'];
+	$langs   = array( $main => true );
+	foreach ( $columns as $column ) {
+		$langs += array_filter( qtrad_readable_languages( $merge['texts'][ $column ] ) );
+	}
+	$was   = array();
+	$now   = array();
+	$added = array();
+	foreach ( array_map( 'strval', array_keys( $langs ) ) as $lang ) {
+		foreach ( $columns as $column ) {
+			$was[ $lang ][ $column ] = qtrad_readable_text( qtrad_language_blocks( $merge['texts'][ $column ] ), $lang )['text'];
+			$now[ $lang ][ $column ] = qtrad_readable_text( qtrad_language_blocks( $all['texts'][ $column ] ), $lang )['text'];
+		}
+		$added[ $lang ] = $was[ $lang ] === $now[ $lang ] ? array() : array_diff_key( qtrad_readable_words( implode( "\n", $now[ $lang ] ) ), qtrad_readable_words( implode( "\n", $was[ $lang ] ) ) );
+	}
+	// Also where the line waits for an answer and is in no language yet: its words are still in the text as it was saved.
+	$saved = array( '', '' );
+	foreach ( $columns as $column ) {
+		$saved[0] .= "\n" . qtrad_readable_plain( $rows[ $column ]['written'] );
+		$saved[1] .= "\n" . qtrad_readable_plain( $current[ $column ] );
+	}
+	$held = array();
+	foreach ( array_keys( $was ) as $lang ) {
+		$lang = (string) $lang;
+		if ( $lang === $main || isset( $all['without'][ $lang ] ) || $was[ $lang ] === $now[ $lang ] ) {
+			continue;
+		}
+		// Only a language with edits of its own: what was changed on top for all of them is not held back.
+		$own = false;
+		foreach ( $columns as $column ) {
+			foreach ( $merge['changes'][ $column ] as $change ) {
+				$own = $own || ( ! $change['all'] && (string) $change['lang'] === $lang );
+			}
+		}
+		if ( ! $own ) {
+			continue;
+		}
+		$has   = qtrad_readable_line_counts( implode( "\n", $now[ $lang ] ) );
+		$other = array();
+		foreach ( $added as $code => $words ) {
+			$other += (string) $code === $lang ? array() : $words;
+		}
+		$moved = false;
+		$plain = array( qtrad_readable_plain( implode( "\n", $was[ $lang ] ) ), qtrad_readable_plain( implode( "\n", $now[ $lang ] ) ) );
+		foreach ( qtrad_readable_line_counts( implode( "\n", $was[ $lang ] ) ) as $line => $count ) {
+			if ( $count > ( isset( $has[ $line ] ) ? $has[ $line ] : 0 ) ) {
+				foreach ( qtrad_readable_words( (string) $line ) as $word => $true ) {
+					$word = (string) $word;
+					if ( ! preg_match( '~\p{L}{3}~u', $word ) ) {
+						continue;
+					}
+					// The language has it less often, and the text as it was saved has not lost it as often.
+					$less  = substr_count( $plain[0], $word ) - substr_count( $plain[1], $word );
+					$moved = $moved || isset( $other[ $word ] ) || ( $less > 0 && substr_count( $saved[1], $word ) - substr_count( $saved[0], $word ) > -$less );
+				}
+			}
+		}
+		foreach ( $moved ? $columns : array() as $column ) {
+			if ( $was[ $lang ][ $column ] !== $now[ $lang ][ $column ] ) {
+				$held[ $lang ][ $column ] = qtrad_readable_lines_changed( $was[ $lang ][ $column ], $now[ $lang ][ $column ] );
+			}
+		}
+	}
+	return $held;
 }
 
 /** Whether a dragged line of a product would be neither in the text nor in the short description of its language. */

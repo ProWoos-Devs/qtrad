@@ -521,7 +521,7 @@ function qtrad_readable_value_undo( $kind, $id ) {
 	if ( $stored['value'] === $row['written'] ) {
 		qtrad_readable_value_replace( $kind, $def, $id, $row['written'], $row['original'], $row['token'] );
 		$stored = qtrad_readable_value_stored( $def, $id );
-	} elseif ( 'saved' === $row['state'] && $stored ) {
+	} elseif ( 'saved' === $row['state'] && $stored && ( 'switcher' === $kind || qtrad_has_lang_tags( $stored['value'] ) || ! qtrad_has_lang_tags( $row['original'] ) ) ) {
 		// Never written, only edited since.
 		$goal = $stored['value'];
 	}
@@ -821,7 +821,8 @@ function qtrad_readable_value_try_restore( $kind, $id ) {
 			return 'deleted';
 		}
 		$current = $stored['value'];
-		if ( ( 'saved' === $row['state'] && $current !== $row['written'] ) || ( $current === $row['original'] && in_array( $row['state'], array( 'saved', 'writing', 'written' ), true ) ) ) {
+		$bare = 'switcher' !== $kind && qtrad_has_lang_tags( $row['original'] ) && ! qtrad_has_lang_tags( $current );
+		if ( ( 'saved' === $row['state'] && $current !== $row['written'] && ! $bare ) || ( $current === $row['original'] && in_array( $row['state'], array( 'saved', 'writing', 'written' ), true ) ) ) {
 			// Never changed, or the original is there already.
 			qtrad_readable_value_forget( $def, $row, $current );
 			return 'done';
@@ -1134,7 +1135,7 @@ function qtrad_readable_values_count( $delete = false ) {
 			} catch ( Qtrad_Readable_Stop $stop ) {
 				return false;
 			}
-			if ( ! $stored || ( 'saved' === $row['state'] && $stored['value'] !== $row['written'] ) ) {
+			if ( ! $stored || ( 'saved' === $row['state'] && $stored['value'] !== $row['written'] && ( 'switcher' === $row['object_type'] || ! qtrad_has_lang_tags( $row['original'] ) || qtrad_has_lang_tags( $stored['value'] ) ) ) ) {
 				++$count['other'];
 				if ( $delete ) {
 					try {

@@ -270,6 +270,25 @@ $table_prefix = 'qtrad_'; if (!defined('ABSPATH')) define('ABSPATH', __DIR__ . '
             (output / 'editing.stderr.log').write_text(result.stderr)
             if result.returncode: raise RuntimeError('Editing checks failed')
             report['suites']['editing'] = json.loads(result.stdout)
+            if tuple(int(part) for part in cell['wordpress'].split('.')[:2]) >= (5, 9):
+                # Readable content without qTrad in a real browser. Its PHP suite prepares the site, opens the gate
+                # with a fixture plugin, and cleans both away when it runs again without the flag.
+                command(php + ['tests/wordpress.php', '/site', '--prepare-browser'])
+                result = command(php + ['tests/readable-admin.php', '/site', '--prepare-browser'])
+                (output / 'readable-admin-browser-fixture.json').write_text(result.stdout)
+                result = command(['node', str(ROOT / 'tests/readable-admin.cjs'), str(output / 'readable-admin-browser-fixture.json'), axe], check=False)
+                if result.returncode:
+                    # The built-in server can leave the first request waiting past the login's time limit.
+                    (output / 'readable-admin-browser-first.stderr.log').write_text(result.stderr)
+                    result = command(php + ['tests/readable-admin.php', '/site', '--prepare-browser'])
+                    (output / 'readable-admin-browser-fixture.json').write_text(result.stdout)
+                    result = command(['node', str(ROOT / 'tests/readable-admin.cjs'), str(output / 'readable-admin-browser-fixture.json'), axe], check=False)
+                (output / 'readable-admin-browser.json').write_text(result.stdout)
+                (output / 'readable-admin-browser.stderr.log').write_text(result.stderr)
+                if result.returncode: raise RuntimeError('Readable content browser checks failed')
+                report['suites']['readable-browser'] = json.loads(result.stdout)
+                command(php + ['tests/readable-admin.php', '/site'])
+                command(php + ['tests/wordpress.php', '/site', '--prepare-browser'])
         if cell.get('browser'):
             command(['docker', 'rm', '-f', server])
             command(php + ['tests/matrix/network.php', '/site'])

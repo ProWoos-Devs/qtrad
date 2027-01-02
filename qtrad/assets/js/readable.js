@@ -9,6 +9,10 @@
     var line = document.querySelector('.qtrad-readable-progress');
     if (line) line.textContent = text;
   }
+  // Leaving the page while its other scripts are still arriving would leave them half loaded.
+  function loaded(then) {
+    if (document.readyState === 'complete') then(); else window.addEventListener('load', then);
+  }
   function run(form) {
     var data = {}, waits = 0, buttons = document.querySelectorAll('.qtrad-readable-form button');
     Array.prototype.forEach.call(form.elements, function (field) { if (field.name) data[field.name] = field.value; });
@@ -32,13 +36,13 @@
         say(result.text);
         data.op = next[data.op] || data.op;
         delete data.again;
-        if (result.finished) return window.location.replace(window.location.href.split('#')[0]);
+        if (result.finished) return loaded(function () { window.location.replace(window.location.href.split('#')[0]); });
         step();
       }).fail(function (result) { stop(result && result.text); });
     }
     step();
   }
-  Array.prototype.forEach.call(document.querySelectorAll('form[data-qtrad-run]'), function (form) {
+  Array.prototype.forEach.call(document.querySelectorAll('form[data-qtrad-run="click"], form[data-qtrad-run="auto"]'), function (form) {
     form.addEventListener('submit', function (event) {
       if (!form.checkValidity || form.checkValidity()) { event.preventDefault(); run(form); }
     });

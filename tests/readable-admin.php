@@ -45,13 +45,20 @@ qtrad_reset_config();
 $mu = $argv[1] . '/wp-content/mu-plugins/qtrad-readable-test.php';
 if (is_file($mu)) unlink($mu);
 delete_option('qtrad_test_readable'); delete_option('qtrad_readable_run'); delete_option('qtrad_readable_report'); delete_transient('qtrad_readable_lock');
+// A run for the browser that was stopped can have left the site converted: everything comes back first.
+if (qtrad_originals_table_exists()) {
+    foreach (array('qtrad_readable_restore', 'qtrad_readable_rebuild_posts') as $back) { $next = 0; do { $report = $back($next); $next = $report ? $report['next'] : 0; } while ($next); }
+}
 $wpdb->query("DROP TABLE IF EXISTS {$wpdb->prefix}qtrad_originals");
+// Left by an earlier run for the browser.
+$wpdb->query("DELETE FROM {$wpdb->posts} WHERE post_name LIKE 'qtrad-readable-%'");
+wp_cache_flush();
 wp_clear_scheduled_hook('qtrad_readable_restore_cron');
 
 function p($text) { return "<!-- wp:paragraph -->\n<p>$text</p>\n<!-- /wp:paragraph -->"; }
 function insert($title, $content, $type = 'post') {
     global $wpdb;
-    $wpdb->insert($wpdb->posts, array('post_type' => $type, 'post_title' => $title, 'post_content' => $content, 'post_excerpt' => '', 'post_status' => 'publish', 'post_author' => 1, 'post_date' => '2020-01-01 00:00:00', 'post_date_gmt' => '2020-01-01 00:00:00', 'post_modified' => '2020-01-02 00:00:00', 'post_modified_gmt' => '2020-01-02 00:00:00', 'to_ping' => '', 'pinged' => '', 'post_content_filtered' => '', 'post_name' => 'qtrad-readable-' . md5($title . $content)));
+    $wpdb->insert($wpdb->posts, array('post_type' => $type, 'post_title' => $title, 'post_content' => $content, 'post_excerpt' => '', 'post_status' => 'publish', 'post_author' => 1, 'post_date' => '2020-01-01 00:00:00', 'post_date_gmt' => '2020-01-01 00:00:00', 'post_modified' => '2020-01-02 00:00:00', 'post_modified_gmt' => '2020-01-02 00:00:00', 'to_ping' => '', 'pinged' => '', 'post_content_filtered' => '', 'post_name' => 'qtrad-readable-' . md5($title . $content . wp_rand())));
     return (int) $wpdb->insert_id;
 }
 function dump() { global $wpdb; return $wpdb->get_results("SELECT * FROM {$wpdb->posts} ORDER BY ID", ARRAY_A); }
@@ -212,6 +219,31 @@ check('Deleting everything needs the confirmation', array('qtrad_confirm', $kept
 check('WP-CLI delete-originals keeps them too, and --all asks', array(true, true, $kept), array(false !== strpos(cli('delete_originals'), 'Kept: 0 fields not restored yet, 1 entries waiting for a decision'), 0 === strpos(cli('delete_originals', array('all' => true)), 'Asked: '), copies()));
 check('M12 answered "keep": the languages stay, nothing is open', array('answer_done', true, 0, ''), array(ask(array('op' => 'answer', 'post' => $one, 'key' => $questions[0]['key'], 'answer' => 'keep'))['message'], false !== strpos(get($one), 'El camino'), copies(), phase()));
 check('After all that every post is as it was', $start, dump());
+
+// What could not be restored: a damaged original, and a post that has got the ID of another.
+qtrad_readable_begin();
+finish('convert');
+$wpdb->query($wpdb->prepare("UPDATE {$wpdb->prefix}qtrad_originals SET original = CONCAT(original, 'x') WHERE object_id = %d AND field = 'post_content'", $one));
+$wpdb->query($wpdb->prepare("UPDATE {$wpdb->posts} SET post_type = 'page', post_date = '2021-05-05 00:00:00', post_title = 'Someone else', post_content = 'Another text' WHERE ID = %d", $three));
+clean_post_cache($three);
+qtrad_readable_on_activation();
+finish('restore');
+$listed = array();
+foreach (qtrad_readable_report()['restore']['skipped'] as $skipped) $listed[$skipped[0]] = array($skipped[1], $skipped[2], $skipped[3]);
+check('A damaged original and a post with the ID of another are listed, and the run ends in the review', array(array('post_content', 'damaged', 'post'), array('', 'other', 'post'), 'review', false), array(isset($listed[$one]) ? $listed[$one] : null, isset($listed[$three]) ? $listed[$three] : null, phase(), qtrad_has_lang_tags(get($one))));
+$count = qtrad_originals_count();
+check('The damaged original is counted', 1, $count['damaged']);
+ob_start(); qtrad_readable_page(); $html = ob_get_clean();
+check('The page lists both with what can be done, and offers to delete only after a second step', array(1, 1, 1, 1, 0), array(substr_count($html, 'Rebuild from the accordions'), substr_count($html, 'It is the same post: restore it'), substr_count($html, 'It is another post: remove the old originals'), substr_count($html, 'Delete all originals…'), substr_count($html, 'qtrad_readable_delete_all')));
+$_GET['delete'] = 1; ob_start(); qtrad_readable_page(); $html = ob_get_clean(); unset($_GET['delete']);
+check('The second step has its own form, a box to tick and the number of what can be lost', array(1, 1, true), array(substr_count($html, 'name="op" value="delete_all"'), substr_count($html, 'name="confirm" value="1" required'), (bool) preg_match('/the translations of \d+ fields and entries can be lost/', $html)));
+check('Rebuilt from the accordions: the post has its languages again, the damaged original is gone', array('rebuild_done', true, true, 0), array(ask(array('op' => 'rebuild', 'post' => $one))['message'], false !== strpos(get($one), '[:de]'), false !== strpos(get($one), 'El camino'), qtrad_originals_count()['damaged']));
+check('"Another post": the old originals go, the post is not touched', array('not_same', 'Another text', array()), array(ask(array('op' => 'not_same', 'post' => $three))['message'], get($three), qtrad_originals_rows('post', $three)));
+check('Asked again it fails without harm', 'failed', ask(array('op' => 'not_same', 'post' => $three))['message']);
+check('Nothing is left, and the run has ended', array(0, ''), array(copies(), phase()));
+$wpdb->query("DELETE FROM {$wpdb->posts} WHERE ID > $first");
+foreach ($start as $post) if ($post['ID'] > $first) $wpdb->insert($wpdb->posts, $post);
+wp_cache_flush();
 
 // The second confirmation deletes.
 qtrad_readable_begin();

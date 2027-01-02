@@ -191,4 +191,5 @@ function qtrad_activate( $network_wide = false ) {
 function qtrad_deactivate() {
 	wp_clear_scheduled_hook( 'qtrad_build_language_index' );
 	wp_clear_scheduled_hook( 'qtrad_build_slug_index' );
+	wp_clear_scheduled_hook( 'qtrad_readable_restore_cron' );
 }

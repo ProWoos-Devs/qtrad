@@ -116,7 +116,7 @@ function qtrad_readable_page_load() {
 
 /** A form with one button. */
 function qtrad_readable_button( $op, $text, $fields = array(), $class = 'button', $run = '' ) {
-	echo '<form method="post" class="qtrad-readable-form" action="' . esc_url( qtrad_readable_page_url() ) . '"' . ( $run ? ' data-qtrad-run="' . esc_attr( $run ) . '"' : '' ) . '>';
+	echo '<form method="post" class="qtrad-readable-form" action="' . esc_url( qtrad_readable_page_url() ) . '" data-qtrad-run="' . esc_attr( $run ) . '">';
 	wp_nonce_field( 'qtrad_readable', '_wpnonce', false );
 	echo '<input type="hidden" name="op" value="' . esc_attr( $op ) . '" />';
 	foreach ( $fields as $name => $value ) {
@@ -148,8 +148,13 @@ function qtrad_readable_show_text( $text, $lang = '' ) {
 	}
 	$lines = qtrad_readable_lines_apart( '', $text )[1];
 	$plain = implode( "\n", $lines );
-	echo '<div class="qtrad-readable-text"' . ( $lang ? ' lang="' . esc_attr( qtrad_readable_lang_attribute( $lang ) ) . '" dir="' . esc_attr( qtrad_language_direction( $lang ) ) . '"' : '' ) . ' tabindex="0">' . esc_html( '' === $plain ? $text : $plain ) . '</div>';
-	if ( '' !== $plain && $plain !== trim( $text ) ) {
+	if ( $lang ) {
+		echo '<div class="qtrad-readable-text" lang="' . esc_attr( qtrad_readable_lang_attribute( $lang ) ) . '" dir="' . esc_attr( qtrad_language_direction( $lang ) ) . '" tabindex="0">';
+	} else {
+		echo '<div class="qtrad-readable-text" tabindex="0">';
+	}
+	echo esc_html( '' === $plain ? $text : $plain ) . '</div>';
+	if ( '' !== $plain && trim( $text ) !== $plain ) {
 		echo '<details class="qtrad-readable-html"><summary>' . esc_html__( 'Show the HTML', 'qtrad' ) . '</summary><pre tabindex="0">' . esc_html( $text ) . '</pre></details>';
 	}
 }
@@ -315,7 +320,7 @@ function qtrad_readable_question_card( $id, $stored, $question, $confirm, $after
 	} else {
 		echo '<div class="qtrad-readable-answers">';
 		foreach ( $question['answers'] as $answer ) {
-			qtrad_readable_button( 'answer', qtrad_readable_answer_words( $question, (string) $answer ), array( 'post' => $id, 'key' => $question['key'], 'answer' => $answer, 'after' => $after ), 'remove' === $answer ? 'button button-link-delete' : 'button' );
+			qtrad_readable_button( 'answer', qtrad_readable_answer_words( $question, (string) $answer ), array( 'post' => $id, 'key' => $question['key'], 'answer' => $answer, 'after' => $after ), 'remove' === $answer ? 'button qtrad-readable-remove' : 'button' );
 		}
 		echo '</div>';
 	}
@@ -395,8 +400,7 @@ function qtrad_readable_skipped_list( $skipped, $count ) {
 	echo '<details class="qtrad-readable-skipped"><summary>' . esc_html( sprintf( _n( '%d field stays as it is', '%d fields stay as they are', $count, 'qtrad' ), $count ) ) . '</summary>';
 	echo '<table class="widefat striped"><thead><tr><th scope="col">' . esc_html__( 'Post', 'qtrad' ) . '</th><th scope="col">' . esc_html__( 'Field', 'qtrad' ) . '</th><th scope="col">' . esc_html__( 'Why', 'qtrad' ) . '</th></tr></thead><tbody>';
 	foreach ( $skipped as $one ) {
-		// Post links are escaped where they are made.
-		echo '<tr><td>' . qtrad_readable_post_link( (int) $one[0] ) . '</td><td>' . esc_html( '' === $one[1] ? __( 'All', 'qtrad' ) : qtrad_readable_field_name( $one[1] ) ) . '</td><td>' . esc_html( qtrad_readable_reason( $one[2] ) ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		echo '<tr><td>' . wp_kses_post( qtrad_readable_post_link( (int) $one[0] ) ) . '</td><td>' . esc_html( '' === $one[1] ? __( 'All', 'qtrad' ) : qtrad_readable_field_name( $one[1] ) ) . '</td><td>' . esc_html( qtrad_readable_reason( $one[2] ) ) . '</td></tr>';
 	}
 	echo '</tbody></table>';
 	if ( $count > count( $skipped ) ) {
@@ -471,7 +475,7 @@ function qtrad_readable_page_ready( $report, $open ) {
 		/* translators: %d: number of posts */
 		echo '<div class="notice notice-warning inline"><p>' . esc_html( sprintf( _n( '%d post still contains language markers. It is in the list below, with the reason.', '%d posts still contain language markers. They are in the list below, with the reasons.', $left, 'qtrad' ), $left ) ) . '</p></div><ul class="ul-disc">';
 		foreach ( $figures['left'] as $id ) {
-			echo '<li>' . qtrad_readable_post_link( (int) $id ) . '</li>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped where it is made.
+			echo '<li>' . wp_kses_post( qtrad_readable_post_link( (int) $id ) ) . '</li>';
 		}
 		echo '</ul>';
 	} else {
@@ -511,7 +515,7 @@ function qtrad_readable_page_review( $report, $after, $confirm ) {
 			continue;
 		}
 		$stored = qtrad_readable_stored_post( $id );
-		echo '<article class="qtrad-readable-post"><h3>' . qtrad_readable_post_link( $id ) . '</h3>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped where it is made.
+		echo '<article class="qtrad-readable-post"><h3>' . wp_kses_post( qtrad_readable_post_link( $id ) ) . '</h3>';
 		foreach ( $questions as $question ) {
 			qtrad_readable_question_card( $id, $stored, $question, $confirm === $id . ':' . $question['key'], $after );
 			++$shown;
@@ -532,10 +536,10 @@ function qtrad_readable_page_review( $report, $after, $confirm ) {
 		echo '<h2>' . esc_html__( 'Needs a look', 'qtrad' ) . '</h2><p>' . esc_html__( 'These posts could not be restored in the last run. Their saved originals are kept.', 'qtrad' ) . '</p>';
 		echo '<table class="widefat striped"><thead><tr><th scope="col">' . esc_html__( 'Post', 'qtrad' ) . '</th><th scope="col">' . esc_html__( 'Field', 'qtrad' ) . '</th><th scope="col">' . esc_html__( 'Why', 'qtrad' ) . '</th><th scope="col">' . esc_html__( 'What you can do', 'qtrad' ) . '</th></tr></thead><tbody>';
 		foreach ( $skipped as $one ) {
-			echo '<tr><td>' . qtrad_readable_post_link( (int) $one[0] ) . '</td><td>' . esc_html( '' === $one[1] ? __( 'All', 'qtrad' ) : qtrad_readable_field_name( $one[1] ) ) . '</td><td>' . esc_html( qtrad_readable_reason( $one[2] ) ) . '</td><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped where it is made.
+			echo '<tr><td>' . wp_kses_post( qtrad_readable_post_link( (int) $one[0] ) ) . '</td><td>' . esc_html( '' === $one[1] ? __( 'All', 'qtrad' ) : qtrad_readable_field_name( $one[1] ) ) . '</td><td>' . esc_html( qtrad_readable_reason( $one[2] ) ) . '</td><td>';
 			if ( 'post' === $one[3] && 'other' === $one[2] ) {
 				qtrad_readable_button( 'same', __( 'It is the same post: restore it', 'qtrad' ), array( 'post' => $one[0] ) );
-				qtrad_readable_button( 'not_same', __( 'It is another post: remove the old originals', 'qtrad' ), array( 'post' => $one[0] ), 'button button-link-delete' );
+				qtrad_readable_button( 'not_same', __( 'It is another post: remove the old originals', 'qtrad' ), array( 'post' => $one[0] ), 'button qtrad-readable-remove' );
 			} elseif ( 'post' === $one[3] && 'damaged' === $one[2] ) {
 				qtrad_readable_button( 'rebuild', __( 'Rebuild from the accordions (gives up the damaged original)', 'qtrad' ), array( 'post' => $one[0] ) );
 			} else {
@@ -585,5 +589,5 @@ function qtrad_readable_page_delete( $second ) {
 	echo '<p><strong>' . esc_html__( 'The originals listed above may be the only copy of translations.', 'qtrad' ) . '</strong> ' . esc_html__( 'Deleting them cannot be undone. The posts stay as they are now.', 'qtrad' ) . '</p>';
 	/* translators: %d: number of fields and entries */
 	echo '<p><label><input type="checkbox" name="confirm" value="1" required /> ' . esc_html( sprintf( __( 'I understand that the translations of %d fields and entries can be lost.', 'qtrad' ), $needed ) ) . '</label></p>';
-	echo '<button type="submit" class="button button-link-delete">' . esc_html__( 'Delete all originals for good', 'qtrad' ) . '</button> <a class="button" href="' . esc_url( qtrad_readable_page_url() ) . '">' . esc_html__( 'Cancel', 'qtrad' ) . '</a></form>';
+	echo '<button type="submit" class="button qtrad-readable-remove">' . esc_html__( 'Delete all originals for good', 'qtrad' ) . '</button> <a class="button" href="' . esc_url( qtrad_readable_page_url() ) . '">' . esc_html__( 'Cancel', 'qtrad' ) . '</a></form>';
 }

@@ -1,5 +1,7 @@
 .qtrad-readable-form { display:inline-block; margin:0 8px 8px 0; }
 .qtrad-readable .button, .qtrad-readable-dialog .button { min-height:44px; line-height:42px; white-space:normal; }
+.qtrad-readable .button.qtrad-readable-remove { color:#8a2424; border-color:#8a2424; background:#fff; }
+.qtrad-readable .button.qtrad-readable-remove:hover, .qtrad-readable .button.qtrad-readable-remove:focus { color:#fff; background:#8a2424; border-color:#8a2424; }
 .qtrad-readable-answers { display:flex; flex-wrap:wrap; align-items:flex-start; gap:0 4px; margin-block:12px 0; }
 .qtrad-readable-status:empty { display:none; }
 .qtrad-readable-status, .qtrad-readable-progress { font-weight:600; }

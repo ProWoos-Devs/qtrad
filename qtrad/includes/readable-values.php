@@ -70,7 +70,7 @@ function qtrad_readable_value_is_raw( $kind, $row ) {
 		$raw = ! in_array( $name, array( 'blogname', 'blogdescription' ), true ) && qtrad_option_is_raw( $name );
 	} else {
 		$raw = '' !== $name && ( 0 === strpos( $name, '_qtrad_' ) || 'qtrad_language' === $name || (bool) preg_match( '/(?:api_key|apikey|secret|token|password|credential)/i', $name ) );		// WooCommerce finds the attributes of a variation by their names and values as they are stored.
-		$raw = $raw || ( 'postmeta' === $kind && ( '_product_attributes' === $name || ( 0 === strpos( $name, 'attribute_' ) && 'product_variation' === get_post_type( (int) $row['post_id'] ) ) ) );
+		$raw = $raw || ( 'postmeta' === $kind && ( '_product_attributes' === $name || '_default_attributes' === $name || ( 0 === strpos( $name, 'attribute_' ) && 'product_variation' === get_post_type( (int) $row['post_id'] ) ) ) );
 	}
 	/**
 	 * Whether a value keeps its language markers when the content is made readable.
@@ -98,7 +98,11 @@ function qtrad_readable_value_text( $value, $default, $enabled ) {
 	$found  = array();
 	qtrad_split_blocks( $blocks, $enabled, $found, false );
 	$found = array_values( array_intersect( $enabled, array_keys( array_filter( $found ) ) ) );
-	$main  = $found && ! in_array( $default, $found, true ) ? $found[0] : $default;
+	if ( ! $found ) {
+		// No language of this site: "{:id}" in an address, "[:to]" in code, or a text in a language that is not enabled.
+		return 'languages';
+	}
+	$main  = in_array( $default, $found, true ) ? $default : $found[0];
 	return array( 'text' => qtrad_readable_text( $blocks, $main )['text'], 'language' => $main );
 }
 
@@ -211,6 +215,12 @@ function qtrad_readable_value( $kind, $row ) {
 	$default = qtrad_default_language();
 	$enabled = array_values( qtrad_enabled_languages() );
 	$map     = array( 'languages' => $enabled, 'name' => qtrad_readable_value_name( $row ) );
+	foreach ( array( 'post_id', 'term_id', 'user_id' ) as $owner ) {
+		if ( isset( $row[ $owner ] ) && isset( $row['meta_key'] ) ) {
+			// A plugin that deletes a field and adds it again gives it a new ID.
+			$map['owner'] = (int) $row[ $owner ];
+		}
+	}
 	if ( 'switcher' === $kind ) {
 		return 'publish' === $row['value'] ? array( 'value' => 'draft', 'language' => $default, 'map' => $map ) : null;
 	}
@@ -319,9 +329,61 @@ function qtrad_readable_value_replace( $kind, $def, $id, $old, $new, $token ) {
 	// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table and columns come from qtrad_readable_value_kinds().
 	$changed = qtrad_originals_query( $wpdb->prepare( "UPDATE {$def['table']} SET {$def['column']} = %s WHERE {$def['id']} = %d", $new, $id ) . qtrad_readable_value_where( $def, $old ) . $wpdb->prepare( " AND EXISTS (SELECT 1 FROM {$wpdb->prefix}qtrad_originals copies WHERE copies.object_type = %s AND copies.object_id = %d AND copies.token = %s LOCK IN SHARE MODE)", $kind, $id, $token ) );
 	if ( $changed ) {
+		$stored = qtrad_readable_value_stored( $def, $id );
+		if ( $stored && $stored['value'] !== $new && 'switcher' !== $kind ) {
+			// The column is too short for it, or cannot hold one of its characters, and the server has cut it. Back to what was there.
+			qtrad_originals_query( $wpdb->prepare( "UPDATE {$def['table']} SET {$def['column']} = %s WHERE {$def['id']} = %d", $old, $id ) . qtrad_readable_value_where( $def, $stored['value'] ) );
+			qtrad_readable_value_clean( $kind, $def, $id );
+			throw new Qtrad_Readable_Stop( 'large' );
+		}
 		qtrad_readable_value_clean( $kind, $def, $id );
 	}
 	return $changed;
+}
+
+/**
+ * The row a value lives in now, when a plugin has deleted it and added it again with the same text: the same name
+ * and owner, the readable text, no copy of its own, and only one like it.
+ *
+ * @param array $row The copy.
+ * @return int ID of the row, 0 without one.
+ * @throws Qtrad_Readable_Stop When the database cannot be read.
+ */
+function qtrad_readable_value_successor( $kind, $def, $row ) {
+	global $wpdb;
+	$map  = json_decode( $row['map'], true );
+	$name = is_array( $map ) && isset( $map['name'] ) ? (string) $map['name'] : '';
+	if ( '' === $name || ! in_array( $kind, array( 'option', 'postmeta', 'termmeta', 'usermeta' ), true ) || ( 'option' !== $kind && empty( $map['owner'] ) ) ) {
+		return 0;
+	}
+	$owner = array( 'postmeta' => 'post_id', 'termmeta' => 'term_id', 'usermeta' => 'user_id' );
+	$where = 'option' === $kind ? $wpdb->prepare( 'option_name = %s', $name ) : $wpdb->prepare( "meta_key = %s AND {$owner[ $kind ]} = %d", $name, $map['owner'] );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table and columns come from qtrad_readable_value_kinds().
+	$ids = $wpdb->get_col( "SELECT {$def['id']} FROM {$def['table']} WHERE $where" . qtrad_readable_value_where( $def, $row['written'] ) . $wpdb->prepare( " AND NOT EXISTS (SELECT 1 FROM {$wpdb->prefix}qtrad_originals copies WHERE copies.object_type = %s AND copies.object_id = {$def['id']}) LIMIT 2", $kind ) );
+	if ( '' !== $wpdb->last_error ) {
+		throw new Qtrad_Readable_Stop( 'database' );
+	}
+	return 1 === count( $ids ) ? (int) $ids[0] : 0;
+}
+
+/**
+ * Hand the copy of a value that is gone to the row that has taken its place.
+ *
+ * @return int ID of that row, 0 when there is none.
+ * @throws Qtrad_Readable_Stop When another run takes over, or on a database error.
+ */
+function qtrad_readable_value_follow( $kind, $def, $row ) {
+	global $wpdb;
+	$id = qtrad_readable_value_successor( $kind, $def, $row );
+	if ( ! $id ) {
+		return 0;
+	}
+	$hash = qtrad_originals_map_hash( array( 'object_id' => $id ) + $row );
+	if ( ! qtrad_originals_query( $wpdb->prepare( "UPDATE IGNORE {$wpdb->prefix}qtrad_originals SET object_id = %d, map_hash = %s WHERE id = %d AND token = %s", $id, $hash, $row['id'], $row['token'] ) ) ) {
+		qtrad_originals_check( array( $row ) );
+		return 0;
+	}
+	return $id;
 }
 
 /** After a value was written past WordPress: nothing may go on showing the old one. */
@@ -335,12 +397,17 @@ function qtrad_readable_value_clean( $kind, $def, $id ) {
 	}
 	switch ( $kind ) {
 		case 'term':
-			clean_term_cache( $id );
-			break;
 		case 'taxonomy':
-			if ( $row ) {
-				clean_term_cache( (int) $row['term_id'], $row['taxonomy'] );
+			// Not clean_term_cache(): it deletes the option with the hierarchy of the taxonomy, which comes back with another ID.
+			$term = 'term' === $kind ? $id : ( $row ? (int) $row['term_id'] : 0 );
+			if ( $term ) {
+				wp_cache_delete( $term, 'terms' );
 			}
+			if ( $row && isset( $row['taxonomy'] ) ) {
+				wp_cache_delete( 'all_ids', $row['taxonomy'] );
+				wp_cache_delete( 'get', $row['taxonomy'] );
+			}
+			wp_cache_set( 'last_changed', microtime(), 'terms' );
 			break;
 		case 'termmeta':
 		case 'postmeta':
@@ -515,7 +582,8 @@ function qtrad_readable_value_undo( $kind, $id ) {
 	}
 	$stored = qtrad_readable_value_stored( $def, $id );
 	if ( ! $stored ) {
-		return 'deleted';
+		$moved = qtrad_readable_value_follow( $kind, $def, $row );
+		return $moved ? qtrad_readable_value_undo( $kind, $moved ) : 'deleted';
 	}
 	$goal = $row['original'];
 	if ( $stored['value'] === $row['written'] ) {
@@ -645,7 +713,8 @@ function qtrad_readable_value_merged( $original, $written, $current, $default, $
 	$decoded = $depth < 5 ? qtrad_readable_value_decode( $original ) : null;
 	if ( null === $decoded ) {
 		$text   = qtrad_readable_value_text( $original, $default, $enabled );
-		$result = is_array( $text ) ? qtrad_readable_value_put( $original, $text['language'], $current ) : null;
+		// Data where a text was is no edit of that text.
+		$result = is_array( $text ) && null === qtrad_readable_value_decode( $current ) ? qtrad_readable_value_put( $original, $text['language'], $current ) : null;
 		if ( null === $result ) {
 			throw new Qtrad_Readable_Stop( 'asked' );
 		}
@@ -699,8 +768,12 @@ function qtrad_readable_value_merged_data( $original, $written, $current, $defau
 	$old = $is_object ? get_object_vars( $original ) : $original;
 	$was = $is_object ? get_object_vars( $written ) : $written;
 	$now = $is_object ? get_object_vars( $current ) : $current;
+	$numbered = function ( $data ) { return ! array_filter( array_keys( $data ), 'is_string' ); };
 	if ( ! $is_object && qtrad_readable_value_is_list( $old ) && qtrad_readable_value_is_list( $now ) ) {
 		$result = qtrad_readable_value_merged_list( $old, $was, $now, $default, $enabled, $depth );
+	} elseif ( ! $is_object && $old && $now && $numbered( $old ) && $numbered( $now ) && array_keys( $old ) === array_keys( $was ) && array_keys( $old ) !== array_keys( $now ) ) {
+		// Numbers that are not the same ones any more: a list that was counted again. Its items are found as in a list.
+		$result = array_combine( array_keys( $now ), qtrad_readable_value_merged_list( array_values( $old ), array_values( $was ), array_values( $now ), $default, $enabled, $depth ) );
 	} else {
 		// By key. What was added without qTrad stays, and what was removed stays away.
 		$result = array();
@@ -748,7 +821,8 @@ function qtrad_readable_value_merged_list( $old, $was, $now, $default, $enabled,
 		// Edited or new items, and items with translations that were not found: by what they call themselves.
 		$names = array();
 		foreach ( $left as $place => $item ) {
-			$name = qtrad_readable_value_item_id( $item );
+			// As it is called without qTrad: a name can have languages.
+			$name = qtrad_readable_value_item_id( array_key_exists( $place, $was ) ? $was[ $place ] : $item );
 			if ( null === $name || isset( $names[ $name ] ) ) {
 				if ( qtrad_readable_value_data_is_marked( $item ) ) {
 					throw new Qtrad_Readable_Stop( 'asked' );
@@ -772,7 +846,12 @@ function qtrad_readable_value_merged_list( $old, $was, $now, $default, $enabled,
 				throw new Qtrad_Readable_Stop( 'asked' );
 			} else {
 				$result[ $index ] = $now[ $index ];
+				$new              = true;
 			}
+		}
+		if ( ! empty( $new ) && qtrad_readable_value_data_is_marked( $left ) ) {
+			// A new item, and an item with translations that is gone: it can be that one under another name.
+			throw new Qtrad_Readable_Stop( 'asked' );
 		}
 	} else {
 		foreach ( $open as $index ) {
@@ -817,6 +896,10 @@ function qtrad_readable_value_try_restore( $kind, $id ) {
 		}
 		$stored = qtrad_readable_value_stored( $def, $id );
 		if ( ! $stored ) {
+			$moved = qtrad_readable_value_follow( $kind, $def, $row );
+			if ( $moved ) {
+				return qtrad_readable_value_try_restore( $kind, $moved );
+			}
 			// Perhaps it is only being imported. The copy goes with "Delete originals".
 			return 'deleted';
 		}
@@ -844,7 +927,9 @@ function qtrad_readable_value_try_restore( $kind, $id ) {
 			return 'review';
 		}
 		if ( 'restoring' === $row['state'] ) {
-			if ( $current === $row['restored'] || ( $current !== $row['edited'] && qtrad_has_lang_tags( $row['restored'] ) && qtrad_has_lang_tags( $current ) ) ) {
+			// Not the beginning of it only: a column that was too short for it.
+			$cut = strlen( $current ) < strlen( $row['restored'] ) && 0 === strpos( $row['restored'], $current );
+			if ( $current === $row['restored'] || ( $current !== $row['edited'] && ! $cut && qtrad_has_lang_tags( $row['restored'] ) && qtrad_has_lang_tags( $current ) ) ) {
 				// Written before the run was stopped, and perhaps edited since with its languages.
 				return qtrad_readable_value_finish( $kind, $def, $row, $current );
 			}
@@ -1135,7 +1220,14 @@ function qtrad_readable_values_count( $delete = false ) {
 			} catch ( Qtrad_Readable_Stop $stop ) {
 				return false;
 			}
-			if ( ! $stored || ( 'saved' === $row['state'] && $stored['value'] !== $row['written'] && ( 'switcher' === $row['object_type'] || ! qtrad_has_lang_tags( $row['original'] ) || qtrad_has_lang_tags( $stored['value'] ) ) ) ) {
+			try {
+				$moved = ! $stored && $def && qtrad_readable_value_successor( $row['object_type'], $def, $row );
+			} catch ( Qtrad_Readable_Stop $stop ) {
+				return false;
+			}
+			if ( $moved ) {
+				++$count['waiting'];
+			} elseif ( ! $stored || ( 'saved' === $row['state'] && $stored['value'] !== $row['written'] && ( 'switcher' === $row['object_type'] || ! qtrad_has_lang_tags( $row['original'] ) || qtrad_has_lang_tags( $stored['value'] ) ) ) ) {
 				++$count['other'];
 				if ( $delete ) {
 					try {
@@ -1185,7 +1277,7 @@ function qtrad_readable_unchanged() {
 	}
 	// WooCommerce finds a variation by the stored name of its attribute, so these keep their markers.
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- A count for the report.
-	$attributes = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->postmeta} m JOIN {$wpdb->posts} p ON p.ID = m.post_id WHERE p.post_type <> 'revision' AND ( m.meta_key = '_product_attributes' OR ( m.meta_key LIKE 'attribute\\_%' AND p.post_type = 'product_variation' ) ) AND ( INSTR(m.meta_value, '[:') OR INSTR(m.meta_value, '{:') OR INSTR(m.meta_value, '<!--:') )" );
+	$attributes = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->postmeta} m JOIN {$wpdb->posts} p ON p.ID = m.post_id WHERE p.post_type <> 'revision' AND ( m.meta_key IN ('_product_attributes', '_default_attributes') OR ( m.meta_key LIKE 'attribute\\_%' AND p.post_type = 'product_variation' ) ) AND ( INSTR(m.meta_value, '[:') OR INSTR(m.meta_value, '{:') OR INSTR(m.meta_value, '<!--:') )" );
 	if ( '' !== $wpdb->last_error ) {
 		return false;
 	}

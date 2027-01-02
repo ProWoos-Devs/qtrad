@@ -642,6 +642,7 @@ function qtrad_readable_say( $code ) {
 		'large'           => __( 'too large to be converted safely', 'qtrad' ),
 		'encoding'        => __( 'contains characters that cannot be read as text', 'qtrad' ),
 		'structured'      => __( 'holds data, not text', 'qtrad' ),
+		'languages'       => __( 'has no text in a language of this site', 'qtrad' ),
 		'markup'          => __( 'an element or a block is not closed', 'qtrad' ),
 		'markers'         => __( 'language markers would be left', 'qtrad' ),
 		'pending'         => __( 'an older original waits to be brought back', 'qtrad' ),

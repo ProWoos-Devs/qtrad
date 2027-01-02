@@ -38,7 +38,7 @@ check('Text: shared parts stay', array('text' => 'Price: ten €', 'language' =>
 check('Text: without the default language the first enabled one with text', array('text' => 'Hallo', 'language' => 'de'), qtrad_readable_value_text('[:de]Hallo[:es]Hola[:]', 'en', $en));
 check('Text: comment markers', array('text' => 'Hello', 'language' => 'en'), qtrad_readable_value_text('<!--:en-->Hello<!--:--><!--:de-->Hallo<!--:-->', 'en', $en));
 check('Text: swirly markers', array('text' => 'Hello', 'language' => 'en'), qtrad_readable_value_text('{:en}Hello{:de}Hallo{:}', 'en', $en));
-check('Text: a disabled language is never shown', array('text' => '', 'language' => 'en'), qtrad_readable_value_text('[:fr]Bonjour[:]', 'en', $en));
+check('Text: without a language of this site it stays as it is', 'languages', qtrad_readable_value_text('[:fr]Bonjour[:]', 'en', $en));
 check('Text: broken encoding stays', 'encoding', qtrad_readable_value_text("[:en]a\xff[:de]b[:]", 'en', $en));
 
 $plain = function($value) use ($en) { try { return qtrad_readable_value_plain($value, 'en', $en); } catch (Qtrad_Readable_Stop $stop) { return array($stop->getMessage()); } };
@@ -118,9 +118,10 @@ function clean_up() {
     if ($menu) wp_delete_nav_menu($menu->term_id);
     $term = get_term_by('slug', 'audit-values-news', 'category');
     if ($term) wp_delete_term($term->term_id, 'category');
+    foreach (array('audit-values-cat' => 'category', 'audit-values-long' => 'post_tag') as $slug => $tax) { $term = get_term_by('slug', $slug, $tax); if ($term) wp_delete_term($term->term_id, $tax); }
     $user = get_user_by('login', 'audit_values_user');
     if ($user) wp_delete_user($user->ID);
-    $wpdb->query("DELETE FROM {$wpdb->options} WHERE option_name IN ('audit_values_option', 'widget_audit_values', 'audit_values_api_key', 'qtrad_audit_own', 'audit_values_list')");
+    $wpdb->query("DELETE FROM {$wpdb->options} WHERE option_name IN ('audit_values_option', 'audit_values_again', 'widget_audit_values', 'audit_values_api_key', 'qtrad_audit_own', 'audit_values_list')");
     wp_cache_flush();
 }
 clean_up();
@@ -391,6 +392,69 @@ update_option('qtranslate_enabled_languages', array('en', 'de')); qtrad_reset_co
 $restored = everything('qtrad_readable_values_restore');
 check('M20 and M23: a new value is not touched, and a language disabled since is restored and stays stored', array('Written without qTrad', T('Field', 'Feld', 'Campo'), 0), array(get_post_meta($post, 'audit_new', true), value('postmeta', $field), (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}qtrad_originals")));
 update_option('qtranslate_enabled_languages', array('en', 'de', 'es')); qtrad_reset_config();
+
+// After review 35 of the single values.
+check('What only looks like markers stays: an address, code, a pattern in data', array(array('languages'), array('languages'), array('languages')), array($plain('/user/{:id}/edit'), $plain('items[:to]; rest = items[:in] + 1'), $plain(serialize(array('pattern' => '/shop/{:id}/{:tab}')))));
+$r35_rows = array(array('name' => T('Size', 'Größe'), 'value' => T('Big', 'Groß'), 'age' => 3), array('name' => T('Color', 'Farbe'), 'value' => T('Red', 'Rot'), 'age' => 4));
+$r35_want = $r35_rows; $r35_want[1]['value'] = T('Crimson', 'Rot');
+check('M18: rows told apart by a name with languages, a value of one edited', array('value' => serialize($r35_want), 'asked' => false), $merge(serialize($r35_rows), serialize(array(array('name' => 'Size', 'value' => 'Big', 'age' => 3), array('name' => 'Color', 'value' => 'Crimson', 'age' => 4)))));
+$r35_want = $r35_rows; $r35_want[1]['age'] = 5;
+check('M18: the same, a number of one row edited', array('value' => serialize($r35_want), 'asked' => false), $merge(serialize($r35_rows), serialize(array(array('name' => 'Size', 'value' => 'Big', 'age' => 3), array('name' => 'Color', 'value' => 'Red', 'age' => 5)))));
+check('M18: the same as JSON', array('value' => json_encode($r35_want), 'asked' => false), $merge(json_encode($r35_rows), json_encode(array(array('name' => 'Size', 'value' => 'Big', 'age' => 3), array('name' => 'Color', 'value' => 'Red', 'age' => 5)))));
+check('M18: a row under another name while one with languages is gone is asked about', array('value' => serialize($r35_rows), 'asked' => true), $merge(serialize($r35_rows), serialize(array(array('name' => 'Size', 'value' => 'Big', 'age' => 3), array('name' => 'Colour', 'value' => 'Red', 'age' => 4)))));
+$r35_keys = array(1 => T('First', 'Erstes'), 2 => T('Second', 'Zweites'), 3 => T('Third', 'Drittes'));
+check('M18: numbered from one, the first removed and the rest counted again: each keeps its own languages', array('value' => serialize(array(1 => T('Second', 'Zweites'), 2 => T('Third', 'Drittes'))), 'asked' => false), $merge(serialize($r35_keys), serialize(array(1 => 'Second', 2 => 'Third'))));
+check('M18: a list with a gap saved without it', array('value' => serialize(array(T('First', 'Erstes'), T('Second', 'Zweites'), T('Third', 'Drittes'))), 'asked' => false), $merge(serialize(array(0 => T('First', 'Erstes'), 2 => T('Second', 'Zweites'), 3 => T('Third', 'Drittes'))), serialize(array('First', 'Second', 'Third'))));
+check('M18: numbered items, one edited and counted again, is asked about', array('value' => serialize($r35_keys), 'asked' => true), $merge(serialize($r35_keys), serialize(array(1 => 'Second one', 2 => 'Third'))));
+check('M17: data where a text was is asked about', array(array('value' => T('Hello', 'Hallo'), 'asked' => true), array('value' => T('Hello', 'Hallo'), 'asked' => true)), array($merge(T('Hello', 'Hallo'), serialize(array('a' => 1))), $merge(T('Hello', 'Hallo'), '{"a":1}')));
+$r35_one = function($kind, $id, $steps) { $def = qtrad_readable_value_kind($kind); $out = array(); foreach ($steps as $step) { try { $out[] = 'save' === $step ? qtrad_readable_value_save($kind, qtrad_readable_value_stored($def, $id)) : ('write' === $step ? qtrad_readable_value_write($kind, $id) : ('undo' === $step ? qtrad_readable_value_undo($kind, $id) : qtrad_readable_value_restore($kind, $id)['state'])); } catch (Qtrad_Readable_Stop $stop) { $out[] = 'stop ' . $stop->getMessage(); } } return $out; };
+// A name that gets too long for its column.
+$r35_long = '[:en]' . str_repeat('a', 60) . '[:de]' . str_repeat('b', 60) . '[:es]' . str_repeat('c', 60) . '[:]';
+$r35_term = wp_insert_term('audit values long', 'post_tag', array('slug' => 'audit-values-long'));
+$r35_term = (int) $r35_term['term_id'];
+$wpdb->update($wpdb->terms, array('name' => $r35_long), array('term_id' => $r35_term));
+$r35_steps = $r35_one('term', $r35_term, array('save', 'write'));
+$wpdb->update($wpdb->terms, array('name' => str_repeat('a', 60) . ' and ten more'), array('term_id' => $r35_term));
+$r35_steps = array_merge($r35_steps, $r35_one('term', $r35_term, array('restore', 'restore')));
+$r35_count = qtrad_readable_values_count(true);
+check('A name that would not fit into its column with its languages: the edited name stays, nothing is cut, the copy stays', array(array('', '', 'large', 'large'), str_repeat('a', 60) . ' and ten more', $r35_long, 0), array($r35_steps, value('term', $r35_term), copyrow('term', $r35_term)['original'] ?? null, $r35_count['other']));
+$wpdb->update($wpdb->terms, array('name' => str_repeat('a', 60)), array('term_id' => $r35_term));
+check('  and with the name as it was made readable it comes back', array(array('done'), $r35_long, null), array($r35_one('term', $r35_term, array('restore')), value('term', $r35_term), copyrow('term', $r35_term)));
+wp_delete_term($r35_term, 'post_tag');
+// Deleted and added again with the same text: another row.
+$r35_post = (int) wp_insert_post(array('post_type' => 'post', 'post_status' => 'publish', 'post_title' => 'Audit values'));
+add_option('audit_values_again', T('Again', 'Nochmal', 'Otra vez'));
+add_post_meta($r35_post, 'audit_again', wp_slash(T('Field again', 'Feld nochmal')));
+add_post_meta($r35_post, 'audit_undo', wp_slash(T('Undo again', 'Zurück nochmal')));
+$r35_ids = array('option' => (int) $wpdb->get_var("SELECT option_id FROM {$wpdb->options} WHERE option_name = 'audit_values_again'"), 'postmeta' => meta_id('postmeta', 'post_id', $r35_post, 'audit_again'), 'undo' => meta_id('postmeta', 'post_id', $r35_post, 'audit_undo'));
+$r35_steps = array($r35_one('option', $r35_ids['option'], array('save', 'write')), $r35_one('postmeta', $r35_ids['postmeta'], array('save', 'write')), $r35_one('postmeta', $r35_ids['undo'], array('save', 'write')));
+delete_option('audit_values_again'); add_option('audit_values_again', 'Again');
+delete_post_meta($r35_post, 'audit_again'); add_post_meta($r35_post, 'audit_again', 'Field again');
+delete_post_meta($r35_post, 'audit_undo'); add_post_meta($r35_post, 'audit_undo', 'Undo again');
+$r35_count = qtrad_readable_values_count(true);
+check('A value deleted and added again with the same text: "Delete originals" leaves its copy', array(0, 3), array($r35_count['other'], (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}qtrad_originals WHERE object_type IN ('option', 'postmeta')")));
+$r35_steps[] = $r35_one('option', $r35_ids['option'], array('restore')); $r35_steps[] = $r35_one('postmeta', $r35_ids['postmeta'], array('restore')); $r35_steps[] = $r35_one('postmeta', $r35_ids['undo'], array('undo'));
+wp_cache_flush();
+check('  and its languages come back in the new row, by restoring and by undoing', array(array(array('', ''), array('', ''), array('', ''), array('done'), array('done'), array('')), T('Again', 'Nochmal', 'Otra vez'), T('Field again', 'Feld nochmal'), T('Undo again', 'Zurück nochmal'), 0), array($r35_steps, get_option('audit_values_again'), get_post_meta($r35_post, 'audit_again', true), get_post_meta($r35_post, 'audit_undo', true), (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}qtrad_originals WHERE object_type IN ('option', 'postmeta')")));
+$wpdb->update($wpdb->options, array('option_value' => T('Again', 'Nochmal', 'Otra vez')), array('option_name' => 'audit_values_again')); wp_cache_flush();
+$r35_ids['option'] = (int) $wpdb->get_var("SELECT option_id FROM {$wpdb->options} WHERE option_name = 'audit_values_again'");
+$r35_one('option', $r35_ids['option'], array('save', 'write'));
+delete_option('audit_values_again'); add_option('audit_values_again', 'Again, edited');
+check('A value deleted and added again with another text: listed as deleted, the copy is kept until somebody deletes the originals', array(array('deleted'), 1), array($r35_one('option', $r35_ids['option'], array('restore')), (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}qtrad_originals WHERE object_type = 'option' AND object_id = {$r35_ids['option']}")));
+$wpdb->query("DELETE FROM {$wpdb->prefix}qtrad_originals WHERE object_type = 'option' AND object_id = {$r35_ids['option']}"); delete_option('audit_values_again');
+// The attributes a product starts with are matched against those of its variations.
+add_post_meta($r35_post, '_default_attributes', wp_slash(array('x' => T('Small', 'Klein'))));
+check('The default attributes of a product stay as they are', 'raw', qtrad_readable_value('postmeta', qtrad_readable_value_stored(qtrad_readable_value_kind('postmeta'), meta_id('postmeta', 'post_id', $r35_post, '_default_attributes'))));
+wp_delete_post($r35_post, true);
+// The option with the hierarchy of a taxonomy keeps its row.
+$r35_cat = wp_insert_term('audit values cat', 'category', array('slug' => 'audit-values-cat', 'description' => 'x'));
+$wpdb->update($wpdb->terms, array('name' => T('Cat', 'Katze')), array('term_id' => $r35_cat['term_id'])); $wpdb->update($wpdb->term_taxonomy, array('description' => T('About', 'Über')), array('term_taxonomy_id' => $r35_cat['term_taxonomy_id'])); clean_term_cache($r35_cat['term_id'], 'category'); _get_term_hierarchy('category');
+$r35_option = $wpdb->get_row("SELECT option_id, option_value FROM {$wpdb->options} WHERE option_name = 'category_children'", ARRAY_A);
+$r35_steps = array($r35_one('term', (int) $r35_cat['term_id'], array('save', 'write')), $r35_one('taxonomy', (int) $r35_cat['term_taxonomy_id'], array('save', 'write')));
+$r35_name = array(get_term((int) $r35_cat['term_id'], 'category')->name, get_term((int) $r35_cat['term_id'], 'category', OBJECT, 'raw')->description);
+$r35_steps[] = $r35_one('term', (int) $r35_cat['term_id'], array('restore')); $r35_steps[] = $r35_one('taxonomy', (int) $r35_cat['term_taxonomy_id'], array('restore'));
+check('A category made readable and restored: the caches follow, and the option with the hierarchy keeps its row', array(array(array('', ''), array('', ''), array('done'), array('done')), array('Cat', 'About'), true, T('Cat', 'Katze')), array($r35_steps, $r35_name, null !== $r35_option && $r35_option === $wpdb->get_row("SELECT option_id, option_value FROM {$wpdb->options} WHERE option_name = 'category_children'", ARRAY_A), value('term', (int) $r35_cat['term_id'])));
+wp_delete_term((int) $r35_cat['term_id'], 'category');
 
 // What is not made readable is named.
 $wpdb->query("CREATE TABLE {$wpdb->prefix}audit_other (id int NOT NULL AUTO_INCREMENT, title varchar(100) NOT NULL, body longtext NOT NULL, n int NOT NULL, PRIMARY KEY (id))");

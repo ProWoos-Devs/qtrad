@@ -845,7 +845,10 @@ function qtrad_readable_value_merged( $original, $written, $current, $default, $
 	// One count for the whole value, also for data that stands in it as text: a value inside another one looks at the same places.
 	$outer = empty( $GLOBALS['qtrad_readable_value_texts'] );
 	if ( $outer ) {
-		$GLOBALS['qtrad_readable_value_texts'][] = array( qtrad_readable_value_texts( $decoded['data'], $was['data'] ), qtrad_readable_value_strings( $was['data'] ), qtrad_readable_value_strings( $now['data'] ) );
+		// Counted twice: with what stands in encoded texts, and without. A word that only an encoded text has lost does not
+		// make a text that went to another key look deleted.
+		$plain                                   = array( array(), array() );
+		$GLOBALS['qtrad_readable_value_texts'][] = array( qtrad_readable_value_texts( $decoded['data'], $was['data'] ), qtrad_readable_value_strings( $was['data'] ), qtrad_readable_value_strings( $now['data'] ), qtrad_readable_value_strings( $was['data'], $plain[0], 5 ), qtrad_readable_value_strings( $now['data'], $plain[1], 5 ) );
 	}
 	try {
 		$merged = qtrad_readable_value_merged_data( $decoded['data'], $was['data'], $now['data'], $default, $enabled, $depth );
@@ -898,7 +901,11 @@ function qtrad_readable_value_strings( $data, &$texts = array(), $depth = 0 ) {
 /** Whether a readable text that is gone from its place stands somewhere else in the data now. */
 function qtrad_readable_value_went( $text ) {
 	$known = empty( $GLOBALS['qtrad_readable_value_texts'] ) ? null : end( $GLOBALS['qtrad_readable_value_texts'] );
-	return $known && '' !== trim( $text ) && isset( $known[2][ $text ] ) && $known[2][ $text ] >= ( isset( $known[1][ $text ] ) ? $known[1][ $text ] : 0 );
+	if ( ! $known || '' === trim( $text ) || ! isset( $known[2][ $text ] ) ) {
+		return false;
+	}
+	$count = function ( $list ) use ( $text ) { return isset( $list[ $text ] ) ? $list[ $text ] : 0; };
+	return $count( $known[2] ) >= $count( $known[1] ) || ( $count( $known[4] ) && $count( $known[4] ) >= $count( $known[3] ) );
 }
 
 /**
@@ -979,7 +986,7 @@ function qtrad_readable_value_merged_data( $original, $written, $current, $defau
 		}
 		foreach ( $now as $key => $item ) {
 			$hash = qtrad_readable_value_hash( $item );
-			if ( isset( $places[ $hash ] ) && array_diff( $places[ $hash ], array( $key ) ) && ! ( array_key_exists( $key, $was ) && qtrad_readable_value_same( $item, $was[ $key ] ) ) ) {
+			if ( isset( $places[ $hash ] ) && ( count( $places[ $hash ] ) > 1 || $places[ $hash ][0] !== $key ) && ! ( array_key_exists( $key, $was ) && qtrad_readable_value_same( $item, $was[ $key ] ) ) ) {
 				return true;
 			}
 		}

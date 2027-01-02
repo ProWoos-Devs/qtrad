@@ -495,6 +495,13 @@ check('Review 40: the titles exchanged between two rows that are JSON texts insi
 check('  a text outside exchanged with one inside a JSON text: asked; one title edited inside its JSON row: merged', array(true, array('value' => serialize(array(12 => wp_json_encode(array('title' => T('Sale now', 'Angebot'), 'price' => 5)), 15 => $r40_rows[15])), 'asked' => false)), array(
     $merge(serialize(array('title' => T('Sale', 'Angebot'), 'data' => wp_json_encode(array('heading' => T('New', 'Neu'))))), serialize(array('title' => 'New', 'data' => wp_json_encode(array('heading' => 'Sale')))))['asked'],
     $merge(serialize($r40_rows), serialize(array(12 => wp_json_encode(array('title' => 'Sale now', 'price' => 5)), 15 => wp_json_encode(array('title' => 'New', 'price' => 7)))))));
+// After review 41: a text that went to another key while an encoded text with the same word was removed or edited.
+check('Review 41: a title renamed to another key while a JSON text with the same word goes or changes: asked', array(true, true), array(
+    $merge(wp_json_encode(array('a' => wp_json_encode(array(T('Hello', 'Hallo'))), 'b' => T('Hello', 'Hallo'))), wp_json_encode(array('c' => 'Hello')))['asked'],
+    $merge(serialize(array('cache' => wp_json_encode(array('title' => 'Hello')), 'b' => T('Hello', 'Hallo'))), serialize(array('cache' => wp_json_encode(array('title' => 'Hi')), 'c' => 'Hello')))['asked']));
+$r41_flags = array(1 => T('New', 'Neu')); for ($i = 1; $i <= 20000; $i++) $r41_flags[$i * 3] = 1; $r41_now = array(1 => 'New') + $r41_flags; $r41_now[70000] = 1;
+$r41_start = microtime(true); $r41_m = $merge(serialize($r41_flags), serialize($r41_now));
+check('  twenty thousand equal items under IDs and one more added: merged, in less than five seconds', array(false, true, true), array($r41_m['asked'], false !== strpos($r41_m['value'], '[:en]New[:de]Neu[:]'), microtime(true) - $r41_start < 5));
 $r39_big = array(); $r39_now = array(); for ($i = 1; $i <= 12000; $i++) { $r39_big[$i * 3] = array('title' => T("Row $i", "Zeile $i"), 'n' => $i); $r39_now[$i * 3] = array('title' => "Row $i", 'n' => $i); } $r39_now[300]['title'] = 'Row one hundred';
 $r39_start = microtime(true); $r39_m = $merge(serialize($r39_big), serialize($r39_now));
 check('  twelve thousand rows keyed by IDs with one text edited: merged, in less than five seconds', array(false, true, true), array($r39_m['asked'], false !== strpos($r39_m['value'], '[:en]Row one hundred[:de]Zeile 100[:]'), microtime(true) - $r39_start < 5));

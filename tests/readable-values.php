@@ -499,6 +499,22 @@ check('  a text outside exchanged with one inside a JSON text: asked; one title 
 check('Review 41: a title renamed to another key while a JSON text with the same word goes or changes: asked', array(true, true), array(
     $merge(wp_json_encode(array('a' => wp_json_encode(array(T('Hello', 'Hallo'))), 'b' => T('Hello', 'Hallo'))), wp_json_encode(array('c' => 'Hello')))['asked'],
     $merge(serialize(array('cache' => wp_json_encode(array('title' => 'Hello')), 'b' => T('Hello', 'Hallo'))), serialize(array('cache' => wp_json_encode(array('title' => 'Hi')), 'c' => 'Hello')))['asked']));
+// After review 42: the text stands at a place where it did not stand before. That is what counts, not how often it is there.
+$r42_in = wp_json_encode(array('r' => wp_json_encode(array('t' => T('Hello', 'Hallo'))), 'n' => 'Hello'));
+check('Review 42: a title renamed inside a JSON text while the same word outside goes, or is edited: asked', array(true, true), array(
+    $merge($r42_in, wp_json_encode(array('r' => wp_json_encode(array('h' => 'Hello')))))['asked'],
+    $merge($r42_in, wp_json_encode(array('r' => wp_json_encode(array('h' => 'Hello')), 'n' => 'Hi')))['asked']));
+check('  a text moved to another key while a plain copy of its word goes or is edited: asked', array(true, true), array(
+    $merge(wp_json_encode(array('a' => 'Hello', 'b' => T('Hello', 'Hallo'))), wp_json_encode(array('c' => 'Hello')))['asked'],
+    $merge(wp_json_encode(array('a' => 'Hello', 'b' => T('Hello', 'Hallo'))), wp_json_encode(array('a' => 'Hi', 'c' => 'Hello')))['asked']));
+check('  a row with languages taken out of a list, its text now a field of another row: asked', true, $merge(serialize(array(array('id' => 1, 't' => 'House'), array('id' => 2, 't' => T('Hello', 'Hallo')))), serialize(array(array('id' => 1, 't' => 'House', 'title' => 'Hello'))))['asked']);
+check('  a text edited or deleted inside a JSON text while the same word stays where it was outside: merged', array(false, false, true), array(
+    $merge($r42_in, wp_json_encode(array('r' => wp_json_encode(array('t' => 'Hi')), 'n' => 'Hello')))['asked'],
+    $merge($r42_in, wp_json_encode(array('r' => wp_json_encode(array('t' => '')), 'n' => 'Hello')))['asked'],
+    false !== strpos($merge($r42_in, wp_json_encode(array('r' => wp_json_encode(array('t' => 'Hi')), 'n' => 'Hello')))['value'], 'Hallo')));
+check('  a row with languages removed from a list for good, and a text edited beside a plain copy of its word: merged', array(false, false), array(
+    $merge(serialize(array(array('id' => 1, 't' => 'House'), array('id' => 2, 't' => T('Hello', 'Hallo')))), serialize(array(array('id' => 1, 't' => 'House'))))['asked'],
+    $merge(serialize(array('a' => 'Sale', 'b' => T('Sale', 'Angebot'))), serialize(array('a' => 'Sale', 'b' => 'Offer')))['asked']));
 $r41_flags = array(1 => T('New', 'Neu')); for ($i = 1; $i <= 20000; $i++) $r41_flags[$i * 3] = 1; $r41_now = array(1 => 'New') + $r41_flags; $r41_now[70000] = 1;
 $r41_start = microtime(true); $r41_m = $merge(serialize($r41_flags), serialize($r41_now));
 check('  twenty thousand equal items under IDs and one more added: merged, in less than five seconds', array(false, true, true), array($r41_m['asked'], false !== strpos($r41_m['value'], '[:en]New[:de]Neu[:]'), microtime(true) - $r41_start < 5));

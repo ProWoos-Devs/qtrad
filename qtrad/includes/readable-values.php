@@ -845,10 +845,18 @@ function qtrad_readable_value_merged( $original, $written, $current, $default, $
 	// One count for the whole value, also for data that stands in it as text: a value inside another one looks at the same places.
 	$outer = empty( $GLOBALS['qtrad_readable_value_texts'] );
 	if ( $outer ) {
-		// Counted twice: with what stands in encoded texts, and without. A word that only an encoded text has lost does not
-		// make a text that went to another key look deleted.
-		$plain                                   = array( array(), array() );
-		$GLOBALS['qtrad_readable_value_texts'][] = array( qtrad_readable_value_texts( $decoded['data'], $was['data'] ), qtrad_readable_value_strings( $was['data'] ), qtrad_readable_value_strings( $now['data'] ), qtrad_readable_value_strings( $was['data'], $plain[0], 5 ), qtrad_readable_value_strings( $now['data'], $plain[1], 5 ) );
+		// And every text that stands at a place now where it did not stand before, also inside data that is stored as text.
+		$before = array();
+		$after  = array();
+		qtrad_readable_value_paths( $was['data'], '', $before );
+		qtrad_readable_value_paths( $now['data'], '', $after );
+		$fresh = array();
+		foreach ( $after as $path => $text ) {
+			if ( ! isset( $before[ $path ] ) || $before[ $path ] !== $text ) {
+				$fresh[ $text ] = true;
+			}
+		}
+		$GLOBALS['qtrad_readable_value_texts'][] = array( qtrad_readable_value_texts( $decoded['data'], $was['data'] ), $fresh );
 	}
 	try {
 		$merged = qtrad_readable_value_merged_data( $decoded['data'], $was['data'], $now['data'], $default, $enabled, $depth );
@@ -878,34 +886,31 @@ function qtrad_readable_value_hash( $value ) {
 }
 
 /**
- * How often each text stands anywhere in data.
- *
- * @return int[]
+ * Whether a readable text that is gone from its place stands at a place now where it did not stand before. A copy of
+ * it that was there all the time does not count.
  */
-function qtrad_readable_value_strings( $data, &$texts = array(), $depth = 0 ) {
-	if ( is_string( $data ) ) {
-		$texts[ $data ] = ( isset( $texts[ $data ] ) ? $texts[ $data ] : 0 ) + 1;
-		// Data that stands there as text has places of its own.
-		$inner = $depth < 5 ? qtrad_readable_value_decode( $data ) : null;
-		if ( is_array( $inner ) ) {
-			qtrad_readable_value_strings( $inner['data'], $texts, $depth + 1 );
-		}
-		return $texts;
-	}
-	foreach ( $data instanceof stdClass ? get_object_vars( $data ) : ( is_array( $data ) ? $data : array() ) as $item ) {
-		qtrad_readable_value_strings( $item, $texts, $depth );
-	}
-	return $texts;
-}
-
-/** Whether a readable text that is gone from its place stands somewhere else in the data now. */
 function qtrad_readable_value_went( $text ) {
 	$known = empty( $GLOBALS['qtrad_readable_value_texts'] ) ? null : end( $GLOBALS['qtrad_readable_value_texts'] );
-	if ( ! $known || '' === trim( $text ) || ! isset( $known[2][ $text ] ) ) {
-		return false;
+	return $known && '' !== trim( $text ) && isset( $known[1][ $text ] );
+}
+
+/**
+ * Every text in data by its place: the keys that lead to it, also into data that is stored as text.
+ *
+ * @param string[] $paths Filled: place => text.
+ */
+function qtrad_readable_value_paths( $data, $place, &$paths, $depth = 0 ) {
+	if ( is_string( $data ) ) {
+		$paths[ $place ] = $data;
+		$inner           = $depth < 5 ? qtrad_readable_value_decode( $data ) : null;
+		if ( is_array( $inner ) ) {
+			qtrad_readable_value_paths( $inner['data'], $place . "\0#", $paths, $depth + 1 );
+		}
+		return;
 	}
-	$count = function ( $list ) use ( $text ) { return isset( $list[ $text ] ) ? $list[ $text ] : 0; };
-	return $count( $known[2] ) >= $count( $known[1] ) || ( $count( $known[4] ) && $count( $known[4] ) >= $count( $known[3] ) );
+	foreach ( $data instanceof stdClass ? get_object_vars( $data ) : ( is_array( $data ) ? $data : array() ) as $key => $item ) {
+		qtrad_readable_value_paths( $item, $place . "\0" . $key, $paths, $depth );
+	}
 }
 
 /**
@@ -1087,6 +1092,14 @@ function qtrad_readable_value_merged_list( $old, $was, $now, $default, $enabled,
 	} else {
 		foreach ( $open as $index ) {
 			$result[ $index ] = $now[ $index ];
+		}
+	}
+	foreach ( $left as $place => $item ) {
+		// An item with languages that is gone from the list, while its text stands at a place where it did not stand before.
+		foreach ( array_key_exists( $place, $was ) && qtrad_readable_value_data_is_marked( $item ) ? array_keys( qtrad_readable_value_texts( $item, $was[ $place ] ) ) : array() as $text ) {
+			if ( qtrad_readable_value_went( (string) $text ) ) {
+				throw new Qtrad_Readable_Stop( 'asked' );
+			}
 		}
 	}
 	ksort( $result );

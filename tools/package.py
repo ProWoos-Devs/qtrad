@@ -26,7 +26,7 @@ def verify():
         if tested_runtime != runtime: raise RuntimeError('Stale tested source/inventory: ' + cell['id'])
         if report.get('test_sha256') != test_fingerprint(): raise RuntimeError('Stale test harness: ' + cell['id'])
         suites = report['suites']
-        for name in ('codec', 'wordpress', 'seo', 'seo-http', 'yoast-http', 'rankmath-http', 'query-urls'):
+        for name in ('codec', 'wordpress', 'readable', 'readable-restore', 'readable-values', 'readable-admin', 'seo', 'seo-http', 'yoast-http', 'rankmath-http', 'query-urls'):
             if name not in suites: raise RuntimeError('Missing suite: ' + cell['id'] + ' ' + name)
             result = suites[name]
             cases = result if isinstance(result, list) else result.get('cases', [])
@@ -39,6 +39,10 @@ def verify():
             browser = suites.get('browser', {})
             if not browser.get('checks') or browser.get('errors') or not all(check.get('pass') is True for check in browser['checks']): raise RuntimeError('Missing/failing browser validation: ' + cell['id'])
             if not browser.get('accessibility') or any(result.get('violations') for result in browser['accessibility']): raise RuntimeError('Missing/failing axe validation: ' + cell['id'])
+            if tuple(int(part) for part in cell['wordpress'].split('.')[:2]) >= (5, 9):
+                readable = suites.get('readable-browser', {})
+                if not readable.get('checks') or readable.get('errors') or not all(check.get('pass') is True for check in readable['checks']): raise RuntimeError('Missing/failing readable content browser validation: ' + cell['id'])
+                if not readable.get('accessibility') or any(result.get('violations') for result in readable['accessibility']): raise RuntimeError('Missing/failing readable content axe validation: ' + cell['id'])
             editing = suites.get('editing', {})
             if not editing.get('checks') or editing.get('errors') or not all(check.get('pass') is True for check in editing['checks']): raise RuntimeError('Missing/failing editing validation: ' + cell['id'])
             network = suites.get('multisite', {})

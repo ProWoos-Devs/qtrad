@@ -130,7 +130,9 @@ $table_prefix = 'qtrad_'; if (!defined('ABSPATH')) define('ABSPATH', __DIR__ . '
         php = ['docker', 'run', '--rm', '--network', network, '-v', str(ROOT) + ':/workspace:ro', '-v', str(site) + ':/site', image, 'php']
         command(php + ['tests/matrix/install.php', '/site'])
         for suite, args in [('codec', ['tests/codec.php']), ('wordpress', ['tests/wordpress.php', '/site', '--prepare-browser']),
-                            ('seo', ['tests/seo.php', '/site'])]:
+                            ('readable', ['tests/readable.php', '/site']),
+                            ('readable-restore', ['tests/readable-restore.php', '/site']),
+                            ('readable-values', ['tests/readable-values.php', '/site']), ('readable-admin', ['tests/readable-admin.php', '/site'])]:
             if not (ROOT / args[0]).exists(): raise RuntimeError('Required suite is missing: ' + args[0])
             print(f"{cell['id']}: {suite}", flush=True)
             result = command(php + args, check=False)
@@ -141,6 +143,37 @@ $table_prefix = 'qtrad_'; if (!defined('ABSPATH')) define('ABSPATH', __DIR__ . '
         command(['docker', 'run', '-d', '--name', server, '--network', network,
                  '-p', '127.0.0.1:8931:8931', '-v', str(ROOT) + ':/workspace:ro', '-v', str(site) + ':/site', image,
                  'php', '-S', '0.0.0.0:8931', '-t', '/site', '/workspace/tests/matrix/router.php'])
+        if browser and cell.get('browser') and tuple(int(part) for part in cell['wordpress'].split('.')[:2]) >= (5, 9):
+            axe = os.environ.get('QTRAD_AXE_PATH', str(ROOT / 'tests/node_modules/axe-core/axe.min.js'))
+            # Readable content without qTrad in a real browser, before the other suites leave their fixtures on the
+            # site. Its PHP suite prepares the site, opens the gate
+            # with a fixture plugin, and cleans both away when it runs again without the flag.
+            # The database is put back afterwards as it is now: the suites that follow count the posts of the site.
+            keep = "D=$(command -v mariadb-dump || command -v mysqldump); $D --no-tablespaces -uqtrad -pqtrad-disposable-only qtrad > /tmp/before-readable.sql"
+            back = "C=$(command -v mariadb || command -v mysql); $C -uqtrad -pqtrad-disposable-only qtrad < /tmp/before-readable.sql"
+            command(['docker', 'exec', db, 'sh', '-c', keep])
+            command(php + ['tests/wordpress.php', '/site', '--prepare-browser'])
+            result = command(php + ['tests/readable-admin.php', '/site', '--prepare-browser'])
+            (output / 'readable-admin-browser-fixture.json').write_text(result.stdout)
+            result = command(['node', str(ROOT / 'tests/readable-admin.cjs'), str(output / 'readable-admin-browser-fixture.json'), axe], check=False)
+            if result.returncode:
+                # The built-in server can leave the first request waiting past the login's time limit.
+                (output / 'readable-admin-browser-first.stderr.log').write_text(result.stderr)
+                result = command(php + ['tests/readable-admin.php', '/site', '--prepare-browser'])
+                (output / 'readable-admin-browser-fixture.json').write_text(result.stdout)
+                result = command(['node', str(ROOT / 'tests/readable-admin.cjs'), str(output / 'readable-admin-browser-fixture.json'), axe], check=False)
+            (output / 'readable-admin-browser.json').write_text(result.stdout)
+            (output / 'readable-admin-browser.stderr.log').write_text(result.stderr)
+            if result.returncode: raise RuntimeError('Readable content browser checks failed')
+            report['suites']['readable-browser'] = json.loads(result.stdout)
+            command(php + ['tests/readable-admin.php', '/site'])
+            command(['docker', 'exec', db, 'sh', '-c', back])
+        print(f"{cell['id']}: seo", flush=True)
+        result = command(php + ['tests/seo.php', '/site'], check=False)
+        (output / 'seo.json').write_text(result.stdout)
+        (output / 'seo.stderr.log').write_text(result.stderr)
+        if result.returncode: raise RuntimeError(f'seo failed; see {output}')
+        report['suites']['seo'] = json.loads(result.stdout)
         if (ROOT / 'tests/seo-http.py').exists():
             result = command(['python3', str(ROOT / 'tests/seo-http.py'), str(output / 'seo.json')], check=False)
             (output / 'seo-http.json').write_text(result.stdout)

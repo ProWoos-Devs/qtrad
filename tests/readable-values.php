@@ -294,6 +294,22 @@ $set('option', $list, serialize(array('items' => array(T('Uno', 'Eins'), T('Two'
 check('R9: an answer for a value edited since is refused, the edit and the question stay', array('edited', serialize(array('items' => array(T('Uno', 'Eins'), T('Two', 'Zwei')))), 'review', 'done'), array(qtrad_readable_value_answer('option', $list, $question['key'], 'replace'), value('option', $list), copyrow('option', $list)['state'], qtrad_readable_value_answer('option', $list, $question['key'], 'discard')));
 $set('option', $list, $original);
 
+// The runs of the Tools page and of WP-CLI take the single values after the posts.
+$kinds = qtrad_readable_object_kinds();
+check('The kinds of a run: posts first, then every kind of single value', array('post', array_keys(qtrad_readable_value_kinds())), array($kinds[0], array_slice($kinds, 1)));
+$through = function($action) { $cursor = null; $changed = 0; $seen = array(); do { $step = qtrad_readable_step($action, $cursor); if (!$step) return false; $changed += $step['report']['changed']; $seen[$cursor ? $cursor['kind'] : 'post'] = true; $cursor = $step['cursor']; } while ($cursor); return array($changed, count($seen)); };
+// The questions above converted everything and brought only the options back.
+everything('qtrad_readable_values_restore');
+$stepped = array($through('save'), $through('write'));
+check('A run in steps saves and writes the single values', array(true, true, count($kinds), 'Option', 'Latest news'), array($stepped[0][0] >= 17, $stepped[0][0] === $stepped[1][0], $stepped[0][1], value('option', $ids['option:audit_values_option']), value('term', $ids['term'])));
+$set('option', $list, serialize(array('items' => array('One', 'Zwo'))));
+$through('restore');
+$open = qtrad_readable_values_review();
+check('A run in steps restores them, and the open question is listed with its kind and name', array(T('Option', 'Einstellung'), true, array(array('option', $list, 'audit_values_list', 'value'))), array(value('option', $ids['option:audit_values_option']), qtrad_readable_values_any(array('review')), array_map(function($one) { return array($one['kind'], $one['id'], $one['name'], $one['question']['reason']); }, $open)));
+check('The count for the page has the question', 1, qtrad_originals_count()['questions']);
+qtrad_readable_value_answer('option', $list, $open[0]['question']['key'], 'discard');
+check('After the answer nothing is left', array(false, 0), array(qtrad_readable_values_any(false), (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}qtrad_originals")));
+
 // R6: damaged copies.
 $run();
 $damage = array(

@@ -1217,3 +1217,114 @@ function qtrad_readable_unchanged() {
 	}
 	return $list;
 }
+
+/* The runs of the Tools page and of WP-CLI. */
+
+add_filter( 'qtrad_readable_object_kinds', 'qtrad_readable_values_object_kinds' );
+
+/** The kinds of single values follow the posts in every run. */
+function qtrad_readable_values_object_kinds( $kinds ) {
+	foreach ( array_keys( qtrad_readable_value_kinds() ) as $kind ) {
+		if ( ! in_array( $kind, (array) $kinds, true ) ) {
+			$kinds[] = $kind;
+			if ( ! has_filter( 'qtrad_readable_step_' . $kind, 'qtrad_readable_values_step' ) ) {
+				add_filter( 'qtrad_readable_step_' . $kind, 'qtrad_readable_values_step', 10, 3 );
+			}
+		}
+	}
+	return $kinds;
+}
+
+/**
+ * One batch of a run for a kind of single values, as qtrad_readable_step() wants it.
+ *
+ * @param array|false|null $report Null: not handled yet.
+ * @param string           $action preview, save, write, verify, undo, restore or rebuild.
+ * @param int              $after  ID to go on after.
+ * @return array|false|null
+ */
+function qtrad_readable_values_step( $report, $action, $after ) {
+	$kind = substr( (string) current_filter(), strlen( 'qtrad_readable_step_' ) );
+	if ( null !== $report || ! qtrad_readable_value_kind( $kind ) ) {
+		return $report;
+	}
+	if ( in_array( $action, array( 'save', 'write', 'undo', 'restore' ), true ) && ! qtrad_originals_create_table() ) {
+		return false;
+	}
+	switch ( $action ) {
+		case 'preview':
+			$report = qtrad_readable_values_preview( $kind, $after );
+			return $report ? array( 'changed' => $report['values'], 'posts' => 0, 'fields' => $report['values'], 'accordions' => array(), 'disabled' => array() ) + $report : false;
+		case 'save':
+			$report = qtrad_readable_values_save( $kind, $after );
+			return $report ? array( 'changed' => $report['values'] ) + $report : false;
+		case 'write':
+		case 'undo':
+			$report = 'write' === $action ? qtrad_readable_values_write( $kind, $after ) : qtrad_readable_values_undo( $kind, $after );
+			return $report ? array( 'changed' => $report['written'] ) + $report : false;
+		case 'restore':
+			$report = qtrad_readable_values_restore( $kind, $after );
+			// The questions are counted from the table, and listed by qtrad_readable_values_review().
+			return $report ? array( 'changed' => $report['restored'], 'review' => array() ) + $report : false;
+		default:
+			// Nothing to rebuild, and what is left with markers is in the list of what stays as it is.
+			return array( 'next' => 0 );
+	}
+}
+
+/**
+ * Whether a single value has a copy.
+ *
+ * @param string[]|false $states In one of these states; false: in any.
+ */
+function qtrad_readable_values_any( $states ) {
+	global $wpdb;
+	$in = '';
+	foreach ( $states ? $states : array() as $state ) {
+		$in .= ( '' === $in ? '' : ',' ) . $wpdb->prepare( '%s', $state );
+	}
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own table. The states are prepared above.
+	return (bool) $wpdb->get_var( "SELECT 1 FROM {$wpdb->prefix}qtrad_originals WHERE object_type <> 'post'" . ( false === $states ? '' : " AND state IN ($in)" ) . ' LIMIT 1' );
+}
+
+/**
+ * The single values with an open question.
+ *
+ * @return array[]|false List of kind, id, name and question.
+ */
+function qtrad_readable_values_review( $limit = 20 ) {
+	global $wpdb;
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The plugin's own table.
+	$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}qtrad_originals WHERE object_type <> 'post' AND state = 'review' ORDER BY id LIMIT %d", $limit ), ARRAY_A );
+	if ( '' !== $wpdb->last_error ) {
+		return false;
+	}
+	$list = array();
+	foreach ( $rows as $row ) {
+		$map = json_decode( $row['map'], true );
+		foreach ( qtrad_original_is_intact( $row ) ? (array) json_decode( $row['questions'], true ) : array() as $question ) {
+			if ( '' === $question['answer'] ) {
+				$list[] = array( 'kind' => $row['object_type'], 'id' => (int) $row['object_id'], 'name' => isset( $map['name'] ) ? (string) $map['name'] : '', 'question' => $question );
+			}
+		}
+	}
+	return $list;
+}
+
+/** What a kind of single value is called. */
+function qtrad_readable_value_kind_name( $kind ) {
+	$names = array(
+		'term'        => __( 'Name of a term', 'qtrad' ),
+		'taxonomy'    => __( 'Description of a term', 'qtrad' ),
+		'termmeta'    => __( 'Custom field of a term', 'qtrad' ),
+		'postmeta'    => __( 'Custom field of a post', 'qtrad' ),
+		'usermeta'    => __( 'Custom field of a user', 'qtrad' ),
+		'option'      => __( 'Option', 'qtrad' ),
+		'posttitle'   => __( 'Title of a menu item or other entry', 'qtrad' ),
+		'postexcerpt' => __( 'Excerpt of a menu item or other entry', 'qtrad' ),
+		'postcontent' => __( 'Text of a menu item or other entry', 'qtrad' ),
+		'switcher'    => __( 'Language switcher in a menu', 'qtrad' ),
+	);
+	return isset( $names[ $kind ] ) ? $names[ $kind ] : $kind;
+}
+

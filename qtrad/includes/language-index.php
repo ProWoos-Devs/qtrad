@@ -202,6 +202,10 @@ function qtrad_language_index_schedule() {
 
 /** Whether there is work: an unfinished build, or a day has gone by since the last pass or failure. */
 function qtrad_language_index_due() {
+	if ( qtrad_readable_is_restoring() ) {
+		// Content made readable is getting its languages back. The index is built from them afterwards.
+		return false;
+	}
 	$state = qtrad_language_index_state();
 	$last  = 0;
 	if ( ! empty( $state['failed'] ) ) {

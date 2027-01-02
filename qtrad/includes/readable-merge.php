@@ -91,7 +91,9 @@ function qtrad_readable_merge( $rows, $current, $answers = array(), $asked = arr
 		$get  = function ( $texts, $column ) use ( $lang ) { return qtrad_readable_text( qtrad_language_blocks( $texts[ $column ] ), $lang )['text']; };
 		foreach ( array( 'post_content' => 'post_excerpt', 'post_excerpt' => 'post_content' ) as $one => $two ) {
 			$had = qtrad_readable_line_counts( $get( $merge['texts'], $one ) );
-			if ( $had && $lang !== (string) $rows['post_content']['language'] && ! isset( $all['without'][ $lang ] ) && '' === trim( wp_strip_all_tags( $get( $all['texts'], $one ) ) ) && array_intersect_key( array_diff_key( $had, qtrad_readable_line_counts( $get( $merge['texts'], $two ) ), qtrad_readable_line_counts( qtrad_readable_text( qtrad_language_blocks( $all['texts'][ $two ] ), $rows['post_content']['language'] )['text'] ) ), qtrad_readable_line_counts( $get( $all['texts'], $two ) ) ) && ! array_intersect( array( 'post_excerpt', 'post_content' ), $merge['answers'] ) ) {
+			// A line that is now on top for all languages only counts as moved for all when the main language had it in the same place.
+			$top = array_intersect_key( qtrad_readable_line_counts( qtrad_readable_text( qtrad_language_blocks( $all['texts'][ $two ] ), $rows['post_content']['language'] )['text'] ), qtrad_readable_line_counts( qtrad_readable_text( qtrad_language_blocks( $merge['texts'][ $one ] ), $rows['post_content']['language'] )['text'] ) );
+			if ( $had && $lang !== (string) $rows['post_content']['language'] && ! isset( $all['without'][ $lang ] ) && '' === trim( wp_strip_all_tags( $get( $all['texts'], $one ) ) ) && array_intersect_key( array_diff_key( $had, qtrad_readable_line_counts( $get( $merge['texts'], $two ) ), $top ), qtrad_readable_line_counts( $get( $all['texts'], $two ) ) ) && ! array_intersect( array( 'post_excerpt', 'post_content' ), $merge['answers'] ) ) {
 				$back[ $lang ] = array( $get( $merge['texts'], 'post_excerpt' ) . "\n\n" . $get( $merge['texts'], 'post_content' ), $get( $all['texts'], 'post_excerpt' ) . "\n\n" . $get( $all['texts'], 'post_content' ) );
 			}
 		}
@@ -126,7 +128,50 @@ function qtrad_readable_merge( $rows, $current, $answers = array(), $asked = arr
 		}
 		$all = qtrad_readable_apply_all( $merge, $rows, $current, $done );
 	}
+	// Last of all, with the answers: no language gets an element without its end. The text stays as it was then.
+	foreach ( qtrad_readable_unsound( $merge, $all, $rows, $done ) as $column ) {
+		$all['questions'] = array_values( array_filter( $all['questions'], function ( $question ) use ( $column ) { return $question['field'] !== $column; } ) );
+		qtrad_readable_ask( $all, $column, 'markup', '', $merge['texts'][ $column ], $current[ $column ], array( 'discard' ) );
+		$all['texts'][ $column ] = $merge['texts'][ $column ];
+	}
 	return array( 'fields' => $all['texts'], 'questions' => $all['questions'], 'held' => $held );
+}
+
+/**
+ * Texts in which a language would have an element or a block without its end that it did not have, that nobody typed
+ * on top and that is not in what was typed in its own accordion. Also languages that only have the common text.
+ *
+ * @return string[] Columns.
+ */
+function qtrad_readable_unsound( $merge, $all, $rows, $done ) {
+	$unsound = array();
+	foreach ( array( 'post_content', 'post_excerpt' ) as $column ) {
+		if ( ! isset( $merge['texts'][ $column ], $all['texts'][ $column ] ) || isset( $done[ $column ] ) || $all['texts'][ $column ] === $merge['texts'][ $column ] || ! qtrad_has_lang_tags( $merge['texts'][ $column ] ) ) {
+			continue;
+		}
+		$main  = (string) $rows[ $column ]['language'];
+		$was   = qtrad_language_blocks( $merge['texts'][ $column ] );
+		$is    = qtrad_language_blocks( $all['texts'][ $column ] );
+		$typed = qtrad_readable_new_ends( qtrad_readable_text( $was, $main )['text'], qtrad_readable_text( $is, $main )['text'] );
+		$langs = array_fill_keys( qtrad_readable_site_languages(), true ) + array_filter( qtrad_readable_languages( $merge['texts'][ $column ] ) );
+		foreach ( array_map( 'strval', array_keys( $langs ) ) as $lang ) {
+			if ( $lang === $main || isset( $all['without'][ $lang ] ) ) {
+				continue;
+			}
+			$then = qtrad_readable_text( $was, $lang )['text'];
+			$new  = array_diff_key( qtrad_readable_new_ends( $then, qtrad_readable_text( $is, $lang )['text'] ), $typed );
+			if ( ! $new ) {
+				continue;
+			}
+			$own   = array_values( array_filter( isset( $all['changes'][ $column ] ) ? $all['changes'][ $column ] : array(), function ( $change ) use ( $lang ) { return ! $change['all'] && (string) $change['lang'] === $lang; } ) );
+			$alone = $own ? qtrad_readable_apply( $merge['texts'][ $column ], $own, $main ) : null;
+			if ( array_diff_key( $new, null === $alone ? array() : qtrad_readable_new_ends( $then, qtrad_readable_text( qtrad_language_blocks( $alone ), $lang )['text'] ) ) ) {
+				$unsound[] = $column;
+				break;
+			}
+		}
+	}
+	return $unsound;
 }
 
 /**

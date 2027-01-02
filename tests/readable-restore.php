@@ -576,6 +576,29 @@ check('Review 34: a list cut out of its accordion and typed into the short descr
 $r34_answered = trip($r34_week, function(&$now) use ($r34_cut) { $now['post_content'] = str_replace('The lamp is made of brass.', 'The lamp is made of copper. Nur diese Woche', $r34_cut($now['post_content'], "\n\n" . p('Nur diese Woche'))); }, array('missed' => 'discard'));
 check('Review 34: the question is the same one after its answer, and the language still has its line', array(true, array()), array(false !== strpos($r34_german($r34_answered), 'Nur diese Woche'), array_values(array_filter($r34_answered['questions'], function($q) { return '' === $q['answer']; }))));
 
+// After review 34, decided 2027-01-02: an answer never empties a short description and never leaves an element without its end.
+$r35_open = function($merged) { return array_values(array_map(function($q) { return trim($q['reason'] . ' ' . $q['language']); }, array_filter($merged['questions'], function($q) { return '' === $q['answer']; }))); };
+$r35_trip = function($post, $edit, $first, $then) { $rows = copies($post); $now = array_map(function($row) { return $row['written']; }, $rows); $edit($now); $answers = array(); foreach (array($first, $then) as $choose) { $merged = qtrad_readable_merge($rows, $now, $answers); foreach ($merged['questions'] as $question) if ('' === $question['answer'] && isset($choose[$question['reason']])) $answers[$question['key']] = $choose[$question['reason']]; } return qtrad_readable_merge($rows, $now, $answers); };
+$r35_lamp = row(whole("The lamp is made of brass.\n\nIt weighs two kilos.", "Die Lampe ist aus Messing.\n\nSie wiegt zwei Kilo.", "La lámpara es de latón.\n\nPesa dos kilos."), whole('Lamp', 'Lampe', 'Lámpara'), whole('Handmade brass lamp', 'Handgefertigte Messinglampe', 'Lámpara de latón hecha a mano'), 'product');
+$r35_drag = function(&$now) use ($r34_cut) { $now['post_content'] = "Handgefertigte Messinglampe\n\n" . $r34_cut($now['post_content'], "Handgefertigte Messinglampe\n\n"); };
+$r35_all = trip($r35_lamp, $r35_drag, array('shared' => 'all'));
+check('Review 35: the short description dragged out of its accordion to the top, answer "all": the language keeps its short description, gets the line on top and is asked', array('Handgefertigte Messinglampe', true, array('missed de')), array(qtrad_use_language($r35_all['fields']['post_excerpt'], 'de'), 0 === strpos(qtrad_use_language($r35_all['fields']['post_content'], 'de'), 'Handgefertigte Messinglampe'), $r35_open($r35_all)));
+$r35_both = $r35_trip($r35_lamp, $r35_drag, array('shared' => 'all'), array('missed' => 'discard'));
+check('Review 35: the same, and the second question answered: nothing open, the short descriptions as they were, the line on top in German', array($r35_lamp['post_excerpt'], array(), true), array($r35_both['fields']['post_excerpt'], $r35_open($r35_both), 0 === strpos(qtrad_use_language($r35_both['fields']['post_content'], 'de'), 'Handgefertigte Messinglampe')));
+$r35_one = trip($r35_lamp, $r35_drag, array('shared' => 'en'));
+check('Review 35: the same, answer "en": only English gets the line, the short descriptions as they were', array($r35_lamp['post_excerpt'], true, false, array()), array($r35_one['fields']['post_excerpt'], 0 === strpos(qtrad_use_language($r35_one['fields']['post_content'], 'en'), 'Handgefertigte Messinglampe'), 0 === strpos(qtrad_use_language($r35_one['fields']['post_content'], 'de'), 'Handgefertigte Messinglampe'), $r35_open($r35_one)));
+$r35_tel = row('[:en]' . p('The lamp is made of brass.') . '[:de]' . p('Die Lampe ist aus Messing.') . "[:]\n\n" . p('Call 555 0199 for a quote'), whole('Lamp', 'Lampe', 'Lámpara'), whole('Handmade brass lamp', 'Handgefertigte Messinglampe', 'Lámpara de latón hecha a mano'), 'product');
+$r35_swap = function(&$now) use ($r34_cut) { $now['post_excerpt'] = "Call 555 0199 for a quote\n\n" . $now['post_excerpt']; $now['post_content'] = str_replace(p('Call 555 0199 for a quote'), p('Die Lampe ist aus Messing.'), $now['post_content']); $at = strrpos($now['post_content'], "\n\n" . p('Die Lampe ist aus Messing.')); $now['post_content'] = substr_replace($now['post_content'], '', $at, strlen("\n\n" . p('Die Lampe ist aus Messing.'))); };
+$r35_sound = function($merged) { $sound = true; foreach (array('en', 'de', 'es') as $lang) foreach (array('post_content', 'post_excerpt') as $field) $sound = $sound && qtrad_readable_is_sound(qtrad_readable_text(qtrad_language_blocks($merged['fields'][$field]), $lang)['text']); return $sound; };
+$r35_p = trip($r35_tel, $r35_swap, array('shared' => 'all'));
+check('Review 35: a common paragraph moved into the short description and a paragraph dragged to its place, answer "all": no language gets an element without its end, the text stays and is asked about', array(true, $r35_tel['post_content'], array('markup')), array($r35_sound($r35_p), $r35_p['fields']['post_content'], $r35_open($r35_p)));
+$r35_p2 = $r35_trip($r35_tel, $r35_swap, array('shared' => 'all'), array('markup' => 'discard'));
+check('Review 35: the same, and the second question answered: nothing open, the text as it was, the short description with its edit', array($r35_tel['post_content'], array(), true), array($r35_p2['fields']['post_content'], $r35_open($r35_p2), 0 === strpos(qtrad_use_language($r35_p2['fields']['post_excerpt'], 'en'), 'Call 555 0199 for a quote')));
+foreach (array('en', 'discard') as $r35_answer) {
+    $r35_other = trip($r35_tel, $r35_swap, array('shared' => $r35_answer));
+    check("Review 35: the same, answer \"$r35_answer\": sound in every language, nothing open", array(true, array()), array($r35_sound($r35_other), $r35_open($r35_other)));
+}
+
 function dump() { global $wpdb, $first; return $wpdb->get_results("SELECT * FROM {$wpdb->posts} WHERE ID > $first ORDER BY ID", ARRAY_A); }
 function originals() { global $wpdb; return $wpdb->get_results("SELECT object_id, field, language, original, written, state FROM {$wpdb->prefix}qtrad_originals ORDER BY object_id, field", ARRAY_A); }
 function set($id, $texts) { global $wpdb; $wpdb->update($wpdb->posts, $texts, array('ID' => $id)); }
@@ -2378,12 +2401,14 @@ $t30_now = array_column($t30_rows, 'written'); $t30_now = array_combine(array_ke
 $t30_rows = array('post_excerpt' => $t30_rows['post_excerpt']) + $t30_rows;
 $merged = qtrad_readable_merge($t30_rows, $t30_now); $t30_all = array(); foreach ($merged['questions'] as $question) $t30_all[$question['key']] = 'shared' === $question['reason'] ? 'all' : 'discard';
 $merged = qtrad_readable_merge($t30_rows, $t30_now, $t30_all);
-check('A German short description dragged on top, for all, with the short description first in the table: once', 1, substr_count(texts($merged)['de'] . (texts($merged, 'post_excerpt')['de'] ?? ''), 'Ruhige Zimmer mit Blick aufs Meer.'));
+check('A German short description dragged on top, for all, with the short description first in the table: the short description stays, and the line is on top', array(1, 1), array(substr_count(texts($merged, 'post_excerpt')['de'] ?? '', 'Ruhige Zimmer mit Blick aufs Meer.'), substr_count(texts($merged)['de'], 'Ruhige Zimmer mit Blick aufs Meer.')));
 // The short description of a product, dragged out of its accordion.
 foreach (array('into the main text' => 'top', 'into the Spanish accordion' => 'Nuestro hotel está en la playa.') as $t30_n => $t30_where) {
     foreach (array('discard', 'all') as $t30_a) {
         $merged = trip(row($t30_page, 'T', whole('Quiet rooms with a view.', 'Ruhige Zimmer mit Blick aufs Meer.', 'Cuartos tranquilos con vista.'), 'product'), function(&$now) use ($t30_drag, $t30_where) { $now['post_content'] = call_user_func($t30_drag('Ruhige Zimmer mit Blick aufs Meer.', $t30_where, array()), $now['post_content']); }, array('shared' => $t30_a));
-        check("A German short description dragged $t30_n, $t30_a: German has it once, and somebody is asked", array(1, true), array(substr_count(texts($merged)['de'] . (texts($merged, 'post_excerpt')['de'] ?? ''), 'Ruhige Zimmer mit Blick aufs Meer.'), (bool) $merged['questions']));
+        // For all languages it is on top as well, and the short description is never emptied by that answer.
+        $t30_top = 'top' === $t30_where && 'all' === $t30_a;
+        check("A German short description dragged $t30_n, $t30_a: German still has it as its short description" . ($t30_top ? ' and on top' : ' and nowhere else') . ', and somebody is asked', array(1, $t30_top ? 1 : 0, true), array(substr_count(texts($merged, 'post_excerpt')['de'] ?? '', 'Ruhige Zimmer mit Blick aufs Meer.'), substr_count(texts($merged)['de'], 'Ruhige Zimmer mit Blick aufs Meer.'), (bool) $merged['questions']));
     }
 }
 // The whole post, or a language somebody keeps, is not emptied by an answer for all languages.

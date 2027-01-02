@@ -189,16 +189,48 @@ function qtrad_readable_step_posts( $action, $after, $label ) {
  *               'database' or 'phase' (not possible now).
  */
 function qtrad_readable_advance( $what, $seconds = 8 ) {
-	if ( get_transient( 'qtrad_readable_lock' ) ) {
+	$lock = qtrad_readable_lock( $seconds + 60 );
+	if ( '' === $lock ) {
 		return array( 'phase' => qtrad_readable_run_state()['phase'], 'finished' => false, 'error' => 'busy' );
 	}
-	set_transient( 'qtrad_readable_lock', 1, $seconds + 60 );
 	$until = microtime( true ) + $seconds;
 	do {
 		$result = qtrad_readable_advance_once( $what );
 	} while ( '' === $result['error'] && ! $result['finished'] && microtime( true ) < $until );
-	delete_transient( 'qtrad_readable_lock' );
+	qtrad_readable_unlock( $lock );
 	return $result;
+}
+
+/**
+ * Take the lock of the run: one row, written in one statement, so that two requests at the same moment cannot both have it.
+ *
+ * @param int $seconds After that long another request may take it over.
+ * @return string The lock, empty when another request holds it.
+ */
+function qtrad_readable_lock( $seconds ) {
+	global $wpdb;
+	$value = bin2hex( random_bytes( 8 ) ) . ':' . ( time() + $seconds );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Past the cache of the options, which two requests do not share.
+	if ( $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES ('qtrad_readable_lock', %s, 'no')", $value ) ) ) {
+		return $value;
+	}
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- As above.
+	$old = (string) $wpdb->get_var( "SELECT option_value FROM {$wpdb->options} WHERE option_name = 'qtrad_readable_lock'" );
+	if ( '' !== $old && (int) substr( (string) strrchr( $old, ':' ), 1 ) < time() ) {
+		// Left by a request that was stopped.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- As above.
+		if ( $wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->options} SET option_value = %s WHERE option_name = 'qtrad_readable_lock' AND option_value = %s", $value, $old ) ) ) {
+			return $value;
+		}
+	}
+	return '';
+}
+
+/** Give the lock back, if it is still this request's. */
+function qtrad_readable_unlock( $lock ) {
+	global $wpdb;
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- As in qtrad_readable_lock().
+	$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name = 'qtrad_readable_lock' AND option_value = %s", $lock ) );
 }
 
 function qtrad_readable_advance_once( $what ) {
@@ -222,7 +254,12 @@ function qtrad_readable_advance_once( $what ) {
 			$preview['example'] = qtrad_readable_example( $preview['cursor'] ? (int) $preview['cursor']['after'] : 0 );
 		}
 		$preview['skipped_count'] += count( $step['report']['skipped'] );
-		$preview['skipped']        = array_slice( array_merge( $preview['skipped'], $step['report']['skipped'] ), 0, 200 );
+		$kind                      = $preview['cursor'] ? $preview['cursor']['kind'] : qtrad_readable_object_kinds()[0];
+		foreach ( $step['report']['skipped'] as $skipped ) {
+			if ( count( $preview['skipped'] ) < 200 ) {
+				$preview['skipped'][] = array( (int) $skipped[0], (string) $skipped[1], (string) $skipped[2], $kind );
+			}
+		}
 		$preview['cursor']         = $step['cursor'];
 		$preview['done']           = null === $step['cursor'];
 		if ( $preview['done'] ) {
@@ -252,7 +289,8 @@ function qtrad_readable_advance_once( $what ) {
 	}
 	if ( 'verify' === $state['phase'] ) {
 		$figures['left_count'] = count( $step['report']['left'] ) + ( isset( $figures['left_count'] ) ? $figures['left_count'] : 0 );
-		$figures['left']       = array_slice( array_merge( isset( $figures['left'] ) ? $figures['left'] : array(), $step['report']['left'] ), 0, 100 );
+		$kind                  = isset( $state['cursor']['kind'] ) ? $state['cursor']['kind'] : qtrad_readable_object_kinds()[0];
+		$figures['left']       = array_slice( array_merge( isset( $figures['left'] ) ? $figures['left'] : array(), array_map( function ( $id ) use ( $kind ) { return 'post' === $kind ? (int) $id : array( (int) $id, $kind ); }, $step['report']['left'] ) ), 0, 100 );
 	}
 	$report[ $what ] = $figures;
 	qtrad_readable_set_report( $report );
@@ -501,6 +539,16 @@ function qtrad_readable_request( $input ) {
 			}
 			return qtrad_readable_advance( 'restore' ) + array( 'message' => '' );
 		case 'answer':
+		case 'same':
+		case 'not_same':
+		case 'rebuild':
+			if ( qtrad_readable_is_converting() ) {
+				// The site is converted or on its way: a single post is not brought back beside that.
+				return new WP_Error( 'qtrad_phase', qtrad_readable_say( 'phase' ), array( 'status' => 409 ) );
+			}
+			if ( 'answer' !== $op ) {
+				break;
+			}
 			$key    = isset( $input['key'] ) && is_string( $input['key'] ) ? sanitize_key( $input['key'] ) : '';
 			$answer = isset( $input['answer'] ) && is_string( $input['answer'] ) ? sanitize_key( $input['answer'] ) : '';
 			if ( 'all' === $answer && empty( $input['confirm'] ) ) {
@@ -518,6 +566,8 @@ function qtrad_readable_request( $input ) {
 			}
 			qtrad_readable_recount();
 			return array( 'message' => false === $state ? 'database' : ( 'post' === $kind ? 'answer_' . $state : 'value_' . $state ), 'post' => $id );
+	}
+	switch ( $op ) {
 		case 'same':
 			$done = qtrad_readable_same_post( $id );
 			if ( $done ) {
@@ -586,21 +636,21 @@ function qtrad_readable_progress_text( $phase ) {
 			return sprintf( __( 'Looking at the content: %d posts would change so far.', 'qtrad' ), isset( $report['preview']['posts'] ) ? (int) $report['preview']['posts'] : 0 );
 		case 'save':
 			/* translators: %d: number of posts */
-			return sprintf( __( 'Step 1 of 3, saving the originals: %d posts so far. Nothing on the site has changed yet.', 'qtrad' ), $figure( 'convert', 'save' ) );
+			return sprintf( __( 'Step 1 of 3, saving the originals: %d posts, terms, custom fields and options so far. Nothing on the site has changed yet.', 'qtrad' ), $figure( 'convert', 'save' ) );
 		case 'write':
 			/* translators: %d: number of posts */
-			return sprintf( __( 'Step 2 of 3, writing the readable versions: %d posts so far.', 'qtrad' ), $figure( 'convert', 'write' ) );
+			return sprintf( __( 'Step 2 of 3, writing the readable versions: %d posts, terms, custom fields and options so far.', 'qtrad' ), $figure( 'convert', 'write' ) );
 		case 'verify':
 			return __( 'Step 3 of 3, looking for language markers that are left.', 'qtrad' );
 		case 'ready':
 			return __( 'The content is readable without qTrad.', 'qtrad' );
 		case 'undo':
 			/* translators: %d: number of posts */
-			return sprintf( __( 'Putting the originals back: %d posts so far.', 'qtrad' ), $figure( 'undo', 'undo' ) );
+			return sprintf( __( 'Putting the originals back: %d posts, terms, custom fields and options so far.', 'qtrad' ), $figure( 'undo', 'undo' ) );
 		case 'restore':
 		case 'rebuild':
 			/* translators: %d: number of posts */
-			return sprintf( __( 'Bringing the translations back: %d posts so far.', 'qtrad' ), $figure( 'restore', 'restore' ) + $figure( 'restore', 'rebuild' ) );
+			return sprintf( __( 'Bringing the translations back: %d posts, terms, custom fields and options so far.', 'qtrad' ), $figure( 'restore', 'restore' ) + $figure( 'restore', 'rebuild' ) );
 	}
 	return __( 'Done.', 'qtrad' );
 }

@@ -38,27 +38,29 @@ class Qtrad_Readable_Command {
 			return;
 		}
 		$total = array( 'posts' => 0, 'fields' => 0, 'accordions' => array(), 'disabled' => array(), 'skipped' => array() );
-		$next  = 0;
+		$cursor = null;
+		$items  = array();
 		do {
-			$report = qtrad_readable_preview( $next );
-			if ( false === $report ) {
+			// Posts first, then terms, custom fields, options and menu items.
+			$step = qtrad_readable_step( 'preview', $cursor );
+			if ( false === $step ) {
 				WP_CLI::error( 'The database could not be read.' );
 			}
-			$next             = $report['next'];
-			$total['posts']  += $report['posts'];
-			$total['fields'] += $report['fields'];
+			$kind             = $cursor ? $cursor['kind'] : qtrad_readable_object_kinds()[0];
+			$report           = $step['report'];
+			$cursor           = $step['cursor'];
+			$total['posts']  += isset( $report['posts'] ) ? $report['posts'] : 0;
+			$total['fields'] += isset( $report['fields'] ) ? $report['fields'] : 0;
 			foreach ( array( 'accordions', 'disabled' ) as $list ) {
-				foreach ( $report[ $list ] as $lang => $count ) {
+				foreach ( isset( $report[ $list ] ) ? $report[ $list ] : array() as $lang => $count ) {
 					$total[ $list ][ $lang ] = $count + ( isset( $total[ $list ][ $lang ] ) ? $total[ $list ][ $lang ] : 0 );
 				}
 			}
-			$total['skipped'] = array_merge( $total['skipped'], $report['skipped'] );
-		} while ( $next );
+			foreach ( $report['skipped'] as $skipped ) {
+				$items[] = array( 'post' => 'post' === $kind ? $skipped[0] : $kind . ' ' . $skipped[0], 'field' => $skipped[1], 'reason' => $skipped[2] );
+			}
+		} while ( $cursor );
 
-		$items = array();
-		foreach ( $total['skipped'] as $skipped ) {
-			$items[] = array_combine( array( 'post', 'field', 'reason' ), $skipped );
-		}
 		$format    = isset( $assoc_args['format'] ) ? $assoc_args['format'] : 'table';
 		$unchanged = qtrad_readable_unchanged();
 		$unchanged = false === $unchanged ? array() : $unchanged;
@@ -69,7 +71,7 @@ class Qtrad_Readable_Command {
 			return;
 		}
 		if ( 'table' === $format ) {
-			WP_CLI::line( sprintf( '%d posts would change (%d titles, excerpts and contents).', $total['posts'], $total['fields'] ) );
+			WP_CLI::line( sprintf( '%d posts would change. In all, %d texts: titles, excerpts and contents of posts, names of terms, custom fields, options and menu items.', $total['posts'], $total['fields'] ) );
 			foreach ( $total['accordions'] as $lang => $count ) {
 				WP_CLI::line( sprintf( '%s: %d posts with an accordion.', qtrad_language_name( $lang ), $count ) );
 			}

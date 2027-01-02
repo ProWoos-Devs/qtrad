@@ -594,6 +594,17 @@ $r35_p = trip($r35_tel, $r35_swap, array('shared' => 'all'));
 check('Review 35: a common paragraph moved into the short description and a paragraph dragged to its place, answer "all": no language gets an element without its end, the text stays and is asked about', array(true, $r35_tel['post_content'], array('markup')), array($r35_sound($r35_p), $r35_p['fields']['post_content'], $r35_open($r35_p)));
 $r35_p2 = $r35_trip($r35_tel, $r35_swap, array('shared' => 'all'), array('markup' => 'discard'));
 check('Review 35: the same, and the second question answered: nothing open, the text as it was, the short description with its edit', array($r35_tel['post_content'], array(), true), array($r35_p2['fields']['post_content'], $r35_open($r35_p2), 0 === strpos(qtrad_use_language($r35_p2['fields']['post_excerpt'], 'en'), 'Call 555 0199 for a quote')));
+check('Review 35: the answer given before that question stays in the list, so that the next run does not ask it again', array('all'), array_values(array_column(array_filter($r35_p['questions'], function($q) { return 'shared' === $q['reason']; }), 'answer')));
+// The short description and the first paragraph both dragged to the top, answered for all, then the border between the two answered.
+foreach (array('post_excerpt', 'post_content') as $r35_part) {
+    $r35_two = $r35_trip($r35_lamp, function(&$now) use ($r34_cut) { $now['post_content'] = "Handgefertigte Messinglampe\n\nDie Lampe ist aus Messing.\n\n" . $r34_cut($r34_cut($now['post_content'], "Handgefertigte Messinglampe\n\n"), "Die Lampe ist aus Messing.\n\n"); }, array('shared' => 'all'), array('part' => $r35_part, 'missed' => 'discard'));
+    check("Review 35: short description and first paragraph dragged to the top, \"all\", then \"$r35_part\" for the border: German still has a short description", true, '' !== trim(qtrad_use_language($r35_two['fields']['post_excerpt'], 'de')));
+}
+// A line dragged on top and changed so that no word of three letters stays.
+foreach (array('25 €' => '30 €', 'Ab 9 €' => 'Ab 10 €', 'Ausverkauft' => 'Fast ausverkauft', 'Öl' => 'Öle', 'Handgemacht in Berlin' => 'Hand gemacht in Hamburg') as $r35_from => $r35_to) {
+    $r35_line = row(whole("The lamp is made of brass.\n\nLine\n\nIt weighs two kilos.", "Die Lampe ist aus Messing.\n\n$r35_from\n\nSie wiegt zwei Kilo.", "La lámpara es de latón.\n\nLínea\n\nPesa dos kilos."), whole('Lamp', 'Lampe', 'Lámpara'));
+    check("Review 35: \"$r35_from\" dragged on top as \"$r35_to\": German keeps its line and is asked", array(true, true), $r34_held(trip($r35_line, function(&$now) use ($r34_cut, $r35_from, $r35_to) { $now['post_content'] = "$r35_to\n\n" . $r34_cut($now['post_content'], "$r35_from\n\n"); }), $r35_line));
+}
 foreach (array('en', 'discard') as $r35_answer) {
     $r35_other = trip($r35_tel, $r35_swap, array('shared' => $r35_answer));
     check("Review 35: the same, answer \"$r35_answer\": sound in every language, nothing open", array(true, array()), array($r35_sound($r35_other), $r35_open($r35_other)));
@@ -1978,7 +1989,9 @@ $t24_list = "<!-- wp:list -->\n<ul class=\"wp-block-list\">" . $t24_li(whole('Lu
 $t24_rows = "<!-- wp:table -->\n<figure class=\"wp-block-table\"><table><tbody><tr><td>" . whole('Soup', 'Suppe', 'Sopa') . '</td><td>5 €</td></tr><tr><td>' . whole('Salad', 'Salat', 'Ensalada') . "</td><td>7 €</td></tr></tbody></table></figure>\n<!-- /wp:table -->";
 foreach (array('item' => array($t24_list, array($t24_li('Dogs welcome') => $t24_li('Dogs welcome') . "\n\n" . $t24_li('WhatsApp 600 1')), array("\n\n" . $t24_li('Hunde willkommen') => ''), 'WhatsApp 600 1', 'Hunde'), 'row' => array($t24_rows, array('7 €</td></tr>' => '7 €</td></tr><tr><td>Paella</td><td>14 €</td></tr>'), array('<tr><td>Salat</td><td>7 €</td></tr>' => ''), 'Paella', 'Salat')) as $t24_name => $t24_case) {
 	$merged = $t23($t24_case[0], $t24_case[1], $t24_case[2]); $t24_is = texts($merged);
-	check("A new $t24_name for all below one that German has deleted: it is there in all", array(1, 1, 0, true), array(substr_count($t24_is['de'], $t24_case[3]), substr_count($t24_is['es'], $t24_case[3]), substr_count($t24_is['de'], $t24_case[4]), qtrad_readable_is_sound($t24_is['de'])));
+	// "Salat 7 €" gone in German and "Paella 14 €" new on top: much alike, so it could be that row dragged and changed. German keeps it and is asked.
+	$t24_alike = 'row' === $t24_name;
+	check("A new $t24_name for all below one that German has deleted: it is there in all" . ($t24_alike ? ', and German is asked about its row, which is much like the new one' : ''), array(1, 1, $t24_alike ? 1 : 0, true, $t24_alike), array(substr_count($t24_is['de'], $t24_case[3]), substr_count($t24_is['es'], $t24_case[3]), substr_count($t24_is['de'], $t24_case[4]), qtrad_readable_is_sound($t24_is['de']), in_array('missed de', $t24_ask($merged), true)));
 	$merged = $t23($t24_case[0], $t24_case[1], array(str_replace(array('Dogs welcome', 'Salad'), array('Hunde willkommen', 'Salat'), key($t24_case[1])) => str_replace(array('Dogs welcome', 'Salad'), array('Hunde willkommen', 'Salat'), current($t24_case[1]))));
 	check("The same new $t24_name on top and in German: once, and no question to German", array(1, 1, false), array(substr_count(texts($merged)['de'], $t24_case[3]), substr_count(texts($merged)['es'], $t24_case[3]), in_array('missed de', $t24_ask($merged), true)));
 }

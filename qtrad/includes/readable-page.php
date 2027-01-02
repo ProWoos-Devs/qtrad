@@ -39,7 +39,26 @@ function qtrad_readable_enqueue( $hook ) {
 			)
 		);
 	}
-	if ( 'plugins.php' === $hook && ! is_network_admin() && qtrad_readable_available() && current_user_can( 'manage_options' ) && ! qtrad_readable_is_converting() ) {
+	$state = qtrad_readable_run_state();
+	if ( 'plugins.php' === $hook && ! is_network_admin() && qtrad_readable_available() && current_user_can( 'manage_options' ) && 'ready' !== $state['phase'] ) {
+		$title = __( 'Before you deactivate qTrad', 'qtrad' );
+		$text  = __( 'Without qTrad, visitors see the language markers and all languages of a text together. qTrad can first make the content readable: each post shows the default language, with the other languages in accordions underneath. No text is lost either way, and activating qTrad again brings everything back.', 'qtrad' );
+		$go    = __( 'Make translations readable first', 'qtrad' );
+		$plain = __( 'Just deactivate', 'qtrad' );
+		if ( in_array( $state['phase'], array( 'save', 'write', 'verify', 'undo' ), true ) ) {
+			$title = __( 'qTrad is working on the content right now', 'qtrad' );
+			$text  = __( 'The content is being made readable, or put back, at this moment. If you deactivate qTrad now, part of the site is converted and the rest shows language markers and all languages together. No text is lost, and activating qTrad again brings everything back. It is better to let it finish first.', 'qtrad' );
+			$go    = __( 'See the progress', 'qtrad' );
+			$plain = __( 'Deactivate anyway', 'qtrad' );
+		} elseif ( in_array( $state['phase'], array( 'restore', 'rebuild' ), true ) ) {
+			$title = __( 'The translations are still on their way back', 'qtrad' );
+			$text  = __( 'qTrad is bringing the translations back into the content that was made readable. If you deactivate it now, the posts that are already restored show language markers and all languages together, and the others show their readable version. No text is lost, and activating qTrad again goes on with it. It is better to let it finish first.', 'qtrad' );
+			$go    = __( 'See the progress', 'qtrad' );
+			$plain = __( 'Deactivate anyway', 'qtrad' );
+		} elseif ( $state['open'] || 'review' === $state['phase'] ) {
+			$text = __( 'Without qTrad, visitors see the language markers and all languages of a text together. The content can be made readable first, but only after the edits that still wait for a decision are answered. No text is lost either way, and activating qTrad again brings everything back.', 'qtrad' );
+			$go   = __( 'Review the open edits', 'qtrad' );
+		}
 		wp_enqueue_style( 'qtrad-readable', plugins_url( 'assets/css/readable.css', QTRAD_FILE ), array(), QTRAD_VERSION );
 		wp_enqueue_script( 'qtrad-readable-dialog', plugins_url( 'assets/js/readable-dialog.js', QTRAD_FILE ), array(), QTRAD_VERSION, true );
 		wp_localize_script(
@@ -48,10 +67,10 @@ function qtrad_readable_enqueue( $hook ) {
 			array(
 				'plugin'   => plugin_basename( QTRAD_FILE ),
 				'page'     => qtrad_readable_page_url(),
-				'title'    => __( 'Before you deactivate qTrad', 'qtrad' ),
-				'text'     => __( 'Without qTrad, visitors see the language markers and all languages of a text together. qTrad can first make the content readable: each post shows the default language, with the other languages in accordions underneath. No text is lost either way, and activating qTrad again brings everything back.', 'qtrad' ),
-				'readable' => __( 'Make translations readable first', 'qtrad' ),
-				'plain'    => __( 'Just deactivate', 'qtrad' ),
+				'title'    => $title,
+				'text'     => $text,
+				'readable' => $go,
+				'plain'    => $plain,
 				'cancel'   => __( 'Cancel', 'qtrad' ),
 			)
 		);
@@ -68,7 +87,10 @@ function qtrad_readable_notice() {
 		return;
 	}
 	$state = qtrad_readable_run_state();
-	if ( in_array( $state['phase'], array( 'restore', 'rebuild' ), true ) ) {
+	if ( in_array( $state['phase'], array( 'save', 'write', 'verify', 'undo' ), true ) ) {
+		// Also without JavaScript, and for a second administrator who has not started it.
+		echo '<div class="notice notice-warning"><p>' . esc_html__( 'qTrad is making the content readable, or putting it back. Do not deactivate qTrad before that has finished, or part of the site stays converted and the rest shows language markers.', 'qtrad' ) . ' <a href="' . esc_url( qtrad_readable_page_url() ) . '">' . esc_html__( 'See the progress', 'qtrad' ) . '</a></p></div>';
+	} elseif ( in_array( $state['phase'], array( 'restore', 'rebuild' ), true ) ) {
 		echo '<div class="notice notice-info"><p>' . esc_html__( 'qTrad is bringing the translations back into the content that was made readable. Until a post is restored, it shows its readable version.', 'qtrad' ) . ' <a href="' . esc_url( qtrad_readable_page_url() ) . '">' . esc_html__( 'See the progress', 'qtrad' ) . '</a></p></div>';
 	} elseif ( $state['open'] ) {
 		/* translators: %d: number of entries */
@@ -474,19 +496,19 @@ function qtrad_readable_page_start( $report ) {
 /** Converted, qTrad still on. */
 function qtrad_readable_page_ready( $report, $open ) {
 	$figures = isset( $report['convert'] ) ? $report['convert'] : array();
-	echo '<h2>' . esc_html__( 'The content is readable without qTrad', 'qtrad' ) . '</h2>';
-	/* translators: %d: number of posts */
-	echo '<p>' . esc_html( sprintf( __( '%d posts have their readable version.', 'qtrad' ), isset( $figures['write'] ) ? $figures['write'] : 0 ) ) . '</p>';
 	$left = isset( $figures['left_count'] ) ? (int) $figures['left_count'] : 0;
+	echo '<h2>' . esc_html( $left ? __( 'The content is readable without qTrad, except for what is listed here', 'qtrad' ) : __( 'The content is readable without qTrad', 'qtrad' ) ) . '</h2>';
+	/* translators: %d: number of posts, terms, custom fields and options */
+	echo '<p>' . esc_html( sprintf( __( '%d posts, terms, custom fields and options have their readable version.', 'qtrad' ), isset( $figures['write'] ) ? $figures['write'] : 0 ) ) . '</p>';
 	if ( $left ) {
-		/* translators: %d: number of posts */
-		echo '<div class="notice notice-warning inline"><p>' . esc_html( sprintf( _n( '%d post still contains language markers. It is in the list below, with the reason.', '%d posts still contain language markers. They are in the list below, with the reasons.', $left, 'qtrad' ), $left ) ) . '</p></div><ul class="ul-disc">';
-		foreach ( $figures['left'] as $id ) {
-			echo '<li>' . wp_kses_post( qtrad_readable_post_link( (int) $id ) ) . '</li>';
+		/* translators: %d: number of posts, terms, custom fields and options */
+		echo '<div class="notice notice-warning inline"><p>' . esc_html( sprintf( _n( '%d text still contains language markers. Either it is in the list of fields that stay as they are, with the reason, or it was saved with its languages after the run had passed it. To convert those, undo and run again.', '%d texts still contain language markers. Either they are in the list of fields that stay as they are, with the reasons, or they were saved with their languages after the run had passed them. To convert those, undo and run again.', $left, 'qtrad' ), $left ) ) . '</p></div><ul class="ul-disc">';
+		foreach ( $figures['left'] as $one ) {
+			echo '<li>' . ( is_array( $one ) ? esc_html( qtrad_readable_value_kind_name( (string) $one[1] ) . ' ' . (int) $one[0] ) : wp_kses_post( qtrad_readable_post_link( (int) $one ) ) ) . '</li>';
 		}
 		echo '</ul>';
 	} else {
-		echo '<p>' . esc_html__( 'No language markers are left in the posts.', 'qtrad' ) . '</p>';
+		echo '<p>' . esc_html__( 'No language markers are left in what was converted.', 'qtrad' ) . '</p>';
 	}
 	qtrad_readable_skipped_list( isset( $figures['skipped'] ) ? $figures['skipped'] : array(), isset( $figures['skipped_count'] ) ? (int) $figures['skipped_count'] : 0 );
 	echo '<p>' . esc_html__( 'qTrad is still active, so visitors see the site as before except for the converted posts, which cannot be edited now. Deactivate qTrad to finish, or undo the conversion.', 'qtrad' ) . '</p>';

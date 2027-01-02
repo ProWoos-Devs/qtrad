@@ -44,7 +44,7 @@ foreach ($options as $name => $value) { $before[$name] = get_option($name); upda
 qtrad_reset_config();
 $mu = $argv[1] . '/wp-content/mu-plugins/qtrad-readable-test.php';
 if (is_file($mu)) unlink($mu);
-delete_option('qtrad_test_readable'); delete_option('qtrad_readable_run'); delete_option('qtrad_readable_report'); delete_transient('qtrad_readable_lock');
+delete_option('qtrad_test_readable'); delete_option('qtrad_readable_run'); delete_option('qtrad_readable_report'); delete_option('qtrad_readable_lock');
 // A run for the browser that was stopped can have left the site converted: everything comes back first.
 if (qtrad_originals_table_exists()) {
     foreach (array('qtrad_readable_restore', 'qtrad_readable_rebuild_posts') as $back) { $next = 0; do { $report = $back($next); $next = $report ? $report['next'] : 0; } while ($next); }
@@ -129,8 +129,14 @@ check('After the first step all originals are saved and no post has changed', ar
 check('The posts are readable, with the heading that was asked for, without its tags', array(false, true, true, 'Lighthouse'), array(qtrad_has_lang_tags(get($one)), false !== strpos(get($one), 'More languages</h2>'), false !== strpos(get($one), 'qtrad-lang-de'), get($one, 'post_title')));
 $figures = qtrad_readable_report()['convert'];
 check('The report counts what was written, and no post with markers is left but those listed as skipped', array(true, true), array($figures['write'] >= 123, $figures['left_count'] <= $figures['skipped_count']));
+check('While the site is converted a single post cannot be answered or brought back by a request', array('qtrad_phase', 'qtrad_phase', 'qtrad_phase', 'qtrad_phase'), array(ask(array('op' => 'answer', 'post' => $one, 'key' => 'x', 'answer' => 'discard')), ask(array('op' => 'same', 'post' => $one)), ask(array('op' => 'not_same', 'post' => $one)), ask(array('op' => 'rebuild', 'post' => $one))));
+add_option('audit_admin_late', '[:en]Late[:de]Spät[:]');
+$late = qtrad_readable_step('verify', array('kind' => 'option', 'after' => 0));
+while ($late && $late['cursor'] && 'option' === $late['cursor']['kind'] && !$late['report']['left']) $late = qtrad_readable_step('verify', $late['cursor']);
+check('The last check also finds an option saved with its languages after the run had passed it', true, $late && in_array((int) $wpdb->get_var("SELECT option_id FROM {$wpdb->options} WHERE option_name = 'audit_admin_late'"), $late['report']['left'], true));
+delete_option('audit_admin_late');
 check('Going on when nothing is left to do', array('ready', true), array_values(array_intersect_key(ask(array('op' => 'convert')), array('phase' => 1, 'finished' => 1))));
-check('Another request at the same moment waits', 'busy', (function() { set_transient('qtrad_readable_lock', 1, 60); $result = qtrad_readable_advance('convert'); delete_transient('qtrad_readable_lock'); return $result['error']; })());
+check('Another request at the same moment waits: the lock is not given twice, and only its holder gives it back', array('busy', '', ''), (function() { $lock = qtrad_readable_lock(60); $two = qtrad_readable_lock(60); $result = qtrad_readable_advance('convert'); qtrad_readable_unlock($two); $held = qtrad_readable_lock(60); qtrad_readable_unlock($lock); return array($result['error'], $two, $held); })());
 
 // Saving converted posts.
 qtrad_readable_refusal_hooks();

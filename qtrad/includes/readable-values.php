@@ -1367,8 +1367,22 @@ function qtrad_readable_values_step( $report, $action, $after ) {
 			$report = qtrad_readable_values_restore( $kind, $after );
 			// The questions are counted from the table, and listed by qtrad_readable_values_review().
 			return $report ? array( 'changed' => $report['restored'], 'review' => array() ) + $report : false;
+		case 'verify':
+			// What would still be converted: saved with its languages after the run had passed it.
+			$rows = qtrad_readable_value_candidates( $kind, $after, 50 );
+			if ( false === $rows ) {
+				return false;
+			}
+			$left = array();
+			foreach ( $rows as $row ) {
+				$row['value'] = (string) $row['value'];
+				if ( is_array( qtrad_readable_value( $kind, $row ) ) ) {
+					$left[] = (int) $row['id'];
+				}
+			}
+			return array( 'next' => 50 === count( $rows ) ? (int) $row['id'] : 0, 'left' => $left );
 		default:
-			// Nothing to rebuild, and what is left with markers is in the list of what stays as it is.
+			// Nothing to rebuild.
 			return array( 'next' => 0 );
 	}
 }
